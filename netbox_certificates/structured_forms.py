@@ -209,6 +209,7 @@ def configure_fields(form):
             fields = {key: copy.deepcopy(CSRGenerateForm.base_fields[key]) for key in CSRGenerateForm.base_fields if key in ALLOWED}
             for key, field in list(fields.items()):
                 field.required = False
+                field.widget.is_required = False
                 if key == "sans":
                     fields[key] = SANField(required=False, label="Subject alternative names (SANs)")
                 elif isinstance(field, forms.BooleanField):

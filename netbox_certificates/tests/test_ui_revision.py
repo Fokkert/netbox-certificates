@@ -59,6 +59,17 @@ class UIRevisionTests(TestCase):
         response = self.client.get(reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "security"}))
         self.assertContains(response, "Allowed CIDRs")
         self.assertNotContains(response, 'textarea name="network_policy"')
+        response = self.client.get(reverse("plugins:netbox_certificates:certificatetemplate_add"))
+        from html.parser import HTMLParser
+        class Inputs(HTMLParser):
+            required_defaults = []
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if attrs.get("name", "").startswith("defaults_") and "required" in attrs:
+                    self.required_defaults.append(attrs["name"])
+        inputs = Inputs()
+        inputs.feed(response.content.decode())
+        self.assertEqual(inputs.required_defaults, [], "Template defaults must allow global defaults")
 
     def test_findings_table_links_evidence_and_escaping(self):
         from django.contrib.contenttypes.models import ContentType
