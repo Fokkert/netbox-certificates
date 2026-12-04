@@ -52,7 +52,7 @@ class IndependentPluginTests(TestCase):
 
     def test_revocation_settings_use_native_checkboxes(self):
         url=reverse("plugins:netbox_certificates:settings_category",kwargs={"category":"revocation"})
-        self.assertContains(self.client.get(url),"Monitor CRL by default")
+        self.assertContains(self.client.get(url),'aria-label="Check CRL"')
         response=self.client.post(url,{"revocation_strategy":"prefer_crl","revocation_scope":"valid",
             "revocation_interval_hours":24,"revocation_enabled":"on","crl":"on","notify_crl":"on"})
         self.assertEqual(response.status_code,302)
@@ -120,7 +120,7 @@ class IndependentPluginTests(TestCase):
         template=CertificateTemplate.objects.create(name="Web TLS",defaults={"organization":"Example"})
         for route,args in (("certificateauthority_list",[]),("certificateauthority",[authority.pk]),("certificateauthority_add",[]),("certificateauthority_certificates",[authority.pk]),("certificatetemplate_list",[]),("certificatetemplate",[template.pk]),("certificatetemplate_csrs",[template.pk]),("settings",[]),("service_history",[]),("revocation_history",[]),("key_history",[])):
             with self.subTest(route=route):
-                response=self.client.get(reverse("plugins:netbox_certificates:"+route,args=args))
+                response=self.client.get(reverse("plugins:netbox_certificates:"+route,args=args), follow=True)
                 self.assertEqual(response.status_code,200)
         response=self.client.get("/api/plugins/certificates/certificate-templates/")
         self.assertEqual(response.status_code,200)
@@ -174,7 +174,7 @@ class IndependentPluginTests(TestCase):
         for suffix in ("", "_advanced", "_monitoring", "_links", "_edit"):
             response=self.client.get(reverse("plugins:netbox_certificates:certificate"+suffix,args=[cert.pk]))
             self.assertEqual(response.status_code,200)
-        self.assertContains(response,"Requested (Contact)")
+        self.assertContains(response,"Requester (Contact)")
         self.assertEqual(self.client.get(reverse("plugins:netbox_certificates:csr_generate")).status_code,200)
         url=reverse("plugins:netbox_certificates:certificate_monitoring",args=[cert.pk])
         response=self.client.post(url,{"reset":"inherit"})
@@ -305,13 +305,12 @@ class EvidenceTests(SimpleTestCase):
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
-                with patch("netbox_certificates.services.network.policy", return_value={"allowed_cidrs":["127.0.0.1/32"]}):
-                    self.assertEqual(request("GET", f"http://127.0.0.1:{server.server_address[1]}/fast", timeout=2), b"ok")
-                    start = time.monotonic()
-                    with self.assertRaises((OSError, urllib3.exceptions.HTTPError)):
-                        request("GET", f"http://127.0.0.1:{server.server_address[1]}/", timeout=0.25)
-                    self.assertGreaterEqual(time.monotonic()-start, 0.15)
-                    self.assertLess(time.monotonic()-start, 2)
+                self.assertEqual(request("GET", f"http://127.0.0.1:{server.server_address[1]}/fast", timeout=2), b"ok")
+                start = time.monotonic()
+                with self.assertRaises((OSError, urllib3.exceptions.HTTPError)):
+                    request("GET", f"http://127.0.0.1:{server.server_address[1]}/", timeout=0.25)
+                self.assertGreaterEqual(time.monotonic()-start, 0.15)
+                self.assertLess(time.monotonic()-start, 2)
             finally:
                 server.shutdown()
 
@@ -395,7 +394,7 @@ class EvidenceTests(SimpleTestCase):
         from ..services.network import addresses,DestinationDenied
         with patch("socket.getaddrinfo",return_value=[(2,1,6,"",("93.184.216.34",443)),(2,1,6,"",("169.254.169.254",443))]):
             with self.assertRaises(DestinationDenied):
-                addresses("example.test",443,rules={})
+                addresses("example.test",443)
 
     def test_mattermost_attachment_escapes_mentions(self):
         from ..services.mattermost import payload

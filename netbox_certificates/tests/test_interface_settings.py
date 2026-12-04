@@ -8,7 +8,7 @@ from django.urls import reverse
 from .. import NetBoxCertificatesConfig
 from ..operational_models import AlertSettings
 from ..services.monitoring_settings import enabled
-from ..services.network import policy
+from ..services.network import addresses
 from ..services.notification_context import object_url
 
 
@@ -19,16 +19,11 @@ class InterfaceSettingsTests(TestCase):
             with self.subTest(name=name), self.assertRaises(ImproperlyConfigured):
                 NetBoxCertificatesConfig.validate({"encryption_key": "test", name: {}}, "4.7.6")
 
-    def test_ui_network_policy_is_validated_and_used(self):
-        user = get_user_model().objects.create_superuser(username="settings-admin", password="test-only")
-        self.client.force_login(user)
-        url = reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "security"})
-        response = self.client.post(url, {"minimum_rsa_bits": 2048, "network_policy": '{"allowed_cidrs": ["not-a-network"]}'})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(AlertSettings.objects.exists())
-        response = self.client.post(url, {"minimum_rsa_bits": 2048, "network_policy": '{"allowed_cidrs": ["10.20.30.0/24"]}'})
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(policy(), {"allowed_cidrs": ["10.20.30.0/24"]})
+    def test_internal_endpoints_need_no_allowlist(self):
+        answers = [(2, 1, 6, "", ("10.20.30.40", 443)), (10, 1, 6, "", ("fd00::10", 443, 0, 0))]
+        with patch("socket.getaddrinfo", return_value=answers):
+            self.assertEqual(addresses("internal.example.test", 443), ["10.20.30.40", "fd00::10"])
+        self.assertNotIn("network_policy", {field.name for field in AlertSettings._meta.fields})
 
     def test_persisted_master_overrides_object_settings(self):
         obj = SimpleNamespace(monitoring_overrides={"chain": "enabled", "crl": "enabled"})

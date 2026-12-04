@@ -28,7 +28,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
     allow_wildcards = forms.BooleanField(required=False, initial=True, label="Allow wildcard names")
     forbid_key_reuse = forms.BooleanField(required=False, label="Treat key reuse as a settings violation",
                                          help_text="")
-    enabled = forms.BooleanField(required=False, label="Enable certificate alerts")
+    enabled = forms.BooleanField(required=False, label="Enable the default alert rule", help_text="Uses the delivery methods configured on this page. The global Notifications switch must also be enabled.")
     categories = forms.MultipleChoiceField(required=True, choices=[
         ("validity", "Expired, expiring, or not-yet-valid certificates"), ("chain", "Missing or invalid issuing certificates"),
         ("relationship", "Missing or mismatched certificates, keys, and CSRs"),
@@ -44,7 +44,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
     repeat_minutes = forms.IntegerField(min_value=0, max_value=5256000, initial=10080, required=False, widget=forms.HiddenInput(), label="Legacy repeat interval (minutes)",
                                        help_text="0 sends once per occurrence. Evaluation frequency is configured in Preferences.")
     notify_on_recovery = forms.BooleanField(required=False, label="Notify when a problem is resolved")
-    email_enabled = forms.BooleanField(required=False, label="Enable email alerts")
+    email_enabled = forms.BooleanField(required=False, label="Send default alerts by email")
     recipients = LineListField(required=False, widget=forms.Textarea(attrs={"rows": 3}), help_text="One email address per line.")
     smtp_host = forms.CharField(required=False, max_length=255)
     smtp_port = forms.IntegerField(min_value=1, max_value=65535, initial=587, required=False)
@@ -59,7 +59,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
     subject_prefix = forms.CharField(initial="[NetBox Certificates]", max_length=120)
     webhook_method = forms.ChoiceField(choices=WEBHOOK_METHOD_CHOICES, initial="POST", required=False, label="Webhook HTTP method",
         help_text="GET, HEAD, and OPTIONS send a payload query parameter; other methods send a JSON body.")
-    webhook_enabled = forms.BooleanField(required=False, label="Enable webhook alerts")
+    webhook_enabled = forms.BooleanField(required=False, label="Send default alerts by webhook")
     webhook_url = forms.URLField(required=False, assume_scheme="https", widget=forms.PasswordInput(render_value=False),
                                 help_text="Leave blank to keep the saved URL.")
     webhook_headers = OptionalObjectJSONField(required=False, widget=forms.Textarea(attrs={"rows": 3}),

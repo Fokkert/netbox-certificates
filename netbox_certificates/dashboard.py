@@ -19,5 +19,5 @@ class CertificateExpirationWidget(DashboardWidget):
         qs = Certificate.objects.all().order_by("valid_to") if request.user.is_superuser else Certificate.objects.restrict(request.user, "view").order_by("valid_to")
         states = [(cert, expiry_state(cert)) for cert in qs]
         counts = {key: sum(1 for _, state in states if state["level"] == key) for key in ("warning", "critical", "expired")}
-        upcoming = [(cert, state) for cert, state in states if state["level"] in {"warning", "critical"}][:8]
+        upcoming = [(cert, state) for cert, state in states if state["level"] in {"warning", "critical"}]
         return render_to_string("netbox_certificates/dashboard_widget.html", {"counts": counts, "upcoming": upcoming})

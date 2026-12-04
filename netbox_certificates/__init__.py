@@ -18,7 +18,7 @@ class NetBoxCertificatesConfig(PluginConfig):
         from django.core.exceptions import ImproperlyConfigured
         super().validate(user_config, netbox_version)
         if set(user_config) - {"encryption_key"}:
-            raise ImproperlyConfigured("NetBox Certificates accepts only encryption_key in PLUGINS_CONFIG. Move operational settings to Certificates > Settings.")
+            raise ImproperlyConfigured("NetBox Certificates accepts only encryption_key in PLUGINS_CONFIG. Move operational settings to SSL Certificates > Settings.")
 
     def ready(self):
         super().ready()

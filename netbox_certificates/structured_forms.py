@@ -58,8 +58,8 @@ class RowsWidget(forms.Widget):
                     cells = format_html('<select class="form-select w-auto" name="{}_key" aria-label="SAN type">{}</select><input class="form-control" name="{}_value" value="{}" aria-label="SAN value">', name, options, name, val)
             else:
                 cells = format_html('<input class="form-control" type="{}" name="{}_value" value="{}" aria-label="{}">', self.input_type, name, row, name.replace("_", " "))
-            output.append(format_html('<div class="d-flex gap-2 mb-2" data-entry-row>{}<button class="btn btn-outline-danger" type="button" data-remove-row aria-label="Remove entry">Remove</button></div>', cells))
-        return format_html('<div data-entry-list>{}<button class="btn btn-outline-secondary" type="button" data-add-row>Add entry</button></div><script src="{}" defer></script>', format_html_join('', '{}', ((row,) for row in output)), static('netbox_certificates/structured_fields.js'))
+            output.append(format_html('<div class="nbcert-entry-row" data-entry-row>{}<button class="btn btn-outline-danger flex-shrink-0 text-nowrap" type="button" data-remove-row aria-label="Remove entry">Remove</button></div>', cells))
+        return format_html('<link rel="stylesheet" href="{}"><div data-entry-list>{}<button class="btn btn-outline-secondary" type="button" data-add-row>Add entry</button></div><script src="{}" defer></script>', static('netbox_certificates/editors.css'), format_html_join('', '{}', ((row,) for row in output)), static('netbox_certificates/structured_fields.js'))
 
 
 class EntriesField(forms.Field):
@@ -195,13 +195,6 @@ def configure_fields(form):
         replacement = None
         if name in {"monitoring_overrides", "notification_overrides"}:
             fields = {key: forms.ChoiceField(required=False, choices=[("inherit", "Use global default"), ("enabled", "Enabled"), ("disabled", "Disabled")]) for key in sorted(CHECKS)}
-            replacement = SettingsField(fields, **options)
-        elif name == "network_policy":
-            fields = {"enabled": forms.TypedChoiceField(required=False, choices=[("", "Enabled (default)"), ("true", "Enabled"), ("false", "Disabled")], coerce=lambda v: str(v).lower() == "true", empty_value=None)}
-            for key in ("allowed_hosts", "denied_hosts", "allowed_cidrs", "denied_cidrs"):
-                fields[key] = EntriesField(required=False)
-            fields["allowed_ports"] = EntriesField(required=False, item_field=forms.IntegerField(min_value=1, max_value=65535))
-            fields["allowed_schemes"] = forms.MultipleChoiceField(required=False, choices=[("http", "HTTP"), ("https", "HTTPS")])
             replacement = SettingsField(fields, **options)
         elif name == "defaults":
             from .forms import CSRGenerateForm

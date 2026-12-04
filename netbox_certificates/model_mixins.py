@@ -50,8 +50,8 @@ class MonitoringModel(models.Model):
                 raise ValidationError({field: "Use known check names and inherit, enabled or disabled."})
 
 class RequestedModel(models.Model):
-    requested_contact = models.ForeignKey("tenancy.Contact", on_delete=models.SET_NULL, null=True, blank=True, related_name="ncm_%(class)s_requests", verbose_name="Requested (Contact)")
-    requested_contact_group = models.ForeignKey("tenancy.ContactGroup", on_delete=models.SET_NULL, null=True, blank=True, related_name="ncm_%(class)s_requests", verbose_name="Requested (Contact Group)")
+    requested_contact = models.ForeignKey("tenancy.Contact", on_delete=models.SET_NULL, null=True, blank=True, related_name="ncm_%(class)s_requests", verbose_name="Requester (Contact)")
+    requested_contact_group = models.ForeignKey("tenancy.ContactGroup", on_delete=models.SET_NULL, null=True, blank=True, related_name="ncm_%(class)s_requests", verbose_name="Requester (Contact Group)")
     class Meta:
         abstract = True
 

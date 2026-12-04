@@ -32,12 +32,12 @@ from .services.parser import ArtifactParseError, parse_blob
 
 
 class CertificateForm(AcronymFormMixin, PrimaryModelForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     import_chain = forms.BooleanField(required=False, initial=False, label="Import certificate chain")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("authority", "lifecycle", name="Classification"), FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
+    fieldsets = (FieldSet("authority", "lifecycle", name="Classification"), FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
         FieldSet("name", "alert_trigger", "trigger_unit", "groups", "description", "tags", name="Certificate"),
         FieldSet("material", "import_chain", name="Certificate Material"),
     )
@@ -113,11 +113,11 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class CSRForm(AcronymFormMixin, PrimaryModelForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="CSR"), FieldSet("material", name="CSR Material"))
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="CSR"), FieldSet("material", name="CSR Material"))
     class Meta:
         model = CSR
         fields = ("requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "name", "material", "owner", "groups", "description", "comments", "tags")
@@ -159,12 +159,12 @@ class CSRForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class PrivateKeyForm(AcronymFormMixin, PrimaryModelForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     key_material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     input_password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="Private Key"), FieldSet("key_material", "input_password", name="Key Material"))
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="Private Key"), FieldSet("key_material", "input_password", name="Key Material"))
     class Meta:
         model = PrivateKey
         fields = ("requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "name", "owner", "groups", "description", "comments", "tags")
@@ -430,8 +430,8 @@ class CompletePrimaryModelFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm
 
 class CertificateArtifactFilterForm(CompletePrimaryModelFilterForm):
     lifecycle = forms.MultipleChoiceField(choices=Certificate._meta.get_field("lifecycle").choices, required=False)
-    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     model = Certificate
     name = forms.CharField(required=False, label="Name contains")
     status = forms.MultipleChoiceField(choices=CertificateStatusChoices, required=False, label="Status")
@@ -464,7 +464,7 @@ class CertificateArtifactFilterForm(CompletePrimaryModelFilterForm):
     trigger_unit = forms.MultipleChoiceField(choices=AlertTriggerUnitChoices, required=False, label="Trigger Unit")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     fieldsets = (
-        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requested"),
+        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
         FieldSet("status", "lifecycle", "source_filename", "source_format", "material", name="Source"),
         FieldSet("fingerprint_sha256", "public_key_fingerprint", "serial_number", name="Fingerprints & Serial"),
@@ -490,8 +490,8 @@ class CertificateAuthorityFilterForm(CompletePrimaryModelFilterForm):
 
 
 class PrivateKeyArtifactFilterForm(CompletePrimaryModelFilterForm):
-    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     model = PrivateKey
     name = forms.CharField(required=False, label="Name contains")
     source_filename = forms.CharField(required=False, label="Source filename contains")
@@ -504,7 +504,7 @@ class PrivateKeyArtifactFilterForm(CompletePrimaryModelFilterForm):
     encrypted_on_import = forms.ChoiceField(choices=BOOLEAN_FILTER_CHOICES, required=False, label="Encrypted on import")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     fieldsets = (
-        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requested"),
+        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
         FieldSet("source_filename", "source_format", "has_encrypted_material", "encrypted_on_import", name="Source & Storage"),
         FieldSet("material_sha256", "public_key_fingerprint", "key_type", "key_size", name="Cryptography"),
@@ -514,8 +514,8 @@ class PrivateKeyArtifactFilterForm(CompletePrimaryModelFilterForm):
 
 
 class CSRArtifactFilterForm(CompletePrimaryModelFilterForm):
-    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     model = CSR
     name = forms.CharField(required=False, label="Name contains")
     source_filename = forms.CharField(required=False, label="Source filename contains")
@@ -531,7 +531,7 @@ class CSRArtifactFilterForm(CompletePrimaryModelFilterForm):
     curve = forms.CharField(required=False, label="Curve")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     fieldsets = (
-        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requested"),
+        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
         FieldSet("source_filename", "source_format", "material", name="Source"),
         FieldSet("fingerprint_sha256", "public_key_fingerprint", name="Fingerprints"),
@@ -585,34 +585,34 @@ class ArtifactGroupFilterForm(CompletePrimaryModelFilterForm):
 
 class CertificateBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     lifecycle = forms.ChoiceField(choices=add_blank_choice(Certificate._meta.get_field("lifecycle").choices), required=False)
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     alert_trigger = forms.IntegerField(min_value=1, required=False, label="Alert Trigger")
     trigger_unit = forms.ChoiceField(choices=add_blank_choice(AlertTriggerUnitChoices), required=False, label="Trigger Unit")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = Certificate
-    fieldsets = (FieldSet("lifecycle",name="Lifecycle"), FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    fieldsets = (FieldSet("lifecycle",name="Lifecycle"), FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
     nullable_fields = ("requested_contact", "requested_contact_group", "alert_trigger", "trigger_unit", "owner", "groups", "description", "comments")
 
 
 class PrivateKeyBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = PrivateKey
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
     nullable_fields = ("requested_contact", "requested_contact_group", "owner", "groups", "description", "comments")
 
 
 class CSRBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = CSR
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
     nullable_fields = ("requested_contact", "requested_contact_group", "owner", "groups", "description", "comments")
 
 

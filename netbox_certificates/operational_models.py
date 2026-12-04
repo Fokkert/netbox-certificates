@@ -456,7 +456,6 @@ class AlertSettings(EventRulesMixin):
 
     monitoring_enabled = models.BooleanField(default=True)
     revocation_enabled = models.BooleanField(default=False)
-    network_policy = models.JSONField(default=dict, blank=True)
     monitoring_defaults = models.JSONField(default=dict, blank=True)
     notifications_enabled = models.BooleanField(default=True)
     revocation_interval_hours = models.PositiveIntegerField(default=24)
@@ -473,7 +472,7 @@ class AlertSettings(EventRulesMixin):
     expiration_warning_days = models.PositiveIntegerField(default=90)
     import_chain_default = models.BooleanField(default=True)
     preserve_archive_default = models.BooleanField(default=True)
-    csr_rsa_bits = models.PositiveIntegerField(default=3072)
+    csr_rsa_bits = models.PositiveIntegerField(default=3072, choices=[(n, str(n)) for n in (2048, 3072, 4096, 8192)])
     vault_findings_per_page = models.PositiveIntegerField(default=50)
     vault_expiration_limit = models.PositiveIntegerField(default=50)
     vault_show_expiration = models.BooleanField(default=True)
@@ -482,7 +481,7 @@ class AlertSettings(EventRulesMixin):
     last_health_scan = models.DateTimeField(null=True, blank=True, editable=False)
     last_alert_evaluation = models.DateTimeField(null=True, blank=True, editable=False)
 
-    minimum_rsa_bits = models.PositiveIntegerField(default=2048)
+    minimum_rsa_bits = models.PositiveIntegerField(default=2048, choices=[(n, str(n)) for n in (2048, 3072, 4096, 8192)])
     max_validity_days = models.PositiveIntegerField(null=True, blank=True)
     require_san = models.BooleanField(default=True)
     allow_wildcards = models.BooleanField(default=True)
@@ -498,8 +497,6 @@ class AlertSettings(EventRulesMixin):
         for name in ("health_scan_interval_minutes", "alert_interval_minutes"):
             if getattr(self, name) not in (5, 15, 30, 60, 180, 360, 720, 1440):
                 raise ValidationError({name: "Select a supported processing interval."})
-        from .services.network import validate_policy
-        validate_policy(self.network_policy)
         from .services.monitoring_settings import CHECKS
         allowed = CHECKS | {"notify_" + name for name in CHECKS}
         if not isinstance(self.monitoring_defaults, dict) or set(self.monitoring_defaults) - allowed or any(type(value) is not bool for value in self.monitoring_defaults.values()):

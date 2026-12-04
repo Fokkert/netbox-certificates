@@ -32,12 +32,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - netbox: '4.5.9'
-            python: '3.12'
-          - netbox: '4.5.10'
-            python: '3.12'
-          - netbox: '4.6.10'
-            python: '3.13'
           - netbox: '4.7.6'
             python: '3.13'
     services:

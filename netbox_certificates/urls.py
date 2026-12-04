@@ -169,10 +169,12 @@ urlpatterns += (
     path("certificate-templates/<int:pk>/csrs/", inventory_views.TemplateCSRsView.as_view(), name="certificatetemplate_csrs"),
 )
 
-from .operations_views import SettingsView, HistoryView, CheckRevocationView
+from .operations_views import SettingsView, HistoryView, CheckRevocationView, ActivityView
 urlpatterns += (
     path("settings/", SettingsView.as_view(), name="settings"),
     path("settings/<slug:category>/", SettingsView.as_view(), name="settings_category"),
+    path("activity/checks/", ActivityView.as_view(), {"group": "checks"}, name="activity_checks"),
+    path("activity/events/", ActivityView.as_view(), {"group": "events"}, name="activity_events"),
     path("activity/<slug:kind>/", HistoryView.as_view(), name="history"),
     path("certificates/<int:pk>/check-revocation/", CheckRevocationView.as_view(), name="certificate_check_revocation"),
 )

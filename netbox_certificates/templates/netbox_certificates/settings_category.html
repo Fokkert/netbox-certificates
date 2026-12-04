@@ -1,12 +1,16 @@
-{% extends 'base/layout.html' %}
-{% load form_helpers %}
+{% extends 'generic/_base.html' %}
+{% load form_helpers static %}
 {% block title %}{{ title }} · Settings{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
 {% block content %}
-{{ form.media }}
-<div class="row"><nav class="col-lg-3"><div class="list-group mb-3">
-{% for key, value in categories.items %}<a class="list-group-item {% if key == category %}active{% endif %}" href="{% url 'plugins:netbox_certificates:settings_category' category=key %}">{{ value.0 }}</a>{% endfor %}
-</div></nav><div class="col-lg-9"><div class="card"><div class="card-header"><h2 class="card-title">{{ title }}</h2></div>
-<form method="post"><div class="card-body">{% csrf_token %}{% render_form form %}</div><div class="card-footer"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
-</div></div></div>
-<a href="{% url 'plugins:netbox_certificates:settings_history' %}">Settings audit history</a>
+<div class="mb-4"><a class="btn btn-outline-secondary" href="{% url 'plugins:netbox_certificates:settings' %}">All settings</a></div>
+<div class="row g-3"><nav class="col-lg-3" aria-label="Settings areas"><button type="button" class="btn btn-outline-secondary w-100 d-lg-none mb-2" data-bs-toggle="collapse" data-bs-target="#settings-areas" aria-expanded="false" aria-controls="settings-areas">Choose settings area</button><div class="collapse d-lg-block" id="settings-areas"><div class="row g-2">{% for card in cards %}<div class="col-sm-6 col-lg-12"><a class="nbcert-setting-card {% if card.key == category %}active{% endif %}" {% if card.key == category %}aria-current="page"{% endif %} href="{% url 'plugins:netbox_certificates:settings_category' category=card.key %}"><strong>{{ card.title }}</strong><small>{{ card.description }}</small></a></div>{% endfor %}</div></div></nav>
+<div class="col-lg-9"><p class="lead mb-4">{{ description }}</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for title,fields in sections %}<section class="nbcert-setting-section"><h2>{{ title }}</h2>{% for field in fields %}{% render_field field %}{% endfor %}</section>{% endfor %}
+{% if check_rows %}<section class="nbcert-setting-section"><h2>Default checks and alerts</h2><p class="text-muted">Choose what runs by default and which results may send alerts. Individual objects can override these defaults. The master switches still apply.</p>
+<div class="table-responsive"><table class="table nbcert-check-defaults"><thead><tr><th>Check</th><th class="text-center">Run check</th><th class="text-center">Send alerts</th></tr></thead><tbody>{% for row in check_rows %}<tr><td><strong>{{ row.label }}</strong><div class="text-muted small">{{ row.description }}</div></td><td class="text-center">{{ row.check }}{{ row.check.errors }}</td><td class="text-center">{{ row.notify }}{{ row.notify.errors }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+<div class="nbcert-actions mb-4"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
+{% if category == 'notifications' %}<div class="row g-3"><div class="col-md-12"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alert_settings' %}"><h2 class="h5">Email & webhook delivery</h2><p class="text-muted mb-0">Configure recipients, SMTP, webhooks, timing and test messages for the default alerts.</p></a></div><div class="col-md-6"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alertchannel_list' %}"><strong>Additional channels</strong><small>Reusable SMTP, webhook and Mattermost destinations.</small></a></div><div class="col-md-6"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alertrule_list' %}"><strong>Additional rules</strong><small>Choose which findings go to which channels.</small></a></div></div>{% endif %}
+</div></div>
 {% endblock %}

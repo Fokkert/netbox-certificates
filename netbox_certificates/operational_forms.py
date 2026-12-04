@@ -97,8 +97,8 @@ class LineListField(forms.CharField):
 
 
 class ServiceForm(AcronymFormMixin, PrimaryModelForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     certificate_check_enabled = forms.BooleanField(required=False, label="Check live certificate",
         help_text="Checks the primary URL (or hostname), using this protocol and SNI. Requires live service checks in Alerts Configuration.")
     deployment = forms.ChoiceField(choices=[(p, p) for p in DeploymentTextInput.presets] + [("custom", "Custom deployment")])
@@ -112,13 +112,13 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
     bundles = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
     additional_urls = LineListField(required=False, help_text="One URL per line.", widget=forms.Textarea(attrs={"rows": 3}))
 
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
-        FieldSet("name", "status", "service_type", "other_type", "environment", "criticality", name="Service"),
+    fieldsets = (FieldSet("name", "status", "service_type", "other_type", "environment", "criticality", name="Service"),
         FieldSet("deployment", "custom_deployment", name="Deployment"),
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
+        FieldSet("requested_contact", "requested_contact_group", name="Requester"),
+        FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
         FieldSet("groups", "certificates", "private_keys", "csrs", "bundles", name="Relationships"),
-        FieldSet("retry_attempts", "retry_backoff_seconds", name="Delivery retries"),
         FieldSet("owner", "description", "comments", "tags", name="NetBox"),
     )
 
@@ -167,8 +167,8 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
-    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     certificate_check_enabled = forms.NullBooleanField(required=False, label="Check live certificate")
     status = forms.ChoiceField(choices=add_blank_choice(ServiceStatusChoices), required=False)
     service_type = forms.ChoiceField(choices=add_blank_choice(ServiceTypeChoices), required=False)
@@ -192,7 +192,7 @@ class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     bundles = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
 
     model = Service
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"),
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"),
         FieldSet("status", "service_type", "other_type", "deployment", "environment", "criticality"),
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
@@ -206,8 +206,8 @@ class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
 
 
 class ServiceFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
-    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
-    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
+    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requester (Contact)")
+    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     certificate_check_enabled = forms.NullBooleanField(required=False, label="Check live certificate")
     model = Service
     q = forms.CharField(required=False, label="Search")
@@ -232,7 +232,7 @@ class ServiceFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
     bundle_id = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
 
     fieldsets = (
-        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requested"),
+        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q"),
         FieldSet("status", "service_type", "deployment", "environment", "criticality", "enabled", "certificate_check_enabled"),
         FieldSet("protocol", "primary_url", "additional_url", "hostname", "port", "sni_name", name="Endpoints"),

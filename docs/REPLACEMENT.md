@@ -114,15 +114,13 @@ Visit `/plugins/certificates/`, import your exported data, and verify counts,
 relationships and private-key downloads. Reassign `netbox_certificates` permissions
 and update API clients to `/api/plugins/certificates/`.
 
-Configure all operational settings under **Certificates > Settings**:
+Configure all operational settings under **SSL Certificates > Settings**:
 
-- **Health & Compliance:** monitoring master switch and per-check defaults.
-- **Revocation Monitoring:** enable revocation, choose CRL/OCSP and intervals.
-- **Service Monitoring / Background Processing:** enable checks and scan schedules.
-- **Alerts & Notifications:** notification delivery and channels.
-- **Cryptography & Security:** outbound network policy. To permit your internal
-  endpoints, enter a policy such as `{"allowed_cidrs": ["10.20.30.0/24"]}` using
-  your actual network. `{}` permits public destinations with built-in protections.
+- **Certificate health:** monitoring master switch and per-check defaults.
+- **Revocation checks:** enable revocation, choose CRL/OCSP and intervals.
+- **Service checks / Schedules & history:** enable checks and scan schedules.
+- **Notifications:** notification delivery and channels.
+Internal endpoints need no allowlist in 2.2.0. Configurable network policy has been removed.
 
 The NetBox RQ worker runs the plugin's scheduled jobs; there is no separate plugin
 systemd service. Scheduled notifications omit absolute NetBox links; no configured

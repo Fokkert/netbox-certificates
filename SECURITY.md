@@ -44,9 +44,9 @@ and must be handled as secrets by their recipients.
 
 ## Outbound connections
 
-CRL, OCSP, service, webhook, Mattermost and SMTP destinations share a policy that
-checks all DNS answers and pins connections to a validated address. Private networks
-require explicit administrator allowlisting. Link-local/metadata destinations remain
+CRL, OCSP, service, webhook, Mattermost and SMTP destinations check all DNS answers
+and pin connections to a validated address. Private networks are reachable without
+an allowlist. There is no configurable network policy. Link-local/metadata destinations remain
 blocked. HTTP redirects and ambient proxies are not followed. HTTP responses have
 size limits and a connection deadline, including slow header/body responses.
 

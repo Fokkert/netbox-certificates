@@ -3,8 +3,7 @@
 Independent certificate inventory and monitoring for NetBox. Distribution:
 `netbox-certificates`; application: `netbox_certificates`.
 
-Version 2.1.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
-4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
+Version 2.2.0 is tested on NetBox 4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
 [COMPATIBILITY.md](COMPATIBILITY.md) for supported versions.
 
 This project derives from [Fokkert/netbox-certificates-plugin](https://github.com/Fokkert/netbox-certificates-plugin)
@@ -12,7 +11,7 @@ v1.9.2 under Apache-2.0. Version 2.0 uses the requested `netbox_certificates`
 application name. It replaces the legacy plugin and cannot be installed alongside it.
 No automatic data transfer is included. **Users of the legacy `netbox-certificates-plugin` distribution must follow
 [the replacement guide](docs/REPLACEMENT.md) before installing.** Existing 2.0.0
-users can upgrade to 2.1.0 in place; keep the same encryption key and database.
+users can upgrade to 2.2.0 in place; keep the same encryption key and database.
 
 ## Features
 
@@ -32,7 +31,7 @@ Install on a supported NetBox version listed in [COMPATIBILITY.md](COMPATIBILITY
 Install the published release in NetBox's Python environment:
 
 ```shell
-/opt/netbox/venv/bin/pip install netbox-certificates==2.1.0
+/opt/netbox/venv/bin/pip install netbox-certificates==2.2.0
 ```
 
 Add the distribution to NetBox's `local_requirements.txt` for deployed releases.
@@ -58,9 +57,9 @@ PLUGINS_CONFIG = {
 The encryption key is the only supported plugin configuration option. Ensure the
 same key is available to management commands, NetBox and the RQ worker. No NetBox
 URL setting is required. Configure monitoring, revocation, notifications and outbound
-network access under **SSL Certificates > Settings**. Internal services require an
-allowlist under **Cryptography & Security > Network policy**. Add your permitted
-network (for example `10.20.30.0/24`) in **Allowed CIDRs**; no JSON entry is needed.
+delivery under **SSL Certificates > Settings**. Settings areas are clickable cards
+with explanations and fixed-choice controls. Internal endpoints work without an
+allowlist; configurable network policy has been removed.
 Notifications generated outside a web request omit absolute NetBox links.
 
 
@@ -105,5 +104,5 @@ results. A failed check is not proof of recovery.
 
 Private keys and notification credentials are encrypted with Fernet. Network
 connections validate every DNS answer and connect to a validated IP. Internal
-ranges need an administrator allowlist; link-local metadata endpoints are blocked.
+ranges work without an allowlist; link-local metadata endpoints are blocked.
 Sensitive operations retain native permission, token and audit controls. See SECURITY.md.

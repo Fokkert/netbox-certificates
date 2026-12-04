@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.2.0 — 2026-12-04
+
+- Use spaced, separated table rows in the dashboard expiration widget and list all
+  upcoming entries rather than stopping at eight.
+- Rename contact labels to Requester while preserving field identifiers and relationships.
+- Replace settings navigation with clickable cards, plain-language explanations,
+  grouped controls and a table of default checks and alert switches.
+- Offer fixed dropdown choices for RSA sizes, processing intervals and list limits.
+- Remove configurable network policy. Internal/private endpoints no longer need an
+  allowlist; connection timeouts, TLS options, DNS pinning and metadata-address
+  protections remain. The upgrade migration removes only the retired policy field.
+- Consolidate activity under General into Checks and Alerts & Access, with independent
+  pagination and column preferences. Remove the settings audit history link.
+- Let entry rows wrap and keep Remove buttons readable. Restore requester and
+  monitoring fields omitted by the old service editor.
+- Use NetBox 4.7.6 as the test target for this and subsequent releases.
+
+Upgrade existing 2.x installations in place and run migrations. Keep the existing
+inventory and encryption key; no export/reimport is required.
+
 ## 2.1.0 — 2026-12-04
 
 - Rename the top-level menu to SSL Certificates, with Overview, Import Objects

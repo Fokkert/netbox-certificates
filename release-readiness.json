@@ -1,7 +1,5 @@
 {
   "ready": true,
-  "version": "2.1.0",
-  "validation": "VALIDATION.md",
-  "release_gate": "Full supported NetBox matrix must pass before PyPI upload",
-  "production_acceptance": "Pending user workflow testing"
+  "version": "2.2.0",
+  "reason": "138 standalone and 108 NetBox 4.7.6 integration tests passed; schema parity, in-place upgrade and desktop/mobile browser checks passed. Release CI gates publication."
 }

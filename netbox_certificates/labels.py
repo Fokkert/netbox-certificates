@@ -10,6 +10,7 @@ _ACRONYMS = re.compile(
 
 
 def display_label(value):
+    value = str(value).replace("Requested Contact Group", "Requester (Contact Group)").replace("Requested Contact", "Requester (Contact)").replace("Requested contact group", "Requester (Contact Group)").replace("Requested contact", "Requester (Contact)")
     return _ACRONYMS.sub(
         lambda match: {"csrs": "CSRs", "cidrs": "CIDRs", "urls": "URLs", "uris": "URIs", "sans": "SANs", "cas": "CAs", "ids": "IDs"}.get(match.group().lower(), match.group().upper()), str(value),
     )

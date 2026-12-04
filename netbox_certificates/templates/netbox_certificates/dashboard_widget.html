@@ -1,1 +1,7 @@
-<div class="p-2"><div class="row text-center mb-2"><div class="col"><strong>{{ counts.critical }}</strong><div class="small">Critical</div></div><div class="col"><strong>{{ counts.warning }}</strong><div class="small">Warning</div></div><div class="col"><strong>{{ counts.expired }}</strong><div class="small">Expired</div></div></div>{% for cert,state in upcoming %}<div><a href="{{ cert.get_absolute_url }}">{{ cert }}</a> <span class="badge text-bg-warning">{{ state.days }}d</span></div>{% empty %}<div class="text-muted">No upcoming expirations.</div>{% endfor %}</div>
+<div class="p-2">
+  <div class="row text-center mb-3"><div class="col"><strong>{{ counts.critical }}</strong><div class="small">Critical</div></div><div class="col"><strong>{{ counts.warning }}</strong><div class="small">Warning</div></div><div class="col"><strong>{{ counts.expired }}</strong><div class="small">Expired</div></div></div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0" aria-label="Upcoming certificate expirations">
+    <thead><tr><th>Certificate</th><th class="text-end text-nowrap">Days left</th></tr></thead>
+    <tbody>{% for cert,state in upcoming %}<tr style="border-bottom: 1px solid var(--bs-border-color, #dce0e5)"><td class="py-2 pe-3" style="overflow-wrap:anywhere"><a href="{{ cert.get_absolute_url }}">{{ cert }}</a></td><td class="py-2 text-end text-nowrap"><span class="badge {% if state.level == 'critical' %}text-bg-danger{% else %}text-bg-warning{% endif %}">{{ state.days }} days</span></td></tr>{% empty %}<tr><td colspan="2" class="text-muted py-3">No upcoming expirations.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>

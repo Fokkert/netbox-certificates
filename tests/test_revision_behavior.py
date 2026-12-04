@@ -324,7 +324,7 @@ class TemplateBehavior(unittest.TestCase):
         node = dict(id=1, name="Parent <unsafe>", url="/groups/1/", service_count=0, artifact_count=0,
                     children=[dict(id=2, name="Child", url="/groups/2/", children=[])])
         with override_settings(ROOT_URLCONF=url_module, STATIC_URL="/static/"):
-            for name in ("bundle_export", "artifactgroup_tree_list", "alert_settings", "service_edit"):
+            for name in ("bundle_export", "artifactgroup_tree_list", "alert_settings"):
                 template = engine.get_template(f"netbox_certificates/{name}.html")
                 html = template.render(Context({"form": form_type(), "group_tree": [node]}))
                 self.assertTrue(html.strip())

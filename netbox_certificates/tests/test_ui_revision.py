@@ -51,13 +51,13 @@ class UIRevisionTests(TestCase):
         user = get_user_model().objects.create_superuser(username="ui-revision", password="test-only")
         self.client.force_login(user)
         for name in ("dashboard", "import_objects", "csr_generate", "alertchannel_add", "alertrule_add", "certificateauthority_add", "certificatetemplate_add", "service_add", "service_history", "revocation_history", "key_history"):
-            response = self.client.get(reverse("plugins:netbox_certificates:" + name))
+            response = self.client.get(reverse("plugins:netbox_certificates:" + name), follow=True)
             self.assertEqual(response.status_code, 200, name)
             if name in {"certificateauthority_add", "certificatetemplate_add", "service_add"}:
                 self.assertContains(response, 'id="id_owner"', count=1)
                 self.assertContains(response, 'id="id_comments"', count=1)
-        response = self.client.get(reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "security"}))
-        self.assertContains(response, "Allowed CIDRs")
+        response = self.client.get(reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "health"}))
+        self.assertContains(response, "Minimum acceptable RSA key size")
         self.assertNotContains(response, 'textarea name="network_policy"')
         response = self.client.get(reverse("plugins:netbox_certificates:certificatetemplate_add"))
         from html.parser import HTMLParser
@@ -105,14 +105,6 @@ class UIRevisionTests(TestCase):
         template = form.save()
         self.assertEqual(template.defaults["sans"], "DNS:example.test\nIP:192.0.2.1")
         self.assertIs(template.defaults["request_ca"], False)
-        user = get_user_model().objects.create_superuser(username="network-ui", password="test-only")
-        self.client.force_login(user)
-        response = self.client.post(reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "security"}), {
-            "minimum_rsa_bits": "2048", "network_policy_0": "false", "network_policy_3_value": ["192.0.2.0/24"], "network_policy_5_value": ["443"], "network_policy_6": ["https"],
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(AlertSettings.objects.get(pk=1).network_policy, {"enabled": False, "allowed_cidrs": ["192.0.2.0/24"], "allowed_ports": [443], "allowed_schemes": ["https"]})
-
     def test_alert_settings_preserve_headers_and_api_dictionary(self):
         from ..alert_settings import AlertSettingsForm
         from ..api.alert_settings import AlertSettingsSerializer
