@@ -1,0 +1,4 @@
+FROM public.ecr.aws/docker/library/python:3.13-slim
+COPY .dev/netbox/requirements.txt /tmp/netbox-requirements.txt
+RUN sed -i "s/psycopg\[c,pool\]/psycopg[binary,pool]/" /tmp/netbox-requirements.txt && pip install --no-cache-dir -r /tmp/netbox-requirements.txt cryptography build twine pyflakes pip-audit
+CMD ["python", ".dev/netbox/netbox/manage.py", "check"]

@@ -1,0 +1,183 @@
+"""Conservative local-issuer CRL/OCSP verification. No issuer retrieval."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+from cryptography import x509
+from cryptography.x509 import ocsp
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa, ec, dsa, ed25519, ed448, padding
+from .network import request
+
+
+class VerificationError(ValueError):
+    pass
+
+
+def signature(key, signature, data, algorithm, parameters=None):
+    if algorithm and algorithm.name in {"md5", "sha1"}:
+        raise VerificationError("unsupported_signature_algorithm")
+    if isinstance(key, rsa.RSAPublicKey):
+        key.verify(signature, data, parameters or padding.PKCS1v15(), algorithm)
+    elif isinstance(key, ec.EllipticCurvePublicKey):
+        key.verify(signature, data, ec.ECDSA(algorithm))
+    elif isinstance(key, dsa.DSAPublicKey):
+        key.verify(signature, data, algorithm)
+    elif isinstance(key, (ed25519.Ed25519PublicKey, ed448.Ed448PublicKey)):
+        key.verify(signature, data)
+    else:
+        raise VerificationError("unsupported_signature_algorithm")
+
+
+def fresh(this_update, next_update, now, max_age=timedelta(days=7)):
+    if this_update is None or next_update is None or this_update > now + timedelta(minutes=5) or next_update <= now or this_update > next_update or now - this_update > max_age:
+        raise VerificationError("stale_response")
+
+
+def verify_crl(data, cert, issuer, *, now=None, url=None):
+    now = now or datetime.now(timezone.utc)
+    cert.verify_directly_issued_by(issuer)
+    crl = x509.load_pem_x509_crl(data) if b"-----BEGIN" in data else x509.load_der_x509_crl(data)
+    if crl.issuer != issuer.subject:
+        raise VerificationError("issuer_mismatch")
+    try:
+        ku = issuer.extensions.get_extension_for_class(x509.KeyUsage).value
+        if not ku.crl_sign:
+            raise VerificationError("issuer_cannot_sign_crl")
+    except x509.ExtensionNotFound:
+        pass
+    # Reject indirect, delta and partitioned CRLs until their scope is implemented.
+    for extension in crl.extensions:
+        if isinstance(extension.value, (x509.DeltaCRLIndicator, x509.IssuingDistributionPoint)):
+            raise VerificationError("unsupported_crl_scope")
+        if extension.critical and not isinstance(extension.value, (x509.AuthorityKeyIdentifier, x509.CRLNumber)):
+            raise VerificationError("unsupported_critical_extension")
+    try:
+        points = cert.extensions.get_extension_for_class(x509.CRLDistributionPoints).value
+        matching = [p for p in points if url in [n.value for n in p.full_name or [] if isinstance(n,x509.UniformResourceIdentifier)]]
+        if url and not matching:
+            raise VerificationError("distribution_point_mismatch")
+        if any(p.reasons or p.crl_issuer or p.relative_name for p in matching):
+            raise VerificationError("unsupported_crl_scope")
+    except x509.ExtensionNotFound:
+        if url:
+            raise VerificationError("distribution_point_missing")
+    signature(issuer.public_key(), crl.signature, crl.tbs_certlist_bytes, crl.signature_hash_algorithm, crl.signature_algorithm_parameters)
+    fresh(crl.last_update_utc, crl.next_update_utc, now)
+    entry = crl.get_revoked_certificate_by_serial_number(cert.serial_number)
+    evidence = {"this_update": crl.last_update_utc.isoformat(), "next_update": crl.next_update_utc.isoformat()}
+    if entry:
+        if any(e.critical for e in entry.extensions):
+            raise VerificationError("unsupported_critical_entry_extension")
+        evidence["revoked_at"] = entry.revocation_date_utc.isoformat()
+        try:
+            reason = entry.extensions.get_extension_for_class(x509.CRLReason).value.reason.name
+            if reason == "remove_from_crl":
+                raise VerificationError("unsupported_revocation_transition")
+            evidence["reason"] = reason
+        except x509.ExtensionNotFound:
+            pass
+    return ("revoked" if entry else "good"), evidence
+
+
+def verify_ocsp(data, cert, issuer, *, now=None):
+    now = now or datetime.now(timezone.utc)
+    cert.verify_directly_issued_by(issuer)
+    response = ocsp.load_der_ocsp_response(data)
+    if response.response_status != ocsp.OCSPResponseStatus.SUCCESSFUL:
+        raise VerificationError("ocsp_unsuccessful")
+    singles = list(response.responses)
+    if len(singles) != 1:
+        raise VerificationError("unsupported_ocsp_batch")
+    single = singles[0]
+    wanted = ocsp.OCSPRequestBuilder().add_certificate(cert, issuer, single.hash_algorithm).build()
+    if (single.serial_number, single.issuer_name_hash, single.issuer_key_hash) != (wanted.serial_number, wanted.issuer_name_hash, wanted.issuer_key_hash):
+        raise VerificationError("ocsp_certid_mismatch")
+    fresh(single.this_update_utc, single.next_update_utc, now)
+    if response.produced_at_utc > now + timedelta(minutes=5) or response.produced_at_utc < single.this_update_utc - timedelta(minutes=5):
+        raise VerificationError("invalid_produced_at")
+    if any(e.critical for e in response.extensions) or any(e.critical for e in single.extensions):
+        raise VerificationError("unsupported_critical_extension")
+    signers = []
+    for signer in [issuer, *response.certificates]:
+        if response.responder_name is not None and signer.subject != response.responder_name:
+            continue
+        if response.responder_key_hash is not None and x509.SubjectKeyIdentifier.from_public_key(signer.public_key()).digest != response.responder_key_hash:
+            continue
+        if signer.fingerprint(hashes.SHA256()) != issuer.fingerprint(hashes.SHA256()):
+            signer.verify_directly_issued_by(issuer)
+            try:
+                eku = signer.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
+                if x509.ExtendedKeyUsageOID.OCSP_SIGNING not in eku:
+                    continue
+                ku = signer.extensions.get_extension_for_class(x509.KeyUsage).value
+                if not ku.digital_signature:
+                    continue
+            except x509.ExtensionNotFound:
+                continue
+            if not signer.not_valid_before_utc <= now <= signer.not_valid_after_utc:
+                continue
+        signers.append(signer)
+    if len(signers) != 1:
+        raise VerificationError("responder_not_authorized")
+    signature(signers[0].public_key(), response.signature, response.tbs_response_bytes, response.signature_hash_algorithm, getattr(response,"signature_algorithm_parameters",None))
+    evidence = {"this_update": single.this_update_utc.isoformat(), "next_update": single.next_update_utc.isoformat()}
+    result = single.certificate_status.name.lower()
+    if result == "revoked":
+        evidence["revoked_at"] = single.revocation_time_utc.isoformat()
+        if single.revocation_reason:
+            evidence["reason"] = single.revocation_reason.name
+    return result, evidence
+
+
+def check(certificate, *, actor="system", methods=("crl", "ocsp")):
+    from django.core.cache import cache
+    from django.db import transaction
+    from ..activity import RevocationCheckRecord
+    from ..models import Certificate
+    from .monitoring_settings import enabled
+    from .health_v1 import _finding
+    results = []
+    for method in methods:
+        if method not in {"crl", "ocsp"}:
+            raise ValueError("Unsupported revocation method")
+        if not enabled(certificate, method):
+            results.append({"method": method, "result": "disabled"})
+            continue
+        result, evidence, reason = "error", {}, ""
+        try:
+            if not certificate.parent_certificate_id:
+                raise VerificationError("missing_local_issuer")
+            cert = x509.load_pem_x509_certificate(certificate.material.encode())
+            issuer = x509.load_pem_x509_certificate(certificate.parent_certificate.material.encode())
+            urls = certificate.parsed_metadata.get(method + "_urls", [])
+            if not urls:
+                raise VerificationError("missing_endpoint")
+            url = urls[0]
+            key = "ncm:revocation:" + hashlib.sha256((method + url + issuer.fingerprint(hashes.SHA256()).hex() + (str(cert.serial_number) if method == "ocsp" else "")).encode()).hexdigest()
+            data = cache.get(key)
+            if data is None:
+                if method == "crl":
+                    data = request("GET", url)
+                else:
+                    body = ocsp.OCSPRequestBuilder().add_certificate(cert,issuer,hashes.SHA256()).build().public_bytes(serialization.Encoding.DER)
+                    data = request("POST", url, body=body, headers={"Content-Type":"application/ocsp-request"})
+            result,evidence = verify_crl(data,cert,issuer,url=url) if method == "crl" else verify_ocsp(data,cert,issuer)
+            ttl = min(3600, max(0, int((datetime.fromisoformat(evidence["next_update"])-datetime.now(timezone.utc)).total_seconds())))
+            cache.set(key,data,timeout=ttl)
+        except Exception as exc:
+            reason = str(exc) if isinstance(exc,VerificationError) else type(exc).__name__
+            result = "stale" if reason == "stale_response" else "error"
+        with transaction.atomic():
+            current = Certificate.objects.select_for_update().get(pk=certificate.pk)
+            current.revocation_checked_at = datetime.now(timezone.utc)
+            if result == "revoked":
+                current.lifecycle = "revoked"
+            if current.revocation_status != "revoked" or result == "revoked":
+                current.revocation_status = result
+            if result in {"good", "revoked"}:
+                current.revocation_evidence = {"method":method, "result":result, **evidence}
+            current.save(update_fields=("lifecycle","revocation_status","revocation_evidence","revocation_checked_at"))
+            RevocationCheckRecord.objects.create(certificate_id=current.pk, certificate_name=current.name, method=method, result=result, reason=reason, evidence=evidence, actor=actor)
+            if result != "good":
+                _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
+        results.append({"method":method,"result":result,"reason":reason})
+    return results
