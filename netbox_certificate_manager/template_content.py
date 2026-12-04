@@ -68,7 +68,8 @@ class ServiceAssignmentsExtension(PluginTemplateExtension):
 
 
 class ObjectLinksExtension(PluginTemplateExtension):
-    models = PLUGIN_RELATIONSHIP_MODELS + NATIVE_LINK_MODELS
+    models = [name for name in PLUGIN_RELATIONSHIP_MODELS if name.rsplit(".",1)[1] not in {
+        "artifactgroup", "service", "bundle", "certificate", "privatekey", "csr"}] + NATIVE_LINK_MODELS
 
     def right_page(self):
         obj = self.context.get("object")
@@ -98,4 +99,4 @@ class ObjectLinksExtension(PluginTemplateExtension):
         )
 
 
-template_extensions = [ServiceAssignmentsExtension, ObjectLinksExtension]
+template_extensions = [ObjectLinksExtension]

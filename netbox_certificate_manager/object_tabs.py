@@ -142,9 +142,10 @@ class LinksView(generic.ObjectChildrenView):
     child_model = models.ObjectLink
     table = operational_tables.ObjectLinkTable
     actions = ()
+    template_name = "netbox_certificate_manager/object_links_tab.html"
 
     def get_extra_context(self, request, instance):
-        return {"base_template":"generic/object.html"}
+        return {"base_template":"generic/object.html", "source_content_type":ContentType.objects.get_for_model(instance)}
 
     def get_children(self,request,parent):
         ct=ContentType.objects.get_for_model(parent)

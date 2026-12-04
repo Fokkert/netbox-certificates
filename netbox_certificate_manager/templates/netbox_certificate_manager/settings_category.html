@@ -7,4 +7,5 @@
 </div></nav><div class="col-lg-9"><div class="card"><div class="card-header"><h2 class="card-title">{{ title }}</h2></div>
 <form method="post"><div class="card-body">{% csrf_token %}{% render_form form %}</div><div class="card-footer"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
 </div></div></div>
+<a href="{% url 'plugins:netbox_certificate_manager:settings_history' %}">Settings audit history</a>
 {% endblock %}
