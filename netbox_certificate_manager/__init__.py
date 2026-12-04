@@ -15,6 +15,8 @@ class NetBoxCertificatesConfig(PluginConfig):
 
     def ready(self):
         super().ready()
+        from .services.events import register_events
+        register_events()
 
         # NetBox 4.5 requires plugin models to be registered explicitly for the
         # native feature registry (custom fields, tags, journaling, ownership,

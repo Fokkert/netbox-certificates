@@ -1,3 +1,4 @@
+from tenancy.models import Contact, ContactGroup
 from .constants import WEBHOOK_METHOD_CHOICES
 from .labels import AcronymFormMixin
 from .validation import OptionalObjectJSONField, validate_endpoint_url, validate_headers
@@ -10,7 +11,7 @@ from netbox.forms import PrimaryModelBulkEditForm, PrimaryModelFilterSetForm, Pr
 from netbox.models import NetBoxModel
 from netbox.models.features import model_is_public
 from utilities.forms import add_blank_choice
-from utilities.forms.fields import DynamicModelMultipleChoiceField
+from utilities.forms.fields import DynamicModelChoiceField, DynamicModelMultipleChoiceField
 from .filter_fields import OptionalMultipleChoiceField
 from utilities.forms.rendering import FieldSet
 
@@ -95,6 +96,8 @@ class LineListField(forms.CharField):
 
 
 class ServiceForm(AcronymFormMixin, PrimaryModelForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     certificate_check_enabled = forms.BooleanField(required=False, label="Check live certificate",
         help_text="Checks the primary URL (or hostname), using this protocol and SNI. Requires live service checks in Alerts Configuration.")
     deployment = forms.ChoiceField(choices=[(p, p) for p in DeploymentTextInput.presets] + [("custom", "Custom deployment")])
@@ -162,6 +165,8 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     certificate_check_enabled = forms.NullBooleanField(required=False, label="Check live certificate")
     status = forms.ChoiceField(choices=add_blank_choice(ServiceStatusChoices), required=False)
     service_type = forms.ChoiceField(choices=add_blank_choice(ServiceTypeChoices), required=False)
@@ -185,14 +190,14 @@ class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     bundles = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
 
     model = Service
-    fieldsets = (
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), 
         FieldSet("status", "service_type", "other_type", "deployment", "environment", "criticality"),
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
         FieldSet("groups", "certificates", "private_keys", "csrs", "bundles", name="Relationships"),
         FieldSet("description", name="NetBox"),
     )
-    nullable_fields = (
+    nullable_fields = ("requested_contact", "requested_contact_group", 
         "other_type", "primary_url", "additional_urls", "hostname", "sni_name", "external_reference", "contact",
         "description", "comments",
     )

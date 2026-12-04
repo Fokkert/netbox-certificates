@@ -7,7 +7,8 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from netbox.models import NetBoxModel, PrimaryModel
+from netbox.models import NetBoxModel
+from .model_mixins import PrimaryModel
 
 from .group_types import GROUP_TYPES, validate_group
 
@@ -65,19 +66,17 @@ class ArtifactGroup(PrimaryModel):
         """Return descendant primary keys for hierarchy validation and UI filtering."""
         if not self.pk:
             return []
+        from collections import defaultdict
+        children = defaultdict(list)
+        for pk, parent_id in ArtifactGroup.objects.values_list("pk", "parent_id"):
+            children[parent_id].append(pk)
         found = set()
-        pending = [self.pk]
+        pending = list(children[self.pk])
         while pending:
-            parent_id = pending.pop()
-            child_ids = list(
-                ArtifactGroup.objects.filter(parent_id=parent_id)
-                .exclude(pk__in=found)
-                .values_list("pk", flat=True)
-            )
-            for child_id in child_ids:
-                if child_id not in found:
-                    found.add(child_id)
-                    pending.append(child_id)
+            pk = pending.pop()
+            if pk not in found:
+                found.add(pk)
+                pending.extend(children[pk])
         found.discard(self.pk)
         return sorted(found)
 

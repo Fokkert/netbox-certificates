@@ -486,10 +486,18 @@ class ObjectLinkView(V1ObjectView):
         "source", "target", "relationship", "label", "enabled", "owner", "description", "comments",
     )
 
+    def get(self, request, **kwargs):
+        link = self.get_object(**kwargs)
+        for endpoint in (link.source, link.target):
+            if endpoint is not None and object_allowed(request.user, endpoint):
+                return redirect(endpoint.get_absolute_url())
+        raise PermissionDenied
+
 
 class ObjectLinkEditView(generic.ObjectEditView):
     queryset = ObjectLink.objects.filter(automatic=False)
     form = ObjectLinkForm
+    default_return_url = "plugins:netbox_certificate_manager:dashboard"
 
     def dispatch(self, request, *args, **kwargs):
         self.form = partial(ObjectLinkForm, user=request.user)
@@ -498,6 +506,7 @@ class ObjectLinkEditView(generic.ObjectEditView):
 
 class ObjectLinkDeleteView(generic.ObjectDeleteView):
     queryset = ObjectLink.objects.filter(automatic=False)
+    default_return_url = "plugins:netbox_certificate_manager:dashboard"
 
 
 class ObjectLinkBulkEditView(generic.BulkEditView):

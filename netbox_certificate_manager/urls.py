@@ -10,6 +10,7 @@ from .alert_settings import AlertSettingsView
 app_name = "netbox_certificate_manager"
 
 urlpatterns = (
+    path("", RedirectView.as_view(pattern_name="plugins:netbox_certificate_manager:dashboard", permanent=False), name="home"),
     path("services/restore/", ObjectRestoreView.as_view(), {"kind": "service"}, name="service_restore"),
     path("groups/restore/", ObjectRestoreView.as_view(), {"kind": "artifactgroup"}, name="artifactgroup_restore"),
     # OVERVIEW
@@ -99,7 +100,7 @@ urlpatterns = (
     path("csrs/<int:pk>/changelog/", views.ArtifactObjectChangeLogView.as_view(), name="csr_changelog", kwargs={"model": models.CSR}),
 
     # Object links: generic many-to-many-style associations to native NetBox objects.
-    path("links/", views_v1.ObjectLinkListView.as_view(), name="objectlink_list"),
+    path("links/", RedirectView.as_view(pattern_name="plugins:netbox_certificate_manager:dashboard", permanent=False), name="objectlink_list"),
     path("links/add/", views_v1.ObjectLinkEditView.as_view(), name="objectlink_add"),
     path("links/edit/", views_v1.ObjectLinkBulkEditView.as_view(), name="objectlink_bulk_edit"),
     path("links/delete/", views_v1.ObjectLinkBulkDeleteView.as_view(), name="objectlink_bulk_delete"),
@@ -180,3 +181,6 @@ urlpatterns += (
     path("activity/revocation/", HistoryView.as_view(), {"kind":"revocation"}, name="revocation_history"),
     path("activity/key/", HistoryView.as_view(), {"kind":"key"}, name="key_history"),
 )
+
+from .object_tabs import urlpatterns as object_tab_urls
+urlpatterns += tuple(object_tab_urls)

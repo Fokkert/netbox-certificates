@@ -49,6 +49,16 @@ class ArtifactGroupViewSet(MetadataExportMixin, LegacyArtifactGroupViewSet):
 class CertificateViewSet(MaterialExportMixin, LegacyCertificateViewSet):
     filterset_class = CertificateV1FilterSet
 
+    @action(detail=True, methods=["post"], url_path="check-revocation", permission_classes=[IsAuthenticated])
+    def check_revocation(self, request, pk=None):
+        _require_sensitive_token(request)
+        certificate = action_queryset(Certificate, request.user, "view").filter(pk=pk).first()
+        permitted = action_queryset(Certificate, request.user, "check_revocation").filter(pk=pk).exists()
+        if certificate is None or not permitted:
+            return Response({"detail": "Revocation-check permission is required."}, status=403)
+        from ..services.revocation import check
+        return Response({"results": check(certificate, actor=request.user.get_username())})
+
 
 class PrivateKeyViewSet(MaterialExportMixin, LegacyPrivateKeyViewSet):
     filterset_class = PrivateKeyV1FilterSet

@@ -56,7 +56,8 @@ class ArtifactObjectChangeLogView(ObjectChangeLogView):
 
 class CertificateStatusRefreshMixin:
     def dispatch(self, request, *args, **kwargs):
-        refresh_certificate_statuses()
+        # Inventory reads must not write every certificate. The scheduled health
+        # job refreshes stored status; detail validity is calculated at render time.
         return super().dispatch(request, *args, **kwargs)
 
 

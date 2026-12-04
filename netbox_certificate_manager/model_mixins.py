@@ -1,5 +1,15 @@
 from django.db import models
 from django.core.exceptions import ValidationError
+from netbox.models import PrimaryModel as NetBoxPrimaryModel
+
+
+class PrimaryModel(NetBoxPrimaryModel):
+    """Keep the plugin's owner relationship stable across supported NetBox versions."""
+    owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
+                              related_name="+", blank=True, null=True)
+
+    class Meta:
+        abstract = True
 
 OVERRIDES = (("inherit", "Inherit"), ("enabled", "Enabled"), ("disabled", "Disabled"))
 

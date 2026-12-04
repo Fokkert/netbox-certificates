@@ -39,6 +39,16 @@ class CertificateHealthAndAlertJob(JobRunner):
 
 
 @system_job(interval=60)
+class CertificateHistoryRetentionJob(JobRunner):
+    class Meta:
+        name = "Certificate History Retention"
+
+    def run(self, *args, **kwargs):
+        from .services.activity import prune_history
+        return prune_history()
+
+
+@system_job(interval=60)
 class CertificateRevocationJob(JobRunner):
     class Meta:
         name = "Certificate Revocation Monitoring"

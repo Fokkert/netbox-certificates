@@ -9,7 +9,8 @@ from taggit.managers import TaggableManager
 from extras.managers import NetBoxTaggableManager
 from django.urls import reverse
 from django.utils import timezone
-from netbox.models import NetBoxModel, PrimaryModel
+from netbox.models import NetBoxModel
+from .model_mixins import PrimaryModel
 from netbox.models.features import model_is_public
 
 from .validation import validate_hostname, validate_endpoint_url, validate_port

@@ -22,6 +22,8 @@ def create_link(source, target, relation, origin=LinkOriginChoices.AUTOMATIC, no
         relation=relation,
         defaults={"origin": origin, "note": note, "active": True},
     )
+    if link.origin == LinkOriginChoices.MANUAL and origin == LinkOriginChoices.AUTOMATIC:
+        return link
     changed = []
     if reactivate and not link.active:
         link.active = True
@@ -64,6 +66,7 @@ def link_matching_artifacts(obj, origin=LinkOriginChoices.AUTOMATIC):
 
 def resolve_certificate_parent(certificate: Certificate):
     selected = None
+    candidates = []
     try:
         child = x509.load_pem_x509_certificate(certificate.material.encode())
     except (ValueError, TypeError, UnsupportedAlgorithm):
@@ -84,14 +87,16 @@ def resolve_certificate_parent(certificate: Certificate):
                 child.verify_directly_issued_by(issuer)
             except (ValueError, TypeError, InvalidSignature, UnsupportedAlgorithm, x509.ExtensionNotFound):
                 continue
-            selected = candidate
-            break
+            candidates.append(candidate)
+        if len(candidates) == 1:
+            selected = candidates[0]
     selected_id = selected.pk if selected else None
     if certificate.parent_certificate_id != selected_id:
         certificate.parent_certificate = selected
         certificate.save(update_fields=("parent_certificate",))
     links = ArtifactLink.objects.filter(source_type=_ct(certificate), source_id=certificate.pk,
-                                        relation=LinkRelationChoices.ISSUER, active=True)
+                                        relation=LinkRelationChoices.ISSUER, active=True,
+                                        origin=LinkOriginChoices.AUTOMATIC)
     if selected is not None:
         links = links.exclude(target_type=_ct(selected), target_id=selected.pk)
     for link in links:
@@ -133,6 +138,8 @@ def sync_bundle_links(bundle: Bundle, origin=LinkOriginChoices.AUTOMATIC):
         relation=LinkRelationChoices.BUNDLE_MEMBER,
     )
     for link in existing:
+        if link.origin == LinkOriginChoices.MANUAL and origin == LinkOriginChoices.AUTOMATIC:
+            continue
         key = (link.target_type_id, link.target_id)
         if key not in selected_keys:
             if link.active:

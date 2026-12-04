@@ -94,6 +94,62 @@ class IndependentPluginTests(TestCase):
         key=PrivateKey.objects.get()
         self.assertNotIn("encrypted_material",key.serialize_object())
 
+    def test_inventory_tabs_and_selectors_render(self):
+        self.imports(self.key_pem(),self.certs[0].public_bytes(serialization.Encoding.PEM))
+        cert=Certificate.objects.get()
+        from ..object_tabs import INVENTORY
+        for parent_name,(model,_,_) in INVENTORY.items():
+            obj=model.objects.first()
+            if obj is None:
+                continue
+            for child_name,(_,_,relation) in INVENTORY.items():
+                if child_name == parent_name:
+                    continue
+                with self.subTest(parent=parent_name,relation=relation):
+                    response=self.client.get(reverse("plugins:netbox_certificate_manager:"+parent_name+"_"+relation,args=[obj.pk]))
+                    self.assertEqual(response.status_code,200)
+        for suffix in ("", "_advanced", "_monitoring", "_links", "_edit"):
+            response=self.client.get(reverse("plugins:netbox_certificate_manager:certificate"+suffix,args=[cert.pk]))
+            self.assertEqual(response.status_code,200)
+        self.assertContains(response,"Requested (Contact)")
+        self.assertEqual(self.client.get(reverse("plugins:netbox_certificate_manager:csr_generate")).status_code,200)
+
+    def test_operational_event_is_committed_and_contains_no_material(self):
+        from ..services.events import emit
+        self.imports(self.key_pem())
+        obj=PrivateKey.objects.get()
+        with patch("extras.events.flush_events") as flush:
+            with self.captureOnCommitCallbacks(execute=True):
+                emit("material_accessed",obj,user=self.user)
+                flush.assert_not_called()
+            event=flush.call_args.args[0][0]
+        self.assertEqual(event["event_type"],"ncm_material_accessed")
+        self.assertNotIn("request",event)
+        self.assertNotIn(bytes(obj.encrypted_material).decode(),str(event))
+        self.assertNotIn("PRIVATE KEY",str(event))
+
+    def test_group_descendants_use_one_query(self):
+        from ..models import ArtifactGroup
+        root=ArtifactGroup.objects.create(name="root")
+        child=ArtifactGroup.objects.create(name="child",parent=root)
+        leaf=ArtifactGroup.objects.create(name="leaf",parent=child)
+        with self.assertNumQueries(1):
+            self.assertEqual(set(root.descendant_ids()),{child.pk,leaf.pk})
+
+    def test_native_event_request_is_removed_before_queue_serialization(self):
+        from netbox.context import events_queue
+        from ..middleware import sanitize_event_requests
+        from core.models import ObjectType
+        event={"object_type":ObjectType.objects.get_for_model(PrivateKey),
+               "request":SimpleNamespace(POST={"material":"PRIVATE KEY"}),"data":{"id":1}}
+        token=events_queue.set({"privatekey:1":event})
+        try:
+            sanitize_event_requests()
+            self.assertNotIn("request",event)
+            self.assertEqual(event["data"],{"id":1})
+        finally:
+            events_queue.reset(token)
+
     def test_disabled_revocation_never_contacts_network(self):
         self.imports(self.certs[0].public_bytes(serialization.Encoding.PEM))
         from ..services.revocation import check
@@ -127,6 +183,24 @@ class IndependentPluginTests(TestCase):
 
 
 class EvidenceTests(SimpleTestCase):
+    def test_ocsp_good_revoked_unknown_stale_and_wrong_certificate(self):
+        from cryptography.x509 import ocsp
+        from ..services.revocation import verify_ocsp
+        now,key,ca,_,certs=fixtures()
+        for status in ocsp.OCSPCertStatus:
+            response=(ocsp.OCSPResponseBuilder().add_response(
+                cert=certs[0],issuer=ca,algorithm=hashes.SHA256(),cert_status=status,
+                this_update=now-timedelta(minutes=1),next_update=now+timedelta(hours=1),
+                revocation_time=now-timedelta(minutes=2) if status == ocsp.OCSPCertStatus.REVOKED else None,
+                revocation_reason=None).responder_id(ocsp.OCSPResponderEncoding.HASH,ca)
+                .sign(key,hashes.SHA256()).public_bytes(serialization.Encoding.DER))
+            with self.subTest(status=status):
+                self.assertEqual(verify_ocsp(response,certs[0],ca,now=now)[0],status.name.lower())
+                with self.assertRaises(VerificationError):
+                    verify_ocsp(response,certs[1],ca,now=now)
+                with self.assertRaises(VerificationError):
+                    verify_ocsp(response,certs[0],ca,now=now+timedelta(days=1))
+
     def test_all_inheritance_combinations(self):
         for master in (False,True):
             for default in (False,True):

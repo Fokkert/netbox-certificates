@@ -1,0 +1,7 @@
+{% load certificates %}
+{% visible_reference object 'requested_contact' as requested_contact %}
+{% visible_reference object 'requested_contact_group' as requested_group %}
+{% if requested_contact or requested_group %}<div class="card mb-3"><h2 class="card-header">Requested</h2><table class="table attr-table">
+{% if requested_contact %}<tr><th>Contact</th><td><a href="{{ requested_contact.get_absolute_url }}">{{ requested_contact }}</a></td></tr>{% endif %}
+{% if requested_group %}<tr><th>Contact Group</th><td><a href="{{ requested_group.get_absolute_url }}">{{ requested_group }}</a></td></tr>{% endif %}
+</table></div>{% endif %}

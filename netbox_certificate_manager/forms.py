@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tenancy.models import Contact, ContactGroup
 from .labels import AcronymFormMixin
 
 from django import forms
@@ -31,6 +32,8 @@ from .services.parser import ArtifactParseError, parse_blob
 
 
 class CertificateForm(AcronymFormMixin, PrimaryModelForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     import_chain = forms.BooleanField(required=False, initial=False, label="Import certificate chain")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
@@ -110,6 +113,8 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class CSRForm(AcronymFormMixin, PrimaryModelForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="CSR"), FieldSet("material", name="CSR Material"))
@@ -153,6 +158,8 @@ class CSRForm(AcronymFormMixin, PrimaryModelForm):
 
 
 class PrivateKeyForm(AcronymFormMixin, PrimaryModelForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     key_material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     input_password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
@@ -565,29 +572,35 @@ class ArtifactGroupFilterForm(CompletePrimaryModelFilterForm):
 
 
 class CertificateBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     alert_trigger = forms.IntegerField(min_value=1, required=False, label="Alert Trigger")
     trigger_unit = forms.ChoiceField(choices=add_blank_choice(AlertTriggerUnitChoices), required=False, label="Trigger Unit")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = Certificate
-    fieldsets = (FieldSet("alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
-    nullable_fields = ("alert_trigger", "trigger_unit", "owner", "groups", "description", "comments")
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    nullable_fields = ("requested_contact", "requested_contact_group", "alert_trigger", "trigger_unit", "owner", "groups", "description", "comments")
 
 
 class PrivateKeyBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = PrivateKey
-    fieldsets = (FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
-    nullable_fields = ("owner", "groups", "description", "comments")
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    nullable_fields = ("requested_contact", "requested_contact_group", "owner", "groups", "description", "comments")
 
 
 class CSRBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
+    requested_contact = DynamicModelChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     owner = DynamicModelChoiceField(queryset=Owner.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     model = CSR
-    fieldsets = (FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
-    nullable_fields = ("owner", "groups", "description", "comments")
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), FieldSet("owner", "groups", "description", "comments", "tags", name="Bulk-editable fields"),)
+    nullable_fields = ("requested_contact", "requested_contact_group", "owner", "groups", "description", "comments")
 
 
 class BundleBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):

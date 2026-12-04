@@ -182,6 +182,9 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
                 sync_bundle_links(bundle)
                 bundles.append(bundle)
             sync_all_certificate_authorities()
+            from .events import emit
+            for obj in created:
+                emit("material_imported", obj, user=user)
     except (ArtifactImportError, PrivateKeyEncryptionError) as exc:
         raise UnifiedImportError(str(exc)) from exc
     except (IntegrityError, ValidationError) as exc:

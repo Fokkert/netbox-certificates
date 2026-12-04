@@ -5,7 +5,7 @@ from netbox.forms import PrimaryModelForm
 from netbox.filtersets import NetBoxModelFilterSet
 from netbox.views import generic
 from utilities.forms.rendering import FieldSet
-from utilities.views import register_model_view
+from utilities.views import register_model_view, ViewTab
 from netbox.views.generic import ObjectChangeLogView, ObjectJournalView
 from .models import CertificateAuthority, CertificateTemplate, Certificate, CSR
 from .tables import CertificateTable, CSRTable
@@ -101,7 +101,9 @@ class CertificateTemplateChangelogView(ObjectChangeLogView):
 class CertificateTemplateJournalView(ObjectJournalView):
     queryset = CertificateTemplate.objects.all()
 
+@register_model_view(CertificateAuthority, "certificates")
 class AuthorityCertificatesView(generic.ObjectChildrenView):
+    tab = ViewTab(label="Certificates", permission="netbox_certificate_manager.view_certificate")
     queryset = CertificateAuthority.objects.all()
     child_model = Certificate
     table = CertificateTable
@@ -109,7 +111,9 @@ class AuthorityCertificatesView(generic.ObjectChildrenView):
     def get_children(self, request, parent):
         return parent.certificates.restrict(request.user, "view")
 
+@register_model_view(CertificateTemplate, "csrs")
 class TemplateCSRsView(generic.ObjectChildrenView):
+    tab = ViewTab(label="Associated CSRs", permission="netbox_certificate_manager.view_csr")
     queryset = CertificateTemplate.objects.all()
     child_model = CSR
     table = CSRTable

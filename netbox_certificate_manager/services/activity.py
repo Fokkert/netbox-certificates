@@ -5,7 +5,7 @@ from functools import wraps
 
 from django.utils import timezone
 
-from ..activity import ServiceCheckRecord
+from ..activity import ServiceCheckRecord, RevocationCheckRecord
 
 _checks = ContextVar("nbcert_check_records", default=None)
 
@@ -30,5 +30,20 @@ def capture_checks(function):
             _checks.reset(token)
             if records:
                 ServiceCheckRecord.objects.bulk_create(records)
-            ServiceCheckRecord.objects.filter(created__lt=timezone.now() - timedelta(days=90)).delete()
     return wrapped
+
+
+def prune_history(batch_size=1000):
+    """Bound each cleanup transaction; zero days explicitly retains all records."""
+    from ..models_v1 import AlertSettings
+    config = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+    deleted = {}
+    for model, days in ((ServiceCheckRecord, config.service_retention_days),
+                        (RevocationCheckRecord, config.revocation_retention_days)):
+        if days == 0:
+            deleted[model._meta.model_name] = 0
+            continue
+        ids = list(model.objects.filter(created__lt=timezone.now()-timedelta(days=days))
+                   .order_by("created").values_list("pk", flat=True)[:batch_size])
+        deleted[model._meta.model_name] = model.objects.filter(pk__in=ids).delete()[0]
+    return deleted

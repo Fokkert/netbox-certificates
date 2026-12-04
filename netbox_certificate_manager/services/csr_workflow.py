@@ -77,4 +77,6 @@ def save_generated_csr(data, user):
             _check_created_permission(user, bundle)
     if bundle is not None:
         _assign_groups([bundle], data.get("groups"))
+    from .events import emit
+    emit("csr_generated", csr, user=user)
     return csr, key

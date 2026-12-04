@@ -1,3 +1,4 @@
+from tenancy.models import Contact, ContactGroup
 from datetime import timedelta
 
 import django_filters
@@ -53,6 +54,8 @@ class GroupedPrimaryModelFilterSet(PrimaryModelFieldFilterSet):
 
 
 class CertificateFilterSet(GroupedPrimaryModelFilterSet):
+    requested_contact_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact", queryset=Contact.objects.all())
+    requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
     status = django_filters.MultipleChoiceFilter(choices=CertificateStatusChoices)
@@ -150,6 +153,8 @@ class CertificateAuthorityFilterSet(PrimaryModelFieldFilterSet):
 
 
 class PrivateKeyFilterSet(GroupedPrimaryModelFilterSet):
+    requested_contact_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact", queryset=Contact.objects.all())
+    requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
     source_filename = django_filters.CharFilter(lookup_expr="icontains")
@@ -184,6 +189,8 @@ class PrivateKeyFilterSet(GroupedPrimaryModelFilterSet):
 
 
 class CSRFilterSet(GroupedPrimaryModelFilterSet):
+    requested_contact_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact", queryset=Contact.objects.all())
+    requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
     source_filename = django_filters.CharFilter(lookup_expr="icontains")

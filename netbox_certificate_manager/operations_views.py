@@ -43,6 +43,10 @@ class SettingsView(LoginRequiredMixin, View):
         form = Form(request.POST if request.method == "POST" else None, instance=instance)
         if request.method == "POST" and form.is_valid():
             form.save()
+            from .services.events import emit
+            # Settings are private; use the configured public rule for safe native events where available.
+            if instance.rule_id:
+                emit("settings_changed",instance.rule,user=request.user)
             messages.success(request, "Settings saved.")
             return redirect("plugins:netbox_certificate_manager:settings_category", category=category)
         return render(request, "netbox_certificate_manager/settings_category.html", {"form": form, "title":title, "categories": CATEGORIES, "category":category})

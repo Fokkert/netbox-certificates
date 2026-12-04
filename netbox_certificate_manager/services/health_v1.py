@@ -87,6 +87,9 @@ def _finding(code, category, severity, obj, summary, *, related=None, details=No
         finding.status = ACTIVE
         finding.first_detected = now
     finding.save()
+    if created:
+        from .events import emit
+        emit("finding_detected",finding)
     return finding
 
 

@@ -1,0 +1,7 @@
+{% extends 'generic/object.html' %}
+{% block content %}
+{% if section == 'monitoring' %}<div class="card"><div class="card-header">Effective monitoring and notifications</div><table class="table"><thead><tr><th>Check</th><th>Override</th><th>Monitoring</th><th>Notifications</th></tr></thead><tbody>
+{% for name,value in data.items %}<tr><th>{{ name|title }}</th><td>{{ value.override|title }}</td><td>{{ value.monitoring|yesno:"Enabled,Disabled" }}</td><td>{{ value.notifications|yesno:"Enabled,Disabled" }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}{% if data %}<div class="card"><div class="card-header">Parsed X.509 metadata</div><div class="card-body"><dl>{% for name,value in data.items %}<dt>{{ name }}</dt><dd><pre class="text-wrap">{{ value }}</pre></dd>{% endfor %}</dl></div></div>{% else %}<p class="text-muted">No optional extension metadata is present.</p>{% endif %}{% endif %}
+{% endblock %}

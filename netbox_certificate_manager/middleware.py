@@ -7,6 +7,15 @@ from .activity import PrivateKeyAccessRecord
 _access_context = ContextVar("ncm_key_access", default=None)
 
 
+def sanitize_event_requests():
+    """Prevent native Event Rules from persisting import forms in RQ jobs."""
+    from netbox.context import events_queue
+    for event in events_queue.get().values():
+        object_type = event.get("object_type")
+        if object_type is not None and object_type.app_label == "netbox_certificate_manager":
+            event.pop("request", None)
+
+
 def record_key_access(key, result):
     context = _access_context.get()
     if key is None:
@@ -41,6 +50,7 @@ class KeyAccessAuditMiddleware:
             return response
         finally:
             _access_context.reset(token)
+            sanitize_event_requests()
             # Fail closed if persistence fails: do not silently serve unaudited keys.
             if records:
                 PrivateKeyAccessRecord.objects.bulk_create([

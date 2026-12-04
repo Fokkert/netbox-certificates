@@ -88,3 +88,5 @@
   <button type="submit" class="btn btn-primary">Generate CSR</button>
 </div>
 {% endblock %}
+
+{% block javascript %}{{ block.super }}<script src="{% static 'netbox_certificate_manager/template_prefill.js' %}" data-template-api="{% url 'plugins-api:netbox_certificate_manager-api:certificatetemplate-list' %}"></script>{% endblock %}

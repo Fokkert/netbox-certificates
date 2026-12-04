@@ -173,11 +173,13 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
                 current.lifecycle = "revoked"
             if current.revocation_status != "revoked" or result == "revoked":
                 current.revocation_status = result
-            if result in {"good", "revoked"}:
+            if result == "revoked" or (result == "good" and current.revocation_status != "revoked"):
                 current.revocation_evidence = {"method":method, "result":result, **evidence}
             current.save(update_fields=("lifecycle","revocation_status","revocation_evidence","revocation_checked_at"))
             RevocationCheckRecord.objects.create(certificate_id=current.pk, certificate_name=current.name, method=method, result=result, reason=reason, evidence=evidence, actor=actor)
             if result != "good":
                 _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
+        from .events import emit
+        emit("revocation_checked",current,outcome=result)
         results.append({"method":method,"result":result,"reason":reason})
     return results

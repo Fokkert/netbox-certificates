@@ -1,3 +1,4 @@
+from tenancy.models import Contact, ContactGroup
 from .constants import WEBHOOK_METHOD_CHOICES
 from .filter_fields import OptionalMultipleChoiceFilter
 import json
@@ -33,6 +34,8 @@ def _json_value_filter(queryset, field_name, value):
 
 @register_filterset
 class ServiceFilterSet(PrimaryModelFilterSet):
+    requested_contact_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact", queryset=Contact.objects.all())
+    requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     status = django_filters.MultipleChoiceFilter(choices=Service._meta.get_field("status").choices)
     service_type = django_filters.MultipleChoiceFilter(choices=Service._meta.get_field("service_type").choices)

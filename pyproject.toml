@@ -37,7 +37,6 @@ classifiers = [
 ]
 dependencies = [
   "cryptography>=51.0.1",
-  "requests>=2.34.2",
   "urllib3>=2.8.0",
 ]
 

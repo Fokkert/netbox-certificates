@@ -15,8 +15,26 @@ from netbox_certificate_manager.services.parser import ArtifactParseError, parse
 
 
 class VisibleRelationshipsMixin:
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request is None:
+            return data
+        # Native relation serializers do not necessarily apply object constraints.
+        # Redact restricted FK references without disclosing their identifiers.
+        for field in instance._meta.fields:
+            if not field.is_relation or field.name not in data:
+                continue
+            related = getattr(instance, field.name, None)
+            if related is not None and hasattr(related.__class__.objects, "restrict"):
+                if not object_allowed(request.user, related, "view"):
+                    data[field.name] = None
+        return data
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        if self.Meta.model is Certificate and "authority" in attrs:
+            attrs["authority_assignment"] = "manual"
         groups = attrs.get("groups", [])
         kind = self.Meta.model._meta.model_name
         if kind in {"certificate", "privatekey", "csr", "bundle", "service"} and any(group.group_type not in (kind, "mixed") for group in groups):
@@ -198,7 +216,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
     url = serializers.HyperlinkedIdentityField(view_name="plugins-api:netbox_certificate_manager-api:certificate-detail")
     material = serializers.CharField(required=False, allow_blank=False, write_only=True)
     remaining_days = serializers.SerializerMethodField()
-    authority = serializers.PrimaryKeyRelatedField(read_only=True)
+    authority = serializers.PrimaryKeyRelatedField(queryset=CertificateAuthority.objects.all(), required=False, allow_null=True)
     authority_details = serializers.SerializerMethodField()
     groups = serializers.PrimaryKeyRelatedField(many=True, queryset=ArtifactGroup.objects.all(), required=False)
     group_details = serializers.SerializerMethodField()
