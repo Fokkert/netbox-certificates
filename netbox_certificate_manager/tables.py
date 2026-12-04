@@ -48,6 +48,12 @@ class ArtifactRelationshipTable(AcronymTableMixin, NetBoxTable):
 
 
 class CertificateTable(ArtifactRelationshipTable):
+    validity = tables.Column(orderable=False)
+    lifecycle = columns.ChoiceFieldColumn()
+
+    def render_validity(self, value):
+        return value.replace("_", " ").title()
+
     name = tables.Column(linkify=True)
     alert_trigger = tables.Column(verbose_name="Alert Trigger")
     trigger_unit = columns.ChoiceFieldColumn(verbose_name="Trigger Unit")
@@ -87,12 +93,12 @@ class CertificateTable(ArtifactRelationshipTable):
     class Meta(NetBoxTable.Meta):
         model = Certificate
         fields = (
+            "validity", "lifecycle",
             "pk", "name", "status", "valid_from", "valid_to", "alert_trigger", "trigger_unit", "authority", "issuer", "is_ca",
             "parent_certificate", "private_key", "csr", "bundles", "groups", "description", "actions",
         )
         default_columns = (
-            "pk", "name", "status", "valid_from", "valid_to", "alert_trigger", "trigger_unit", "authority", "parent_certificate",
-            "private_key", "csr", "bundles", "groups",
+            "pk", "name", "validity", "lifecycle", "valid_to", "authority", "actions",
         )
 
 

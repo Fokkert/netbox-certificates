@@ -11,6 +11,12 @@ class DestinationDenied(ValueError):
     pass
 
 
+class DestinationResponseError(DestinationDenied):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"Destination returned HTTP {status}.")
+
+
 def policy():
     from netbox.plugins import get_plugin_config
     return get_plugin_config("netbox_certificate_manager", "network_policy") or {}
@@ -83,7 +89,7 @@ def request(method, url, *, headers=None, json_body=None, body=None, params=None
         response = pool.urlopen(method, path, body=body, headers=headers, redirect=False, preload_content=False)
         try:
             if not 200 <= response.status < 300:
-                raise DestinationDenied(f"Destination returned HTTP {response.status}.")
+                raise DestinationResponseError(response.status)
             result = response.read(max_bytes + 1, decode_content=False)
             if len(result) > max_bytes:
                 raise DestinationDenied("Response exceeds the size limit.")

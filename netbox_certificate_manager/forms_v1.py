@@ -117,6 +117,7 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
         FieldSet("groups", "certificates", "private_keys", "csrs", "bundles", name="Relationships"),
+        FieldSet("retry_attempts", "retry_backoff_seconds", name="Delivery retries"),
         FieldSet("owner", "description", "comments", "tags", name="NetBox"),
     )
 
@@ -190,14 +191,14 @@ class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     bundles = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
 
     model = Service
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"), 
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requested"),
         FieldSet("status", "service_type", "other_type", "deployment", "environment", "criticality"),
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
         FieldSet("groups", "certificates", "private_keys", "csrs", "bundles", name="Relationships"),
         FieldSet("description", name="NetBox"),
     )
-    nullable_fields = ("requested_contact", "requested_contact_group", 
+    nullable_fields = ("requested_contact", "requested_contact_group",
         "other_type", "primary_url", "additional_urls", "hostname", "sni_name", "external_reference", "contact",
         "description", "comments",
     )
@@ -338,6 +339,17 @@ class ObjectLinkFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
 
 
 class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
+    retry_attempts = forms.IntegerField(required=False, min_value=1, max_value=3, initial=2)
+    retry_backoff_seconds = forms.IntegerField(required=False, min_value=0, max_value=10, initial=2)
+
+    def clean_retry_attempts(self):
+        value = self.cleaned_data.get("retry_attempts")
+        return 2 if value is None else value
+
+    def clean_retry_backoff_seconds(self):
+        value = self.cleaned_data.get("retry_backoff_seconds")
+        return 2 if value is None else value
+
     mattermost_timeout = forms.IntegerField(required=False, min_value=1, max_value=60, initial=15)
 
     def clean_mattermost_timeout(self):
@@ -354,7 +366,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
     webhook_headers = OptionalObjectJSONField(required=False)
 
     fieldsets = (
-        FieldSet("name", "enabled", "channel_type", "recipients", "subject_prefix"),
+        FieldSet("name", "enabled", "channel_type", "recipients", "retry_attempts", "retry_backoff_seconds", "subject_prefix"),
         FieldSet(
             "smtp_host", "smtp_port", "smtp_username", "smtp_password",
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email",
@@ -368,7 +380,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
     class Meta:
         model = AlertChannel
         fields = (
-            "name", "enabled", "channel_type", "recipients",
+            "name", "enabled", "channel_type", "recipients", "retry_attempts", "retry_backoff_seconds",
             "smtp_host", "smtp_port", "smtp_username", "smtp_password",
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "webhook_verify_tls", "from_email",
             "webhook_method", "webhook_url", "webhook_headers", "subject_prefix",

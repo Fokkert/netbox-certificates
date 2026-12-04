@@ -119,12 +119,17 @@ class CertificateAuthority(PrimaryModel):
 
 
 class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel):
+    @property
+    def validity(self):
+        from .services.status import certificate_validity
+        return certificate_validity(self)
+
     lifecycle = models.CharField(max_length=24, default="unclassified", choices=[(v, v.replace("_", " ").title()) for v in ("unclassified", "issued", "in_use", "pending_retirement", "superseded", "retired", "revoked")])
     authority_assignment = models.CharField(max_length=16, default="manual", editable=False)
     parsed_metadata = models.JSONField(default=dict, blank=True, editable=False)
     revocation_status = models.CharField(max_length=16, default="not_checked", editable=False)
     revocation_evidence = models.JSONField(default=dict, blank=True, editable=False)
-    revocation_checked_at = models.DateTimeField(null=True, blank=True, editable=False)
+    revocation_checked_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
     name = models.CharField(max_length=200)
     status = models.CharField(max_length=32, choices=CertificateStatusChoices, default=CertificateStatusChoices.INVALID, editable=False)
     source_filename = models.CharField(max_length=255, blank=True)
@@ -144,7 +149,7 @@ class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel
     )
     subject_alternative_names = models.JSONField(default=list, blank=True, editable=False)
     valid_from = models.DateTimeField(blank=True, null=True, editable=False)
-    valid_to = models.DateTimeField(blank=True, null=True, editable=False)
+    valid_to = models.DateTimeField(blank=True, null=True, editable=False, db_index=True)
     signature_algorithm = models.CharField(max_length=128, blank=True, editable=False)
     key_type = models.CharField(max_length=32, blank=True, editable=False)
     key_size = models.PositiveIntegerField(blank=True, null=True, editable=False)

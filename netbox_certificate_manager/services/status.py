@@ -13,6 +13,20 @@ def calculate_certificate_status(valid_from, valid_to, *, now=None):
     return CertificateStatusChoices.ACTIVE
 
 
+def certificate_validity(certificate, *, now=None):
+    from .expiry import alert_trigger_at
+    now = now or timezone.now()
+    start, end = certificate.valid_from, certificate.valid_to
+    if start is None or end is None or start > end:
+        return "invalid"
+    if end < now:
+        return "expired"
+    if start > now:
+        return "not_yet_valid"
+    threshold = alert_trigger_at(end, certificate.trigger_unit, certificate.alert_trigger)
+    return "expiring_soon" if threshold is not None and threshold <= now else "valid"
+
+
 def refresh_certificate_statuses(queryset=None):
     from netbox_certificate_manager.models import Certificate
 

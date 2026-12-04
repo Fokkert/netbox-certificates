@@ -150,6 +150,34 @@ class IndependentPluginTests(TestCase):
         finally:
             events_queue.reset(token)
 
+    def test_revocation_cache_reuses_validated_crl(self):
+        from ..services.revocation import fetch_verified
+        data=(x509.CertificateRevocationListBuilder().issuer_name(self.ca.subject)
+              .last_update(self.now-timedelta(minutes=1)).next_update(self.now+timedelta(hours=1))
+              .sign(self.ca_key,hashes.SHA256()).public_bytes(serialization.Encoding.DER))
+        with patch("netbox_certificate_manager.services.revocation.request",return_value=data) as fetch:
+            for cert in self.certs:
+                self.assertEqual(fetch_verified("crl","https://ca.example.test/crl",cert,self.ca)[0],"good")
+            self.assertEqual(fetch.call_count,1)
+
+    def test_revoked_evidence_survives_later_good_response(self):
+        self.imports(self.ca.public_bytes(serialization.Encoding.PEM),self.certs[0].public_bytes(serialization.Encoding.PEM))
+        cert=Certificate.objects.get(is_ca=False)
+        cert.monitoring_overrides={"crl":"enabled"}
+        cert.save()
+        from ..services.revocation import check
+        evidence={"this_update":self.now.isoformat(),"next_update":(self.now+timedelta(hours=1)).isoformat()}
+        with patch("netbox.plugins.get_plugin_config",return_value={"revocation_enabled":True}):
+            with patch("netbox_certificate_manager.services.revocation.fetch_verified",return_value=("revoked",evidence)):
+                check(cert,methods=("crl",))
+            with patch("netbox_certificate_manager.services.revocation.fetch_verified",return_value=("good",evidence)):
+                check(cert,methods=("crl",))
+        cert.refresh_from_db()
+        self.assertEqual((cert.lifecycle,cert.revocation_status),("revoked","revoked"))
+        self.assertEqual(cert.revocation_evidence["result"],"revoked")
+        from ..models_v1 import HealthFinding
+        self.assertTrue(HealthFinding.objects.filter(code="CERT_REVOCATION_REVOKED",status="active").exists())
+
     def test_disabled_revocation_never_contacts_network(self):
         self.imports(self.certs[0].public_bytes(serialization.Encoding.PEM))
         from ..services.revocation import check
@@ -183,6 +211,19 @@ class IndependentPluginTests(TestCase):
 
 
 class EvidenceTests(SimpleTestCase):
+    def test_delivery_retry_classifies_temporary_and_permanent_failures(self):
+        from unittest.mock import Mock
+        from ..services.delivery import deliver_with_retries
+        from ..services.network import DestinationResponseError, DestinationDenied
+        channel=SimpleNamespace(retry_attempts=3,retry_backoff_seconds=1)
+        for error,retries in ((DestinationResponseError(503),True),(DestinationResponseError(401),False),(DestinationDenied("blocked"),False)):
+            deliver=Mock(side_effect=[error,None])
+            with patch("netbox_certificate_manager.services.delivery.time.sleep") as sleep:
+                attempts,result=deliver_with_retries(deliver,channel,None,None)
+                self.assertEqual(attempts,2 if retries else 1)
+                self.assertEqual(result,None if retries else type(error).__name__)
+                self.assertEqual(sleep.call_count,1 if retries else 0)
+
     def test_ocsp_good_revoked_unknown_stale_and_wrong_certificate(self):
         from cryptography.x509 import ocsp
         from ..services.revocation import verify_ocsp

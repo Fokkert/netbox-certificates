@@ -51,6 +51,17 @@ class KeyAccessAuditMiddleware:
         finally:
             _access_context.reset(token)
             sanitize_event_requests()
+            match = getattr(request, "resolver_match", None)
+            user = getattr(request, "user", None)
+            if status in (403, 404) and match and getattr(user, "is_authenticated", False):
+                name = match.url_name or ""
+                sensitive = any(word in name for word in ("download", "export", "generate", "reveal"))
+                if sensitive and "netbox_certificate_manager" in str(match.namespaces):
+                    key_id = match.kwargs.get("pk", 0) if match.kwargs.get("kind") == "privatekey" else 0
+                    records[(key_id, "denied")] = {
+                        "key_id": key_id, "key_name": "Restricted sensitive operation",
+                        "actor": user.get_username()[:150], "operation": name[:32], "result": "denied",
+                    }
             # Fail closed if persistence fails: do not silently serve unaudited keys.
             if records:
                 PrivateKeyAccessRecord.objects.bulk_create([

@@ -68,6 +68,8 @@ class ActivityTests(TestCase):
             raise ValueError("Later scan failure")
         with self.assertRaises(ValueError):
             scan()
+        from netbox_certificate_manager.services.activity import prune_history
+        prune_history()
         self.assertEqual(list(ServiceCheckRecord.objects.values_list("result", flat=True)), ["failed"])
 
     def test_key_audit_deduplicates_and_records_failed_decryption(self):
@@ -125,4 +127,7 @@ class ActivityTests(TestCase):
         self.assertEqual((record.key_id, record.actor, record.response_status), (key.pk, self.admin.username, 200))
         self.client.force_login(self.reader)
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertEqual(PrivateKeyAccessRecord.objects.count(), 1)
+        self.assertEqual(PrivateKeyAccessRecord.objects.count(), 2)
+        denied=PrivateKeyAccessRecord.objects.get(result="denied")
+        self.assertEqual(denied.actor,self.reader.username)
+        self.assertNotIn(key.name,denied.key_name)

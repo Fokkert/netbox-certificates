@@ -149,7 +149,7 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     class Meta:
         model = AlertChannel
         fields = (
-            "id", "url", "display_url", "display", "name", "enabled", "channel_type", "recipients",
+            "id", "url", "display_url", "display", "name", "enabled", "channel_type", "recipients", "retry_attempts", "retry_backoff_seconds",
             "smtp_host", "smtp_port", "smtp_username", "smtp_password", "smtp_password_configured",
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "webhook_verify_tls", "from_email",
             "webhook_method", "webhook_url", "webhook_headers", "webhook_configured", "subject_prefix",
@@ -229,6 +229,7 @@ class AlertEventSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     class Meta:
         model = AlertEvent
         fields = (
+            "attempt_count", "last_attempted_at",
             "id", "url", "display_url", "display", "rule", "channel", "finding", "status",
             "delivered_at", "error", "payload_summary", "owner", "description",
             "comments", "tags", "custom_fields", "created", "last_updated",

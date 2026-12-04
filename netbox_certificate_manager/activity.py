@@ -26,7 +26,7 @@ class PrivateKeyAccessRecord(models.Model):
     key_name = models.CharField(max_length=160)
     actor = models.CharField(max_length=150)
     operation = models.CharField(max_length=32)
-    result = models.CharField(max_length=16, choices=[("success", "Decrypted"), ("failed", "Decryption failed")])
+    result = models.CharField(max_length=16, choices=[("success", "Decrypted"), ("failed", "Decryption failed"), ("denied", "Access denied")])
     response_status = models.PositiveSmallIntegerField(default=200)
 
     class Meta:

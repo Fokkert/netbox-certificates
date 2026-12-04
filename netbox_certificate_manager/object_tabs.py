@@ -54,6 +54,9 @@ class RelatedView(generic.ObjectChildrenView):
     def get_children(self,request,parent):
         return children(parent,self.child_model,self.relation).restrict(request.user,"view")
 
+    def get_extra_context(self, request, instance):
+        return {"base_template":"generic/object.html"}
+
 
 class MetadataView(generic.ObjectView):
     template_name = "netbox_certificate_manager/metadata_tab.html"
@@ -73,6 +76,9 @@ class LinksView(generic.ObjectChildrenView):
     table = tables_v1.ObjectLinkTable
     actions = ()
 
+    def get_extra_context(self, request, instance):
+        return {"base_template":"generic/object.html"}
+
     def get_children(self,request,parent):
         ct=ContentType.objects.get_for_model(parent)
         links=models.ObjectLink.objects.restrict(request.user,"view").filter(Q(source_type=ct,source_object_id=parent.pk)|Q(target_type=ct,target_object_id=parent.pk)).select_related("source_type","target_type")
@@ -80,8 +86,22 @@ class LinksView(generic.ObjectChildrenView):
         return links.filter(pk__in=visible)
 
 
+class HealthView(RelatedView):
+    child_model = models.HealthFinding
+    table = tables_v1.HealthFindingTable
+
+    def get_children(self, request, parent):
+        return self.child_model.objects.restrict(request.user,"view").filter(
+            object_type=ContentType.objects.get_for_model(parent),object_id=parent.pk)
+
+
 urlpatterns=[]
 for parent_name,(parent,_,_) in INVENTORY.items():
+    if parent is not models.ArtifactGroup:
+        view=type(f"{parent.__name__}HealthView",(HealthView,),{"__module__":__name__,"queryset":parent.objects.all(),
+            "tab":ViewTab(label="Health",permission="netbox_certificate_manager.view_healthfinding")})
+        register_model_view(parent,"health")(view)
+        urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/health/",view.as_view(),name=f"{parent_name}_health"))
     for child_name,(child,table,relation) in INVENTORY.items():
         if parent is child:
             continue

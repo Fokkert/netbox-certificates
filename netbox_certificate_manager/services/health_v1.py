@@ -28,7 +28,7 @@ def _stable_fingerprint(code, obj, related=None, evidence=None):
     # days_remaining changes on every scan.
     payload = {
         "code": code,
-        "scope": (evidence or {}).get("url", ""),
+        "scope": (evidence or {}).get("url", (evidence or {}).get("method", "")),
         "object": f"{obj._meta.label_lower}:{obj.pk}",
         "related": f"{related._meta.label_lower}:{related.pk}" if related else None,
     }

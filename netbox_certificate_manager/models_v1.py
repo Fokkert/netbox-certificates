@@ -319,6 +319,8 @@ class HealthFinding(PrimaryModel):
 
 
 class AlertChannel(SecretSafeModel, PrimaryModel):
+    retry_attempts = models.PositiveSmallIntegerField(default=2)
+    retry_backoff_seconds = models.PositiveSmallIntegerField(default=2)
     mattermost_url = models.URLField(blank=True)
     mattermost_channel_id = models.CharField(max_length=26, blank=True)
     mattermost_token_encrypted = models.TextField(blank=True, editable=False)
@@ -357,6 +359,8 @@ class AlertChannel(SecretSafeModel, PrimaryModel):
     def clean(self):
         super().clean()
         validate_list_fields(self, ("recipients",))
+        if not 1 <= self.retry_attempts <= 3 or not 0 <= self.retry_backoff_seconds <= 10:
+            raise ValidationError("Delivery retries require 1–3 attempts and 0–10 seconds backoff.")
         for field, validator in (("smtp_port", validate_port), ("smtp_host", validate_hostname)):
             try:
                 validator(getattr(self, field))
@@ -503,6 +507,8 @@ class AlertSettings(models.Model):
 
 
 class AlertEvent(PrimaryModel):
+    attempt_count = models.PositiveSmallIntegerField(default=0, editable=False)
+    last_attempted_at = models.DateTimeField(blank=True, null=True, editable=False)
     rule = models.ForeignKey(AlertRule, on_delete=models.SET_NULL, related_name="events", blank=True, null=True)
     channel = models.ForeignKey(AlertChannel, on_delete=models.SET_NULL, related_name="events", blank=True, null=True)
     finding = models.ForeignKey(HealthFinding, on_delete=models.SET_NULL, related_name="alert_events", blank=True, null=True)

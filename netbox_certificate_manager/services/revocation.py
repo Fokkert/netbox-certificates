@@ -32,9 +32,23 @@ def fresh(this_update, next_update, now, max_age=timedelta(days=7)):
         raise VerificationError("stale_response")
 
 
+def verify_issuer(cert, issuer):
+    cert.verify_directly_issued_by(issuer)
+    try:
+        if not issuer.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
+            raise VerificationError("issuer_not_ca")
+    except x509.ExtensionNotFound as exc:
+        raise VerificationError("issuer_not_ca") from exc
+    try:
+        if not issuer.extensions.get_extension_for_class(x509.KeyUsage).value.key_cert_sign:
+            raise VerificationError("issuer_cannot_sign_certificates")
+    except x509.ExtensionNotFound:
+        pass
+
+
 def verify_crl(data, cert, issuer, *, now=None, url=None):
     now = now or datetime.now(timezone.utc)
-    cert.verify_directly_issued_by(issuer)
+    verify_issuer(cert, issuer)
     crl = x509.load_pem_x509_crl(data) if b"-----BEGIN" in data else x509.load_der_x509_crl(data)
     if crl.issuer != issuer.subject:
         raise VerificationError("issuer_mismatch")
@@ -80,7 +94,7 @@ def verify_crl(data, cert, issuer, *, now=None, url=None):
 
 def verify_ocsp(data, cert, issuer, *, now=None):
     now = now or datetime.now(timezone.utc)
-    cert.verify_directly_issued_by(issuer)
+    verify_issuer(cert, issuer)
     response = ocsp.load_der_ocsp_response(data)
     if response.response_status != ocsp.OCSPResponseStatus.SUCCESSFUL:
         raise VerificationError("ocsp_unsuccessful")
@@ -97,22 +111,26 @@ def verify_ocsp(data, cert, issuer, *, now=None):
     if any(e.critical for e in response.extensions) or any(e.critical for e in response.single_extensions):
         raise VerificationError("unsupported_critical_extension")
     signers = []
-    for signer in [issuer, *response.certificates]:
+    candidates = {c.fingerprint(hashes.SHA256()):c for c in [issuer, *response.certificates]}
+    for signer in candidates.values():
         if response.responder_name is not None and signer.subject != response.responder_name:
             continue
         if response.responder_key_hash is not None and x509.SubjectKeyIdentifier.from_public_key(signer.public_key()).digest != response.responder_key_hash:
             continue
         if signer.fingerprint(hashes.SHA256()) != issuer.fingerprint(hashes.SHA256()):
-            signer.verify_directly_issued_by(issuer)
             try:
+                signer.verify_directly_issued_by(issuer)
                 eku = signer.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
                 if x509.ExtendedKeyUsageOID.OCSP_SIGNING not in eku:
                     continue
+            except Exception:
+                continue
+            try:
                 ku = signer.extensions.get_extension_for_class(x509.KeyUsage).value
                 if not ku.digital_signature:
                     continue
             except x509.ExtensionNotFound:
-                continue
+                pass
             if not signer.not_valid_before_utc <= now <= signer.not_valid_after_utc:
                 continue
         signers.append(signer)
@@ -128,8 +146,43 @@ def verify_ocsp(data, cert, issuer, *, now=None):
     return result, evidence
 
 
-def check(certificate, *, actor="system", methods=("crl", "ocsp")):
+class CheckInProgress(Exception):
+    pass
+
+
+def fetch_verified(method, url, cert, issuer):
+    """Share validated downloads, with a transaction-scoped lock per cache key."""
     from django.core.cache import cache
+    from django.db import connection, transaction
+    digest = hashlib.sha256((method + url + issuer.fingerprint(hashes.SHA256()).hex()
+                            + (str(cert.serial_number) if method == "ocsp" else "")).encode()).digest()
+    key = "ncm:revocation:" + digest.hex()
+    def verify(data):
+        return verify_crl(data, cert, issuer, url=url) if method == "crl" else verify_ocsp(data, cert, issuer)
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [int.from_bytes(digest[:8], "big", signed=True)])
+            if not cursor.fetchone()[0]:
+                raise CheckInProgress
+        data = cache.get(key)
+        if data is not None:
+            try:
+                return verify(data)
+            except Exception:
+                cache.delete(key)
+        if method == "crl":
+            data = request("GET", url)
+        else:
+            body = ocsp.OCSPRequestBuilder().add_certificate(cert, issuer, hashes.SHA256()).build().public_bytes(serialization.Encoding.DER)
+            data = request("POST", url, body=body, headers={"Content-Type":"application/ocsp-request"})
+        result, evidence = verify(data)
+        ttl = min(3600, max(0, int((datetime.fromisoformat(evidence["next_update"])-datetime.now(timezone.utc)).total_seconds())))
+        if ttl:
+            cache.set(key, data, timeout=ttl)
+        return result, evidence
+
+
+def check(certificate, *, actor="system", methods=("crl", "ocsp")):
     from django.db import transaction
     from ..activity import RevocationCheckRecord
     from ..models import Certificate
@@ -151,18 +204,22 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
             urls = certificate.parsed_metadata.get(method + "_urls", [])
             if not urls:
                 raise VerificationError("missing_endpoint")
-            url = urls[0]
-            key = "ncm:revocation:" + hashlib.sha256((method + url + issuer.fingerprint(hashes.SHA256()).hex() + (str(cert.serial_number) if method == "ocsp" else "")).encode()).hexdigest()
-            data = cache.get(key)
-            if data is None:
-                if method == "crl":
-                    data = request("GET", url)
-                else:
-                    body = ocsp.OCSPRequestBuilder().add_certificate(cert,issuer,hashes.SHA256()).build().public_bytes(serialization.Encoding.DER)
-                    data = request("POST", url, body=body, headers={"Content-Type":"application/ocsp-request"})
-            result,evidence = verify_crl(data,cert,issuer,url=url) if method == "crl" else verify_ocsp(data,cert,issuer)
-            ttl = min(3600, max(0, int((datetime.fromisoformat(evidence["next_update"])-datetime.now(timezone.utc)).total_seconds())))
-            cache.set(key,data,timeout=ttl)
+            failure = None
+            for url in list(dict.fromkeys(urls))[:3]:
+                try:
+                    result,evidence = fetch_verified(method,url,cert,issuer)
+                    failure = None
+                    if result in {"good", "revoked"}:
+                        break
+                except CheckInProgress:
+                    raise
+                except Exception as exc:
+                    failure = exc
+            if failure is not None:
+                raise failure
+        except CheckInProgress:
+            results.append({"method":method,"result":"skipped","reason":"already_running"})
+            continue
         except Exception as exc:
             reason = str(exc) if isinstance(exc,VerificationError) else type(exc).__name__
             result = "stale" if reason == "stale_response" else "error"
@@ -179,6 +236,13 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
             RevocationCheckRecord.objects.create(certificate_id=current.pk, certificate_name=current.name, method=method, result=result, reason=reason, evidence=evidence, actor=actor)
             if result != "good":
                 _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
+            else:
+                from django.contrib.contenttypes.models import ContentType
+                from ..models_v1 import HealthFinding
+                HealthFinding.objects.filter(object_type=ContentType.objects.get_for_model(current),
+                    object_id=current.pk,category="revocation",evidence__method=method
+                    ).exclude(code="CERT_REVOCATION_REVOKED").exclude(status="resolved").update(
+                        status="resolved",resolved_at=current.revocation_checked_at)
         from .events import emit
         emit("revocation_checked",current,outcome=result)
         results.append({"method":method,"result":result,"reason":reason})

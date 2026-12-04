@@ -237,6 +237,8 @@ def _deliver(channel, rule, finding):
 
 
 def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
+    from .delivery import delivery_claim, deliver_with_retries
+    from .events import emit
     delivered = failed = skipped = 0
     findings = HealthFinding.objects.filter(
         status__in=(
@@ -253,19 +255,15 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
             if not _matches(rule, finding):
                 continue
             for channel in rule.channels.filter(enabled=True):
-                if not bypass_cooldown and _recent_event(rule, channel, finding):
-                    skipped += 1
-                    continue
-                event = AlertEvent(
-                    rule=rule,
-                    channel=channel,
-                    finding=finding,
-                    status=AlertEventStatusChoices.FAILED,
-                )
-                try:
-                    _deliver(channel, rule, finding)
-                    event.status = AlertEventStatusChoices.DELIVERED
-                    event.delivered_at = timezone.now()
+                with delivery_claim(rule, channel, finding) as acquired:
+                    if not acquired or (not bypass_cooldown and _recent_event(rule, channel, finding)):
+                        skipped += 1
+                        continue
+                    event = AlertEvent(rule=rule, channel=channel, finding=finding,
+                                       status=AlertEventStatusChoices.FAILED)
+                    attempts, error = deliver_with_retries(_deliver, channel, rule, finding)
+                    event.attempt_count = attempts
+                    event.last_attempted_at = timezone.now()
                     event.payload_summary = {
                         "finding_code": finding.code,
                         "finding_status": finding.status,
@@ -273,9 +271,14 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
                         "object_type": finding.object_type.model,
                         "object_id": finding.object_id,
                     }
-                    delivered += 1
-                except Exception as exc:
-                    event.error = f"{type(exc).__name__}: delivery failed; check destination and TLS settings."
-                    failed += 1
-                event.save()
+                    if error is None:
+                        event.status = AlertEventStatusChoices.DELIVERED
+                        event.delivered_at = timezone.now()
+                        delivered += 1
+                    else:
+                        event.error = f"{error}: delivery failed; check destination and TLS settings."
+                        failed += 1
+                    event.save()
+                    emit("alert_failed" if error else "alert_delivered", event,
+                         outcome="failed" if error else "success")
     return {"delivered": delivered, "failed": failed, "skipped": skipped}

@@ -213,6 +213,7 @@ class DerivedCryptoFieldsMixin:
 
 
 class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
+    validity = serializers.ReadOnlyField()
     url = serializers.HyperlinkedIdentityField(view_name="plugins-api:netbox_certificate_manager-api:certificate-detail")
     material = serializers.CharField(required=False, allow_blank=False, write_only=True)
     remaining_days = serializers.SerializerMethodField()
@@ -223,7 +224,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
 
     class Meta:
         model = Certificate
-        fields = ("lifecycle", "parsed_metadata", "revocation_status", "revocation_evidence", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
+        fields = ("validity", "lifecycle", "parsed_metadata", "revocation_status", "revocation_evidence", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
             "id", "url", "display", "name", "status", "source_filename", "source_format", "material",
             "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject", "issuer", "authority", "authority_details",
             "subject_alternative_names", "valid_from", "valid_to", "signature_algorithm", "key_type",
@@ -240,6 +241,9 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
     def get_remaining_days(self, obj): return remaining_days(obj)
     def get_authority_details(self, obj):
         if obj.authority is None:
+            return None
+        request = self.context.get("request")
+        if request is not None and not object_allowed(request.user, obj.authority, "view"):
             return None
         return {"id": obj.authority.pk, "name": obj.authority.name, "url": obj.authority.get_absolute_url()}
     def get_group_details(self, obj): return _group_details(obj, self.context.get("request"))
