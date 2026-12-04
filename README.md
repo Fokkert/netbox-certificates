@@ -3,9 +3,9 @@
 Independent certificate inventory and monitoring for NetBox. Distribution:
 `netbox-certificates`; application: `netbox_certificate_manager`.
 
-**Development preview (1.0.0a1).** The implementation and acceptance checks are in
-progress. See [VALIDATION.md](VALIDATION.md) and [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
-before installing. A passing subset of tests does not certify the full product specification.
+Version 1.0.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
+4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
+[COMPATIBILITY.md](COMPATIBILITY.md) for supported versions.
 
 This project derives from [Fokkert/netbox-certificates-plugin](https://github.com/Fokkert/netbox-certificates-plugin)
 v1.9.2 under Apache-2.0. Its package, tables, permissions, URLs, background jobs,
@@ -24,14 +24,12 @@ templates and assets use a separate namespace. No legacy data transfer is includ
 
 ## Installation
 
-Use a disposable NetBox environment while this preview is under development. The
-target compatibility matrix is NetBox 4.5.9/4.5.10, 4.6.10 and 4.7.6. Verified
-results, rather than target versions, are recorded in [COMPATIBILITY.md](COMPATIBILITY.md).
+Install on a supported NetBox version listed in [COMPATIBILITY.md](COMPATIBILITY.md).
 
-Install the checked-out project in NetBox's Python environment:
+Install the published release in NetBox's Python environment:
 
 ```shell
-/opt/netbox/venv/bin/pip install /path/to/netbox-certificates
+/opt/netbox/venv/bin/pip install netbox-certificates==1.0.0
 ```
 
 Add the distribution to NetBox's `local_requirements.txt` for deployed releases.
