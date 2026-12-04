@@ -6,7 +6,7 @@ workflow repeats its checks before uploading to PyPI.
 
 | Area | Implemented behavior and verification |
 |---|---|
-| Isolation | Requested netbox_certificates application name throughout imports, permissions, tables, URLs and assets; fresh migrations and a legacy-schema rejection check |
+| Application identity | Requested netbox_certificates application name throughout imports, permissions, tables, URLs and assets; fresh migrations and a legacy-schema rejection check |
 | Inventory | Logical manual CAs, CSR templates, Requested contacts, lifecycle/validity separation, sparse parsed metadata and native related tabs; real NetBox UI/API tests |
 | Preservation | Transactional mixed imports, encrypted keys, CSR generation, material/metadata exports, groups and services; inherited regression suite retained |
 | Bundles | Certificate identity distinguishes certificates sharing a key; transaction locks, repeat-import and concurrent reconciliation tests |
@@ -16,7 +16,7 @@ workflow repeats its checks before uploading to PyPI.
 | Events/audit | Native operational events, version-compatible Event Rule actions, secret-safe snapshots, denied access audit, settings audit and rotation |
 | Permissions | Native object permissions, scoped related tabs/FKs/M2M, generic relationship/finding visibility, sensitive-action and writable-token tests |
 | Network | DNS/address policy, IP pinning, response limits/deadline and metadata blocking; deterministic unit tests and a real local trickling-server test |
-| UI | Desktop browser checks for 18 pages; template prefill, SAN synchronization, native tabs and phone-width checks |
+| UI | Desktop browser checks for 20 pages; persisted monitoring/revocation/network settings and phone-width checks |
 | Packaging | Wheel/sdist, Twine, namespace/data checks, dependency audit and gated PyPI OIDC publishing |
 
 See [VALIDATION.md](../VALIDATION.md) for final counts, revision and CI evidence.

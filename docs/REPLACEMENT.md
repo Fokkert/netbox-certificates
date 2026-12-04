@@ -105,6 +105,7 @@ and `previous_encryption_keys` if present. No URL is required.
 /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate
 /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input
 /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
+/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py reindex
 sudo systemctl restart netbox netbox-rq
 sudo systemctl status netbox netbox-rq --no-pager
 ```

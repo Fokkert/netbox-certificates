@@ -50,3 +50,28 @@ class InterfaceSettingsTests(TestCase):
             self.assertEqual(object_url(obj), "")
             current.get.return_value = SimpleNamespace(build_absolute_uri=lambda path: "https://netbox.example.test" + path)
             self.assertEqual(object_url(obj), "https://netbox.example.test/plugins/certificates/")
+
+    def test_rotation_command_reads_previous_key_from_file(self):
+        import io
+        import tempfile
+        from pathlib import Path
+        from cryptography.fernet import Fernet
+        from django.core.management import call_command
+        from ..models import PrivateKey
+        from ..services.encryption import encrypt_private_key, decrypt_private_key, rotation_keys
+        old, new = Fernet.generate_key(), Fernet.generate_key()
+        config = {"encryption_key": old}
+        with patch("netbox_certificates.services.encryption.get_plugin_config", side_effect=lambda app, key: config.get(key)):
+            encrypted = encrypt_private_key(b"synthetic command test")
+            obj = PrivateKey.objects.create(name="Rotation test", encrypted_material=encrypted)
+            config["encryption_key"] = new
+            with tempfile.TemporaryDirectory() as directory:
+                previous = Path(directory) / "old-key"
+                previous.write_bytes(old)
+                call_command("rotate_certificate_encryption", previous_key_file=str(previous), stdout=io.StringIO())
+                obj.refresh_from_db()
+                self.assertEqual(bytes(obj.encrypted_material), encrypted)
+                call_command("rotate_certificate_encryption", previous_key_file=str(previous), apply=True, stdout=io.StringIO())
+            self.assertEqual(rotation_keys.get(), ())
+            obj.refresh_from_db()
+            self.assertEqual(decrypt_private_key(obj.encrypted_material), b"synthetic command test")

@@ -1,1 +1,6 @@
-{"ready": false, "reason": "Version 2.0 replacement validation in progress."}
+{
+  "ready": true,
+  "reason": "Renamed app passed four-version matrix, local settings/rotation tests, legacy schema reversal/replacement rehearsal, packaging and browser checks.",
+  "validated_commit": "ace8c9e6c45d403f8001ac7f0db90d598a6aed2b",
+  "ci_run": "https://github.com/Fokkert/netbox-certificates/actions/runs/47342398105"
+}
