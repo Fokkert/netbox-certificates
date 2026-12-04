@@ -8,7 +8,7 @@ Supported content: PEM, DER, PKCS#7/CMS, PKCS#12/PFX, ZIP, TAR and compressed TA
 
 The complete batch is parsed and checked before writes. Invalid members, tampered CSR signatures, invalid model data, and unauthorized changes reject the batch without partial imports. CA-only import additionally requires every parsed object to be a certificate with Basic Constraints `CA=true`.
 
-The Import Objects form omits Owner, Groups, Description, and Comments as of 1.9.2. Set these through the object editors after import; API import metadata options remain available.
+The Import Objects form omits Owner, Groups, Description, and Comments. Set these through the object editors after import; API import metadata options remain available.
 
 ## Identity and relationships
 
@@ -37,7 +37,7 @@ Services and Groups have Backup and Restore buttons on their respective lists. R
 
 A successful request returns created objects, reused identities, reconciled bundle IDs, and ignored filenames. Select owner/groups by ID; those choices are permission-scoped. Booleans must be valid Boolean values, and invalid owner/group IDs are rejected. API import requires a write-enabled token and add permission for each submitted cryptographic type.
 
-## Defaults and immutable material (1.3.0)
+## Defaults and immutable material
 
 Preferences controls the initial chain-import and source-archive-preservation options in both UI and API. Explicit request options override these defaults. Existing cryptographic objects retain their material: import renewal/replacement material as new objects, allowing fingerprint matching, issuer verification, and automatic Supersedes reconciliation to maintain relationships. Friendly names and organizational metadata remain editable.
 

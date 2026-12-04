@@ -1,12 +1,17 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from netbox.models import PrimaryModel as NetBoxPrimaryModel
+from taggit.managers import TaggableManager
+from extras.managers import NetBoxTaggableManager
 
 
 class PrimaryModel(NetBoxPrimaryModel):
     """Keep the plugin's owner relationship stable across supported NetBox versions."""
     owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
                               related_name="+", blank=True, null=True)
+    # Avoid Tag.<model>_set collisions with identically named legacy models.
+    tags = TaggableManager(through="extras.TaggedItem", to="extras.Tag",
+        ordering=("weight", "name"), manager=NetBoxTaggableManager, related_name="+")
 
     class Meta:
         abstract = True

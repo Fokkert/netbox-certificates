@@ -2,7 +2,7 @@
 
 ## Portable backups and Groups/Services imports
 
-Services and Groups have Backup and Restore buttons on their respective lists. Restores merge matching names and resolve available relationships, skipping missing members. The standalone backup page is removed. Retired full-snapshot APIs were removed in 1.9.0. See [Groups and Services restore](BACKUPS.md).
+Services and Groups have Backup and Restore buttons on their respective lists. Restores merge matching names and resolve available relationships, skipping missing members. The standalone backup page is removed. Full-snapshot APIs are not provided. See [Groups and Services restore](BACKUPS.md).
 
 ## Native metadata export
 
@@ -68,7 +68,7 @@ Single and bulk bundle export forms ask whether to convert the certificate and k
 
 The REST API exposes equivalent filtered exports; see [API](API.md). Material API access requires a write-enabled API token. Plaintext private-key exports additionally require a superuser, including direct UI downloads and bundles containing keys.
 
-## Bundle filenames (1.1.2)
+## Bundle filenames
 
 Single Bundle exports use the certificate's name: `example.com's Bundle.zip` or `example.com's Bundle.tar`. The archive directory is `example.com's Bundle/` and its PFX file is `example.com.pfx`. The API Bundle export uses the same archive/PFX naming. Bulk exports keep the outer `bundles-material.zip` filename and use these named directories inside it. Duplicate directory names receive `(2)`, `(3)`, etc., including case-insensitive collisions.
 
@@ -80,10 +80,10 @@ Use **Export inventory** on the Dashboard, or API `POST export-inventory/`. Choo
 
 Non-crypto records are JSON snapshots under `metadata/`, without encrypted secrets or private material. Related IDs are visibility-scoped. Reimporting this ZIP restores/reuses crypto objects and reconstructs their crypto relationships, but skips metadata snapshots; it is not a complete database restore. The importer has documented upload/expansion limits, so exceptionally large exports may need to be split into filtered batches before reimport.
 
-## Inventory selection (1.3.2)
+## Inventory selection
 
 Export inventory uses a responsive grid of labeled checkboxes with visible checked states. Click a label or use Tab and Space to toggle a type; Select all object types and Clear selection update the selection count. At least one valid type is required. Certificates, private keys, CSRs, and Bundles remain selected initially; a failed export preserves your submitted choices. Existing object and private-key export permissions still apply.
 
-## Runtime version (1.3.1)
+## Runtime version
 
 Every newly generated material, Bundle, metadata, and inventory manifest reads `plugin_version` from the plugin's shared runtime version constant. Previously downloaded archives remain unchanged. Re-export after upgrading to obtain a manifest showing the installed release.

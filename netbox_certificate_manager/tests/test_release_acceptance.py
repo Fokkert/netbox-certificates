@@ -17,6 +17,23 @@ from ..services.monitoring_settings import CHECKS, enabled, monitoring_snapshot
 
 
 class MonitoringAcceptanceTests(TestCase):
+    def test_findings_count_observations_and_failed_delivery_stops_until_reconfigured(self):
+        from ..services.health import _finding
+        from ..services.alerts import _failed_event_blocked
+        from ..operational_models import AlertChannel, AlertRule, AlertEvent
+        cert = Certificate.objects.create(name="Observation")
+        finding = _finding("CERT_EXPIRED", "validity", "critical", cert, "Expired")
+        again = _finding("CERT_EXPIRED", "validity", "critical", cert, "Expired")
+        self.assertEqual(finding.pk, again.pk)
+        self.assertEqual(again.occurrence_count, 2)
+        channel = AlertChannel.objects.create(name="Disabled destination", channel_type="webhook")
+        rule = AlertRule.objects.create(name="Delivery rule")
+        AlertEvent.objects.create(rule=rule, channel=channel, finding=finding, status="failed",
+            error="DestinationDenied: blocked", payload_summary={"finding_status":finding.status})
+        self.assertTrue(_failed_event_blocked(rule, channel, finding))
+        channel.save()
+        self.assertFalse(_failed_event_blocked(rule, channel, finding))
+
     def test_graphql_schema_builds_and_queries_independent_inventory(self):
         from django.contrib.auth import get_user_model
         from netbox.graphql.schema import schema
@@ -68,6 +85,24 @@ class MonitoringAcceptanceTests(TestCase):
 
 
 class ConcurrentDeliveryTests(TransactionTestCase):
+    def test_concurrent_shared_key_reconciliation_preserves_both_certificates(self):
+        from ..models import PrivateKey, Bundle
+        from ..services.linker import ensure_automatic_bundle
+        key = PrivateKey.objects.create(name="Shared test key", public_key_fingerprint="a"*64, encrypted_material="synthetic-test-only")
+        certs = [Certificate.objects.create(name="Certificate " + str(i), fingerprint_sha256=str(i)*64,
+            public_key_fingerprint=key.public_key_fingerprint) for i in (1, 2)]
+        def reconcile(pk):
+            try:
+                return ensure_automatic_bundle(Certificate.objects.get(pk=pk)).pk
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(reconcile, cert.pk) for cert in certs]
+            ids = [future.result(timeout=30) for future in futures]
+        self.assertEqual(len(set(ids)), 2)
+        self.assertEqual(set(Bundle.objects.values_list("certificate_id", flat=True)), {cert.pk for cert in certs})
+        self.assertEqual(set(Bundle.objects.values_list("private_key_id", flat=True)), {key.pk})
+
     def test_second_connection_cannot_claim_active_delivery_and_can_retry_after_commit(self):
         scope = SimpleNamespace(pk=919191)
         def claim_in_other_connection():

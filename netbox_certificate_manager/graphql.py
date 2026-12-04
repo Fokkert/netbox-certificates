@@ -46,7 +46,7 @@ def _safe_fields(model):
     result = []
     for field in model._meta.get_fields():
         name = getattr(field, "name", None)
-        if not name or getattr(field, "auto_created", False):
+        if not name or (getattr(field, "auto_created", False) and not getattr(field, "primary_key", False)):
             continue
         if name in _SENSITIVE_FIELD_NAMES or name in _INTERNAL_RELATION_FIELDS:
             continue

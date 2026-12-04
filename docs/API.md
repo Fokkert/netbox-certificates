@@ -1,6 +1,6 @@
 # REST API
 
-## Dashboard preferences (1.6.0)
+## Dashboard preferences
 
 The existing superuser-only `/api/plugins/certificates/preferences/` endpoint now includes `vault_findings_per_page` (25/50/100/200), `vault_expiration_limit` (10/25/50/100), and Boolean fields `vault_show_expiration`, `vault_show_assignments`, and `vault_show_evidence`. Partial updates preserve omitted settings; invalid choices return HTTP 400. Writes require a write-enabled token. These settings control the merged Dashboard UI; existing Health Finding endpoints and permissions are unchanged.
 
@@ -49,7 +49,7 @@ Object permissions, serializer validation, and restrictions on generated/automat
 
 ## Certificate Authorities
 
-`certificate-authorities/` returns Certificate objects whose parsed X.509 Basic Constraints mark them as CAs.
+`certificate-authorities/` manages manual logical CA records. Use `certificates/?is_ca=true` to list X.509 CA certificates. Importing CA material does not automatically create a logical CA.
 
 ## Health actions
 
@@ -118,7 +118,7 @@ Raw private-key material and encrypted alert secrets are not filterable.
 
 See [../UPGRADE.md](../UPGRADE.md) for endpoint changes from 0.5.0.
 
-## 1.1.1 endpoints and behavior
+## endpoints and behavior
 
 Paths below are relative to `/api/plugins/certificates/`. API identifiers retain their established lowercase spelling; display labels use uppercase acronyms.
 
@@ -152,11 +152,11 @@ Alert settings accept the fields displayed by the settings form, including `reci
 
 All settings mutations/tests and finding state/scan actions require a write-enabled token. Generated findings/events cannot be created through REST. Event outcome/evidence fields are read-only; descriptive metadata remains editable. Automatic ObjectLinks are excluded from individual and bulk writes. Related object selections require view permission.
 
-## Bundle export filenames in 1.1.2
+## Bundle export filenames
 
 `POST /bundles/{id}/export/` returns a certificate-named archive, such as `example.com's Bundle.zip`, and PFX conversion produces `example.com.pfx` inside it. Filtered bulk Bundle exports use certificate-named directories and disambiguate collisions. Endpoint paths, request parameters, response formats, token requirements, and permission checks are unchanged. See [Exports](EXPORTS.md).
 
-## 1.2.0 settings, CSR generation, and mixed inventory
+## settings, CSR generation, and mixed inventory
 
 `certificate-policies/` is retired. Policy fields are absent from Service and Alert Rule serializers; policy GraphQL queries and relationships are removed. Old UI bookmarks are removed.
 
@@ -182,7 +182,7 @@ Other choices are `objectlink`, `healthfinding`, `alertrule`, `alertchannel`, `a
 
 All empty authorized material/metadata/inventory exports now return HTTP 200 JSON `{"warning": "There are no objects available to export with the current filters and permissions.", "count": 0}` without an attachment. Clients must inspect Content-Type before treating the response as ZIP. UI exports display the same warning as a page. Non-empty exports keep their normal formats.
 
-## 1.3.0 preferences and derived fields
+## preferences and derived fields
 
 `GET preferences/` returns seven operational settings and read-only `last_health_scan` / `last_alert_evaluation` timestamps. `PATCH` and `PUT preferences/` merge supplied fields with existing settings; both require a superuser and a write-enabled token. Example:
 
@@ -198,30 +198,30 @@ Existing Certificate/CSR/Private Key material cannot be replaced with different 
 
 CA REST endpoints are retained. The Dashboard opens `certificates/?is_ca=true`; the old CA landing-page redirect is removed. All public model serializers are exported from the canonical module required by NetBox event serialization, including cascaded delete events with no HTTP request.
 
-## 1.3.1 notification changes
+## notification changes
 
 `alert-settings/` and `alert-channels/` expose `webhook_method`, one of POST, GET, PUT, PATCH, DELETE, HEAD, OPTIONS. Omitted values on settings updates preserve the current method; new channels default to POST. Invalid methods return a field validation error. Channel filtering and bulk editing also support this field. Existing settings and object permissions remain unchanged.
 
 Both sample and live webhooks use the selected method. GET/HEAD/OPTIONS carry JSON in the `payload` query parameter; the other methods carry a JSON body. Notification payloads include `plugin_version` from the same runtime constant as all export manifests. GET delivery does not change the settings/test API verbs: test endpoints still require POST and a write-enabled token.
 
-## Health filtering (1.3.3)
+## Health filtering
 
 `health-findings/` accepts repeated `severity` and `status` query parameters (OR within each field, AND across fields). For example, `?severity=critical&severity=warning&status=active`. Empty severity/status values mean no constraint; unknown non-empty choices return validation errors. UI, archive export, and bulk operations share this filterset. `q` remains the API search parameter; its UI label is Search. Endpoint names, permissions, and object restrictions are unchanged.
 
-## Live Service checks and scoped restores (1.7.0)
+## Live Service checks and scoped restores
 
 Service create/update, detail, filtering, and export support `certificate_check_enabled` (boolean, default false). Alerts Configuration (`alert-settings/`) supports `service_checks_enabled` (boolean, default false; superuser only). Both must be enabled for network checks. Existing Service change permissions apply.
 
 `POST import-metadata/` accepts optional `kind=service` or `kind=artifactgroup` with `upload`. A mismatched type rejects the restore atomically. The existing superuser and write-enabled token requirement remains. Service/Group archive exports are directly reusable for restore; unavailable relationships are skipped with warnings.
 
-## 1.8.0 changes
+## changes
 
 
-## Activity history (1.9.0)
+## Activity history
 
 `GET activity/` returns the last 14 calendar days of TLS check counts, outcome totals, average duration, and the latest eight attempts. Service view permissions scope the response. `key_access` contains the latest ten authenticated request decryption events for superusers and is null for other users. This endpoint is read-only and sends `Cache-Control: private, no-store`. It never probes endpoints.
 
-## Service field removal (1.9.1)
+## Service field removal
 
 `deployment_metadata` is removed from Service responses, schema, table columns, exports, and filters. Remove this field from API clients. `deployment` remains available. Older Service metadata exports can still restore supported properties and relationships; their removed deployment metadata is not restored.
 
@@ -238,3 +238,16 @@ Channel retry fields are `retry_attempts` and `retry_backoff_seconds`; alert his
 includes read-only `attempt_count` and `last_attempted_at`. Mattermost credentials
 are write-only. Native background API mutations are disabled to prevent material
 from being persisted in queued request bodies.
+
+## GraphQL
+
+The new plugin uses `ncm_` query names and `NCM` type names to coexist with the
+legacy plugin and native NetBox inventory. For example:
+
+```graphql
+{ ncm_certificate_list { id name lifecycle } }
+```
+
+Queries enforce NetBox object permissions. Private material, ciphertext and channel
+credentials are excluded. Use the permission-protected material export endpoints
+when raw material is required; ordinary GraphQL queries are metadata only.

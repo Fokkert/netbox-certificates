@@ -80,25 +80,25 @@ The scheduled system job:
 2. refreshes Health Findings;
 3. evaluates and dispatches Alert Rules.
 
-## Certificate checks in 1.2.0
+## Certificate checks
 
-The settings page also defines the five global certificate requirements described in [Retired policy migration](POLICIES.md). These settings affect Health findings, independently of whether notification delivery is enabled. Expiration timing remains per certificate; no global expiration threshold is added.
+The settings page also defines the five global certificate requirements described in [Certificate requirements](POLICIES.md). These settings affect Health findings, independently of whether notification delivery is enabled. Expiration timing remains per certificate; no global expiration threshold is added.
 
 Invalid email addresses, SMTP hostnames and ports, webhook URLs/headers, and timing values are rejected even for disabled destinations. Clear webhook headers by submitting `{}`; leave the field blank to retain stored headers. Test buttons use the same validation before saving and sending the sample.
 
-## Email appearance (1.3.2)
+## Email appearance
 
 Every email uses a navy header with a teal accent, a tinted summary, and alternating detail rows. Critical/expired findings use red accents, warnings/expiring reports use amber, resolved findings use green, and informational/test notifications use blue. Labels remain visible so color is not the only status indicator. HTML content remains escaped and every message includes a plain-text alternative.
 
-## HTML emails and webhook methods (1.3.1)
+## HTML emails and webhook methods
 
 All email notifications use the shared `notification_email.html` template: a neutral, 640px-wide card with summary, object/rule/status, details, evidence, generation time, and the current plugin version. Test messages, recoveries, and legacy expiration reports use the same design. HTML escapes object names and other supplied content. Messages are multipart with a readable plain-text fallback.
 
-Choose **Webhook HTTP method** in Alerts Configuration or the Alert Channel editor. Supported methods are POST (default), GET, PUT, PATCH, DELETE, HEAD, and OPTIONS. POST/PUT/PATCH/DELETE send the notification as a JSON request body. GET/HEAD/OPTIONS send the JSON-encoded notification in a single `payload` query parameter. Custom headers, TLS verification settings, the 15-second timeout, and redirect rejection apply to every method. The sample test uses the saved method, including when normal delivery is disabled. Existing channels remain POST after migration.
+Choose **Webhook HTTP method** in Alerts Configuration or the Alert Channel editor. Supported methods are POST (default), GET, PUT, PATCH, DELETE, HEAD, and OPTIONS. POST/PUT/PATCH/DELETE send the notification as a JSON request body. GET/HEAD/OPTIONS send the JSON-encoded notification in a single `payload` query parameter. Custom headers, TLS verification settings, the 15-second timeout, and redirect rejection apply to every method. The sample test uses the saved method, including when normal delivery is disabled.
 
 ## Live Service certificates
 
-Under **When and what to send**, enable **Check live Service certificates for mismatches**. Also enable Check live certificate on each Service and select the Service alert category if notifications are wanted. The global off switch prevents all endpoint connections. Schedules remain in Preferences. Existing values survive the move from Preferences in 1.8.0.
+Under **When and what to send**, enable **Check live Service certificates for mismatches**. Also enable Check live certificate on each Service and select the Service alert category if notifications are wanted. The global off switch prevents all endpoint connections. Schedules remain in Preferences.
 
 The **Weak or reused keys and outdated signatures** category is no longer offered by this page. Local health findings and separate advanced rules remain available. Explicit certificate requirements (including minimum RSA size) still report under the configuration category.
 
