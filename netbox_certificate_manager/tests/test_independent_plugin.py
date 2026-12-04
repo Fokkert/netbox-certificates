@@ -50,6 +50,34 @@ class IndependentPluginTests(TestCase):
     def key_pem(self):
         return self.key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
 
+    def test_revocation_preferred_method_fallback_and_last_verified_time(self):
+        from ..services.revocation import check
+        self.imports(self.ca.public_bytes(serialization.Encoding.PEM),self.certs[0].public_bytes(serialization.Encoding.PEM))
+        cert=Certificate.objects.get(is_ca=False)
+        cert.parsed_metadata["ocsp_urls"]=["https://ca.example.test/ocsp"]
+        cert.save()
+        settings=AlertSettings.objects.create(revocation_strategy="prefer_crl")
+        with patch("netbox_certificate_manager.services.monitoring_settings.enabled",return_value=True), patch("netbox_certificate_manager.services.revocation.fetch_verified") as fetch:
+            fetch.return_value=("good",{"next_update":(self.now+timedelta(days=1)).isoformat()})
+            self.assertEqual(len(check(cert)),1)
+            self.assertEqual(fetch.call_count,1)
+            fetch.reset_mock()
+            fetch.side_effect=[VerificationError("invalid_signature"), ("good",{"method":"ocsp"})]
+            self.assertEqual([r["result"] for r in check(cert)],["error","good"])
+            cert.refresh_from_db()
+            verified=cert.revocation_verified_at
+            self.assertIsNotNone(verified)
+            fetch.side_effect=VerificationError("stale_response")
+            check(cert)
+            cert.refresh_from_db()
+            self.assertEqual(cert.revocation_verified_at,verified)
+            self.assertEqual(cert.revocation_evidence["result"],"good")
+            settings.revocation_strategy="ocsp"
+            settings.save()
+            fetch.reset_mock()
+            self.assertEqual([r["method"] for r in check(cert)],["ocsp"])
+            self.assertEqual(fetch.call_args.args[0],"ocsp")
+
     def test_shared_key_keeps_both_certificate_bundles(self):
         self.imports(self.key_pem(),self.certs[0].public_bytes(serialization.Encoding.PEM))
         first=Bundle.objects.get()

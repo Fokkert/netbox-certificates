@@ -124,8 +124,15 @@ class MetadataView(generic.ObjectView):
                    "global_notify":config.monitoring_defaults.get("notify_"+name,name not in ("crl","ocsp")),
                    "monitor_field":form[f"monitor_{name}"],"notify_field":form[f"notify_{name}"],
                    "monitoring":enabled(instance,name),"notifications":enabled(instance,name,notifications=True)} for name in checks]
-            return {"section":self.section,"monitoring_rows":rows,
+            context = {"section":self.section,"monitoring_rows":rows,
                     "can_change":object_allowed(request.user,instance,"change")}
+            if isinstance(instance, models.Certificate):
+                from datetime import timedelta
+                context.update(is_certificate=True,
+                    can_check_revocation=object_allowed(request.user,instance,"check_revocation") and any(enabled(instance, method) for method in ("crl", "ocsp")),
+                    revocation_urls={method:instance.parsed_metadata.get(method+"_urls",[]) for method in ("crl","ocsp")},
+                    next_revocation_check=instance.revocation_checked_at + timedelta(hours=config.revocation_interval_hours) if instance.revocation_checked_at else None)
+            return context
         else:
             data=getattr(instance,"parsed_metadata",{})
         return {"data":data,"section":self.section}

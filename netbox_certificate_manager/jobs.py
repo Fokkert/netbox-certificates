@@ -71,7 +71,7 @@ class CertificateRevocationJob(JobRunner):
             cutoff = timezone.now() - timedelta(hours=max(1,config.revocation_interval_hours))
             certificates = Certificate.objects.filter(Q(revocation_checked_at__isnull=True)|Q(revocation_checked_at__lte=cutoff)).select_related("parent_certificate").order_by("revocation_checked_at","pk")
             eligible = Q(pk__in=[])
-            for method in ("crl", "ocsp"):
+            for method in ((config.revocation_strategy,) if config.revocation_strategy in {"crl", "ocsp"} else ("crl", "ocsp")):
                 local = "monitoring_overrides__" + method
                 method_enabled = Q(**{local: "enabled"})
                 if config.monitoring_defaults.get(method, False):

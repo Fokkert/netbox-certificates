@@ -182,12 +182,18 @@ def fetch_verified(method, url, cert, issuer):
         return result, evidence
 
 
-def check(certificate, *, actor="system", methods=("crl", "ocsp")):
+def check(certificate, *, actor="system", methods=None):
     from django.db import transaction
     from ..activity import RevocationCheckRecord
     from ..models import Certificate
     from .monitoring_settings import enabled
     from .health import _finding
+    from ..operational_models import AlertSettings
+    settings = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+    fallback = methods is None and settings.revocation_strategy.startswith("prefer_")
+    if methods is None:
+        methods = {"both": ("crl", "ocsp"), "crl": ("crl",), "ocsp": ("ocsp",),
+            "prefer_crl": ("crl", "ocsp"), "prefer_ocsp": ("ocsp", "crl")}[settings.revocation_strategy]
     results = []
     for method in methods:
         if method not in {"crl", "ocsp"}:
@@ -238,7 +244,8 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
                 current.revocation_status = result
             if result == "revoked" or (result == "good" and current.revocation_status != "revoked"):
                 current.revocation_evidence = {"method":method, "result":result, **evidence}
-            current.save(update_fields=("lifecycle","revocation_status","revocation_evidence","revocation_checked_at"))
+                current.revocation_verified_at = current.revocation_checked_at
+            current.save(update_fields=("lifecycle","revocation_status","revocation_evidence","revocation_checked_at","revocation_verified_at"))
             RevocationCheckRecord.objects.create(certificate_id=current.pk, certificate_name=current.name, method=method, result=result, reason=reason, evidence=evidence, actor=actor)
             if result != "good":
                 _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
@@ -252,4 +259,6 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
         from .events import emit
         emit("revocation_checked",current,outcome=result)
         results.append({"method":method,"result":result,"reason":reason})
+        if fallback and result in {"good", "revoked"}:
+            break
     return results

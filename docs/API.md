@@ -20,7 +20,8 @@ Base path:
 | `certificates/` | Certificates |
 | `private-keys/` | Private Keys |
 | `csrs/` | CSRs |
-| `certificate-authorities/` | CA Certificates |
+| `certificate-authorities/` | Logical Certificate Authorities |
+| `certificate-templates/` | CSR Generation Templates |
 | `health-findings/` | Health Findings |
 | `object-links/` | Object Links |
 | `alert-rules/` | Alert Rules |

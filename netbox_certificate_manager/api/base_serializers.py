@@ -234,7 +234,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
 
     class Meta:
         model = Certificate
-        fields = ("validity", "lifecycle", "parsed_metadata", "revocation_status", "revocation_evidence", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
+        fields = ("validity", "lifecycle", "parsed_metadata", "revocation_status", "revocation_evidence", "revocation_checked_at", "revocation_verified_at", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
             "id", "url", "display", "name", "status", "source_filename", "source_format", "material",
             "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject", "issuer", "authority", "authority_details",
             "subject_alternative_names", "valid_from", "valid_to", "signature_algorithm", "key_type",
@@ -244,7 +244,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
         )
         brief_fields = ("id", "url", "display", "name", "status", "valid_to", "remaining_days", "groups")
         read_only_fields = (
-            "parsed_metadata", "revocation_status", "revocation_evidence", "status", "source_format", "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject",
+            "parsed_metadata", "revocation_status", "revocation_evidence", "revocation_checked_at", "revocation_verified_at", "status", "source_format", "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject",
             "issuer", "authority_details", "subject_alternative_names", "valid_from", "valid_to", "signature_algorithm", "key_type",
             "key_size", "curve", "is_ca", "parent_certificate", "supersedes", "remaining_days", "group_details",
         )

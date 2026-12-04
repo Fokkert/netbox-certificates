@@ -1,6 +1,6 @@
 # Dashboard health findings
 
-Open **Overview → Dashboard** at `/plugins/certificates/dashboard/` for inventory, expiration, and health findings. The old Vault and Health landing-page URLs have been removed.
+Open **Overview → Dashboard** at `/plugins/certificates/dashboard/` for inventory, expiration, and health findings. Use **Health Findings** for the filtered finding inventory.
 
 HealthFinding stores certificate-management problems as persistent NetBox objects.
 
@@ -16,6 +16,7 @@ HealthFinding stores certificate-management problems as persistent NetBox object
 - details and evidence
 - stable fingerprint
 - first/last detection time
+- occurrence count
 - resolution time
 - owner, tags, custom fields, description, comments
 

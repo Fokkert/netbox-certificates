@@ -457,6 +457,9 @@ class AlertSettings(EventRulesMixin):
     monitoring_defaults = models.JSONField(default=dict, blank=True)
     notifications_enabled = models.BooleanField(default=True)
     revocation_interval_hours = models.PositiveIntegerField(default=24)
+    revocation_strategy = models.CharField(max_length=16, default="both", choices=[
+        ("both", "Both enabled methods"), ("crl", "CRL only"), ("ocsp", "OCSP only"),
+        ("prefer_crl", "Prefer CRL, fall back to OCSP"), ("prefer_ocsp", "Prefer OCSP, fall back to CRL")])
     revocation_scope = models.CharField(max_length=16, default="valid", choices=[("all", "All certificates"), ("valid", "Valid certificates"), ("in_use", "In use")])
     service_retention_days = models.PositiveIntegerField(default=90)
     revocation_retention_days = models.PositiveIntegerField(default=90)

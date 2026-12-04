@@ -130,6 +130,7 @@ class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel
     revocation_status = models.CharField(max_length=16, default="not_checked", editable=False)
     revocation_evidence = models.JSONField(default=dict, blank=True, editable=False)
     revocation_checked_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
+    revocation_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
     name = models.CharField(max_length=200)
     status = models.CharField(max_length=32, choices=CertificateStatusChoices, default=CertificateStatusChoices.INVALID, editable=False)
     source_filename = models.CharField(max_length=255, blank=True)

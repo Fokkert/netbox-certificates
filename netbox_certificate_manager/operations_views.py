@@ -17,7 +17,7 @@ CATEGORIES = {
     "security": ("Cryptography & Security", ("minimum_rsa_bits",)),
     "csr": ("CSR Generation", ("csr_rsa_bits",)),
     "services": ("Service Monitoring", ("service_checks_enabled",)),
-    "revocation": ("Revocation Monitoring", ("revocation_interval_hours", "revocation_scope")),
+    "revocation": ("Revocation Monitoring", ("revocation_interval_hours", "revocation_scope", "revocation_strategy")),
     "health": ("Health & Compliance", ("monitoring_defaults", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
     "notifications": ("Alerts & Notifications", ("notifications_enabled",)),
     "retention": ("Audit & Retention", ("service_retention_days", "revocation_retention_days")),
