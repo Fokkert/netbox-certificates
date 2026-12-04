@@ -1,0 +1,52 @@
+"""Version 2 configuration and persisted operational controls."""
+from types import SimpleNamespace
+from unittest.mock import patch
+from django.core.exceptions import ImproperlyConfigured
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from .. import NetBoxCertificatesConfig
+from ..operational_models import AlertSettings
+from ..services.monitoring_settings import enabled
+from ..services.network import policy
+from ..services.notification_context import object_url
+
+
+class InterfaceSettingsTests(TestCase):
+    def test_only_encryption_key_is_accepted(self):
+        NetBoxCertificatesConfig.validate({"encryption_key": "test"}, "4.7.6")
+        for name in ("monitoring", "network_policy", "netbox_url", "previous_encryption_keys"):
+            with self.subTest(name=name), self.assertRaises(ImproperlyConfigured):
+                NetBoxCertificatesConfig.validate({"encryption_key": "test", name: {}}, "4.7.6")
+
+    def test_ui_network_policy_is_validated_and_used(self):
+        user = get_user_model().objects.create_superuser(username="settings-admin", password="test-only")
+        self.client.force_login(user)
+        url = reverse("plugins:netbox_certificates:settings_category", kwargs={"category": "security"})
+        response = self.client.post(url, {"minimum_rsa_bits": 2048, "network_policy": '{"allowed_cidrs": ["not-a-network"]}'})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(AlertSettings.objects.exists())
+        response = self.client.post(url, {"minimum_rsa_bits": 2048, "network_policy": '{"allowed_cidrs": ["10.20.30.0/24"]}'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(policy(), {"allowed_cidrs": ["10.20.30.0/24"]})
+
+    def test_persisted_master_overrides_object_settings(self):
+        obj = SimpleNamespace(monitoring_overrides={"chain": "enabled", "crl": "enabled"})
+        settings = AlertSettings.objects.create(monitoring_enabled=False, revocation_enabled=True)
+        self.assertFalse(enabled(obj, "chain"))
+        self.assertFalse(enabled(obj, "crl"))
+        settings.monitoring_enabled = True
+        settings.save()
+        self.assertTrue(enabled(obj, "chain"))
+        self.assertTrue(enabled(obj, "crl"))
+        settings.revocation_enabled = False
+        settings.save()
+        self.assertFalse(enabled(obj, "crl"))
+
+    def test_notifications_need_no_configured_url(self):
+        obj = SimpleNamespace(get_absolute_url=lambda: "/plugins/certificates/")
+        with patch("netbox.context.current_request") as current:
+            current.get.return_value = None
+            self.assertEqual(object_url(obj), "")
+            current.get.return_value = SimpleNamespace(build_absolute_uri=lambda path: "https://netbox.example.test" + path)
+            self.assertEqual(object_url(obj), "https://netbox.example.test/plugins/certificates/")

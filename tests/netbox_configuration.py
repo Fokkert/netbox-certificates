@@ -3,16 +3,12 @@ import os
 
 from netbox.configuration_testing import *  # noqa: F403
 
-PLUGINS = ["netbox_certificate_manager"]
+PLUGINS = ["netbox_certificates"]
 PLUGINS_CONFIG = {
-    "netbox_certificate_manager": {
+    "netbox_certificates": {
         "encryption_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     },
 }
-
-if os.environ.get("NBCERT_COEXIST") == "1":
-    PLUGINS.append("netbox_certificates")
-    PLUGINS_CONFIG["netbox_certificates"] = {"encryption_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
 
 if os.environ.get("NBCERT_TEST_DATABASE_TEMPLATE") == "netbox":
     # CI has already migrated this disposable database. Clone it into Django's

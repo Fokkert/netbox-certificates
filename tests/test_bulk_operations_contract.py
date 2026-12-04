@@ -9,7 +9,7 @@ class BulkOperationsContractTests(unittest.TestCase):
         return (ROOT / relative).read_text(encoding="utf-8")
 
     def test_material_routes_exist_for_crypto_lists_and_ca(self):
-        urls = self.read("netbox_certificate_manager/urls.py")
+        urls = self.read("netbox_certificates/urls.py")
         for name in (
             "certificate_material_export",
             "privatekey_material_export",
@@ -20,7 +20,7 @@ class BulkOperationsContractTests(unittest.TestCase):
             self.assertIn(f'name="{name}"', urls)
 
     def test_export_filter_bug_is_fixed_by_allowlisting_filterset_keys(self):
-        exporter = self.read("netbox_certificate_manager/bulk_export.py")
+        exporter = self.read("netbox_certificates/bulk_export.py")
         self.assertIn("allowed = set(filterset_class.base_filters.keys())", exporter)
         self.assertIn("for key in allowed:", exporter)
         self.assertIn("request.GET.getlist(key)", exporter)
@@ -28,28 +28,28 @@ class BulkOperationsContractTests(unittest.TestCase):
         self.assertNotIn("filterset_class(request.GET or None", exporter)
 
     def test_material_export_starts_with_action_restricted_queryset(self):
-        exporter = self.read("netbox_certificate_manager/bulk_export.py")
+        exporter = self.read("netbox_certificates/bulk_export.py")
         self.assertIn('action_queryset(config["model"], request.user, config["action"])', exporter)
         self.assertIn("decrypt_private_key", exporter)
         self.assertIn('"action": "download"', exporter)
         self.assertIn('"action": "export"', exporter)
 
     def test_multi_file_exports_have_manifest_and_checksums(self):
-        exporter = self.read("netbox_certificate_manager/bulk_export.py")
-        metadata = self.read("netbox_certificate_manager/metadata_export.py")
+        exporter = self.read("netbox_certificates/bulk_export.py")
+        metadata = self.read("netbox_certificates/metadata_export.py")
         for text in (exporter, metadata):
             self.assertIn('"manifest.json"', text)
             self.assertIn("sha256", text.lower())
             self.assertIn('"plugin_version": __version__', text)
 
     def test_sensitive_archive_headers_remain(self):
-        exporter = self.read("netbox_certificate_manager/bulk_export.py")
+        exporter = self.read("netbox_certificates/bulk_export.py")
         self.assertIn('response["Cache-Control"] = "no-store, no-cache, must-revalidate, private"', exporter)
         self.assertIn('response["Pragma"] = "no-cache"', exporter)
         self.assertIn('response["X-Content-Type-Options"] = "nosniff"', exporter)
 
     def test_new_lists_use_native_bulk_capable_generic_views(self):
-        views = self.read("netbox_certificate_manager/operational_views.py")
+        views = self.read("netbox_certificates/operational_views.py")
         for view_name in (
             "ServiceBulkEditView",
             "ServiceBulkDeleteView",
@@ -67,7 +67,7 @@ class BulkOperationsContractTests(unittest.TestCase):
             "csr_list.html",
             "bundle_list.html",
         ):
-            text = self.read(f"netbox_certificate_manager/templates/netbox_certificate_manager/{template}")
+            text = self.read(f"netbox_certificates/templates/netbox_certificates/{template}")
             self.assertIn("Export Material", text)
 
 

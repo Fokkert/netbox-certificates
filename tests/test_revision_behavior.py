@@ -31,13 +31,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def definitions(path, names, **scope):
-    if path != "netbox_certificate_manager/labels.py":
-        spec = importlib.util.spec_from_file_location("isolated_labels", ROOT / "netbox_certificate_manager/labels.py")
+    if path != "netbox_certificates/labels.py":
+        spec = importlib.util.spec_from_file_location("isolated_labels", ROOT / "netbox_certificates/labels.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         scope.setdefault("AcronymFormMixin", module.AcronymFormMixin)
     # Load shared validators from the real module, not permissive test stubs.
-    spec = importlib.util.spec_from_file_location("isolated_validation", ROOT / "netbox_certificate_manager/validation.py")
+    spec = importlib.util.spec_from_file_location("isolated_validation", ROOT / "netbox_certificates/validation.py")
     validators = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(validators)
     for name in ("validate_hostname", "validate_endpoint_url", "validate_headers", "validate_port", "OptionalObjectJSONField"):
@@ -46,13 +46,13 @@ def definitions(path, names, **scope):
     scope.setdefault("ValidationError", ValidationError)
     scope.setdefault("DjangoValidationError", ValidationError)
     version_scope = {}
-    exec((ROOT / "netbox_certificate_manager/version.py").read_text(), version_scope)
+    exec((ROOT / "netbox_certificates/version.py").read_text(), version_scope)
     scope.setdefault("__version__", version_scope["__version__"])
     constants_scope = {}
-    exec((ROOT / "netbox_certificate_manager/constants.py").read_text(), constants_scope)
+    exec((ROOT / "netbox_certificates/constants.py").read_text(), constants_scope)
     scope.setdefault("WEBHOOK_METHODS", constants_scope["WEBHOOK_METHODS"])
     scope.setdefault("WEBHOOK_METHOD_CHOICES", constants_scope["WEBHOOK_METHOD_CHOICES"])
-    spec = importlib.util.spec_from_file_location("isolated_naming", ROOT / "netbox_certificate_manager/services/naming.py")
+    spec = importlib.util.spec_from_file_location("isolated_naming", ROOT / "netbox_certificates/services/naming.py")
     naming = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(naming)
     scope.setdefault("identity_name", naming.identity_name)
@@ -75,9 +75,9 @@ def definitions(path, names, **scope):
 class ExportBehavior(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.scope = definitions("netbox_certificate_manager/services/pkcs12_export.py", ["PFXExportError", "build_pfx"],
+        cls.scope = definitions("netbox_certificates/services/pkcs12_export.py", ["PFXExportError", "build_pfx"],
                                 x509=x509, serialization=serialization, pkcs12=pkcs12, decrypt_private_key=lambda v, **kwargs: v)
-        cls.form = definitions("netbox_certificate_manager/forms.py", ["BundleExportForm"], forms=forms)["BundleExportForm"]
+        cls.form = definitions("netbox_certificates/forms.py", ["BundleExportForm"], forms=forms)["BundleExportForm"]
         cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         cls.other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         cls.cert = cls.certificate(cls.key, "leaf")
@@ -135,8 +135,8 @@ class ExportBehavior(unittest.TestCase):
         bundle = SimpleNamespace(certificate=SimpleNamespace(pk=1, name="leaf", material="CERT"),
                                  private_key=SimpleNamespace(name="key", encrypted_material=b"encrypted"),
                                  csr=None, chain_certificates=SimpleNamespace(all=lambda: [ca]))
-        scope = definitions("netbox_certificate_manager/bulk_export.py", ["_bundle_members", "_bundle_chain"],
-                            **definitions("netbox_certificate_manager/export_names.py", ["certificate_export_name", "bundle_export_name", "pfx_export_name"], re=__import__("re"), unicodedata=__import__("unicodedata")),
+        scope = definitions("netbox_certificates/bulk_export.py", ["_bundle_members", "_bundle_chain"],
+                            **definitions("netbox_certificates/export_names.py", ["certificate_export_name", "bundle_export_name", "pfx_export_name"], re=__import__("re"), unicodedata=__import__("unicodedata")),
                             _artifact_token=lambda o: "test", _artifact_filename=lambda o, ext: o.name+ext,
                             decrypt_private_key=decrypt, ordered_chain=lambda c: [ca], build_pfx=pfx)
         members = scope["_bundle_members"](bundle, include_chain=False)
@@ -153,7 +153,7 @@ class ExportBehavior(unittest.TestCase):
 class ServiceBehavior(unittest.TestCase):
     def form(self, data):
         from urllib.parse import urlsplit
-        source = ast.parse((ROOT / "netbox_certificate_manager/operational_forms.py").read_text())
+        source = ast.parse((ROOT / "netbox_certificates/operational_forms.py").read_text())
         service = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "ServiceForm")
         clean = next(n for n in service.body if isinstance(n, ast.FunctionDef) and n.name == "clean")
         base = type("EndpointForm", (forms.Form,), {
@@ -192,14 +192,14 @@ class ServiceBehavior(unittest.TestCase):
 
 class HealthBehavior(unittest.TestCase):
     def test_real_model_validity_and_san_fields_are_used(self):
-        scope = definitions("netbox_certificate_manager/services/health.py", ["_value", "_validity", "_certificate_sans"])
+        scope = definitions("netbox_certificates/services/health.py", ["_value", "_validity", "_certificate_sans"])
         start, end = datetime.now(dt_timezone.utc), datetime.now(dt_timezone.utc) + timedelta(days=3)
         cert = SimpleNamespace(valid_from=start, valid_to=end, subject_alternative_names=["DNS:example.test"])
         self.assertEqual(scope["_validity"](cert), (start, end))
         self.assertEqual(scope["_certificate_sans"](cert), ["DNS:example.test"])
 
     def test_expired_and_expiring_findings_are_generated(self):
-        scope = definitions("netbox_certificate_manager/services/health.py", ["_value", "_validity", "_certificate_findings"],
+        scope = definitions("netbox_certificates/services/health.py", ["_value", "_validity", "_certificate_findings"],
                             timedelta=timedelta, enabled=lambda obj, name: True, certificate_alert_due=lambda cert, now=None: False, FindingSeverityChoices=SimpleNamespace(CRITICAL="critical", HIGH="high", WARNING="warning", MEDIUM="medium", INFO="info"),
                             _key_type=lambda o: "RSA", _key_bits=lambda o: 2048, _key_curve=lambda o: "", _weak_curve=lambda c: False,
                             _finding=Mock(), _verify_parent_signature=lambda o: None)
@@ -216,7 +216,7 @@ class HealthBehavior(unittest.TestCase):
 
 class AlertBehavior(unittest.TestCase):
     def test_smtp_tls_verification_is_secure_by_default_and_configurable(self):
-        scope = definitions("netbox_certificate_manager/services/smtp.py", ["ConfigurableTLSBackend"],
+        scope = definitions("netbox_certificates/services/smtp.py", ["ConfigurableTLSBackend"],
                             ssl=__import__("ssl"), EmailBackend=__import__("django.core.mail.backends.smtp", fromlist=["EmailBackend"]).EmailBackend,
                             cached_property=__import__("django.utils.functional", fromlist=["cached_property"]).cached_property)
         backend = scope["ConfigurableTLSBackend"]
@@ -231,7 +231,7 @@ class AlertBehavior(unittest.TestCase):
         events.order_by.return_value = events
         events.first.return_value = SimpleNamespace(created=timezone.now()-timedelta(days=10))
         events.exists.return_value = True
-        scope = definitions("netbox_certificate_manager/services/alerts.py", ["_recent_event"],
+        scope = definitions("netbox_certificates/services/alerts.py", ["_recent_event"],
                             AlertEvent=SimpleNamespace(objects=events), AlertEventStatusChoices=SimpleNamespace(DELIVERED="delivered"),
                             FindingStatusChoices=SimpleNamespace(RESOLVED="resolved"), timezone=timezone, timedelta=timedelta)
         rule = SimpleNamespace(repeat_minutes=0, cooldown_minutes=60)
@@ -244,8 +244,8 @@ class AlertBehavior(unittest.TestCase):
         events.filter.assert_any_call(payload_summary__finding_status="resolved")
 
     def test_settings_validate_destinations_and_preserve_stored_webhook(self):
-        line_field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
-        scope = definitions("netbox_certificate_manager/alert_settings.py", ["AlertSettingsForm"], forms=forms,
+        line_field = definitions("netbox_certificates/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
+        scope = definitions("netbox_certificates/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                             LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")], transaction=transaction, validate_email=validate_email)
         form_type = scope["AlertSettingsForm"]
         base = dict(categories=["validity"], cooldown_minutes=60, repeat_minutes=0,
@@ -268,15 +268,15 @@ class AlertBehavior(unittest.TestCase):
         self.assertFalse(invalid.is_valid())
 
     def test_url_lines_round_trip_without_json(self):
-        field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"](required=False)
+        field = definitions("netbox_certificates/operational_forms.py", ["LineListField"], forms=forms)["LineListField"](required=False)
         self.assertEqual(field.clean("https://one.test\n\n https://two.test "), ["https://one.test", "https://two.test"])
         self.assertEqual(field.prepare_value(["a", "b"]), "a\nb")
 
 
 class RoutesAndMigrations(unittest.TestCase):
     def test_every_configured_row_action_has_a_route(self):
-        routes = (ROOT / "netbox_certificate_manager/urls.py").read_text()
-        tree = ast.parse((ROOT / "netbox_certificate_manager/operational_tables.py").read_text())
+        routes = (ROOT / "netbox_certificates/urls.py").read_text()
+        tree = ast.parse((ROOT / "netbox_certificates/operational_tables.py").read_text())
         for table in (n for n in tree.body if isinstance(n, ast.ClassDef)):
             action = next(n for n in table.body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "actions" for t in n.targets))
             names = ast.literal_eval(next(k.value for k in action.value.keywords if k.arg == "actions"))
@@ -284,7 +284,7 @@ class RoutesAndMigrations(unittest.TestCase):
                 self.assertIn(f'name="{table.name.removesuffix("Table").lower()}_{name}"', routes)
 
     def test_migration_retains_verification_defaults(self):
-        text = (ROOT / "netbox_certificate_manager/migrations/0001_initial.py").read_text()
+        text = (ROOT / "netbox_certificates/migrations/0001_initial.py").read_text()
         self.assertIn("smtp_verify_tls", text)
         self.assertIn("webhook_verify_tls", text)
         self.assertNotIn("RunPython", text)
@@ -299,29 +299,29 @@ class TemplateBehavior(unittest.TestCase):
         from types import ModuleType
         django.setup()
         url_module = ModuleType("revision_template_urls")
-        source = ast.parse((ROOT / "netbox_certificate_manager/urls.py").read_text())
+        source = ast.parse((ROOT / "netbox_certificates/urls.py").read_text())
         patterns = []
         for node in ast.walk(source):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "path":
                 name = next((kw.value.value for kw in node.keywords if kw.arg == "name"), None)
                 if name:
                     patterns.append(path(node.args[0].value, lambda request: None, name=name))
-        url_module.urlpatterns = [path("plugins/", include(([path("ssl/", include((patterns, "netbox_certificate_manager")))], "plugins")))]
+        url_module.urlpatterns = [path("plugins/", include(([path("ssl/", include((patterns, "netbox_certificates")))], "plugins")))]
         shell = "{% block title %}{% endblock %}{% block content %}{% endblock %}{% block form %}{% endblock %}"
         engine = Engine(loaders=[("django.template.loaders.locmem.Loader", {
             "generic/_base.html": shell, "generic/object_edit.html": shell,
-        }), ("django.template.loaders.filesystem.Loader", [str(ROOT / "netbox_certificate_manager/templates")])],
+        }), ("django.template.loaders.filesystem.Loader", [str(ROOT / "netbox_certificates/templates")])],
                         libraries={"static": "django.templatetags.static"})
         library = Library()
         library.simple_tag(lambda field: str(field), name="render_field")
         library.simple_tag(lambda form: "", name="render_custom_fields")
         engine.template_libraries["form_helpers"] = library
-        form_type = definitions("netbox_certificate_manager/forms.py", ["BundleExportForm"], forms=forms)["BundleExportForm"]
+        form_type = definitions("netbox_certificates/forms.py", ["BundleExportForm"], forms=forms)["BundleExportForm"]
         node = dict(id=1, name="Parent <unsafe>", url="/groups/1/", service_count=0, artifact_count=0,
                     children=[dict(id=2, name="Child", url="/groups/2/", children=[])])
         with override_settings(ROOT_URLCONF=url_module, STATIC_URL="/static/"):
             for name in ("bundle_export", "healthfinding_list", "artifactgroup_tree_list", "alert_settings", "service_edit", "vault"):
-                template = engine.get_template(f"netbox_certificate_manager/{name}.html")
+                template = engine.get_template(f"netbox_certificates/{name}.html")
                 html = template.render(Context({"form": form_type(), "group_tree": [node]}))
                 self.assertTrue(html.strip())
                 if name == "artifactgroup_tree_list":

@@ -32,16 +32,16 @@ class InventorySelectorTests(unittest.TestCase):
 
     @staticmethod
     def form_class():
-        source = ast.parse((ROOT / "netbox_certificate_manager/inventory_export.py").read_text(encoding="utf-8"))
+        source = ast.parse((ROOT / "netbox_certificates/inventory_export.py").read_text(encoding="utf-8"))
         labels = next(ast.literal_eval(n.value) for n in source.body
                       if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TYPE_LABELS" for t in n.targets))
-        return definitions("netbox_certificate_manager/inventory_export.py", ["InventoryExportForm"],
+        return definitions("netbox_certificates/inventory_export.py", ["InventoryExportForm"],
                            forms=forms, TYPE_LABELS=labels)["InventoryExportForm"]
 
     @staticmethod
     def render(form):
-        engine = Engine(dirs=[str(ROOT / "netbox_certificate_manager/templates")])
-        return engine.get_template("netbox_certificate_manager/inc/inventory_types.html").render(Context({"form": form}))
+        engine = Engine(dirs=[str(ROOT / "netbox_certificates/templates")])
+        return engine.get_template("netbox_certificates/inc/inventory_types.html").render(Context({"form": form}))
 
     def test_each_type_has_a_styled_checkbox_and_linked_label(self):
         form = self.form_class()()

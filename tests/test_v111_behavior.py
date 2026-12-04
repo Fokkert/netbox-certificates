@@ -79,7 +79,7 @@ class EmptyExportsAndGroups(unittest.TestCase):
         self.request = SimpleNamespace(GET=QueryDict(), user=SimpleNamespace(is_superuser=True), accepted_renderer=object())
 
     def bulk_scope(self):
-        return definitions("netbox_certificate_manager/bulk_export.py",
+        return definitions("netbox_certificates/bulk_export.py",
                            ["_filtered_query_data", "apply_current_filters", "_write_member", "_secure_file_response", "BulkMaterialExportView"],
                            LoginRequiredMixin=LoginRequiredMixin, View=View, QueryDict=QueryDict,
                            Http404=Http404, HttpResponse=HttpResponse, FileResponse=FileResponse,
@@ -87,7 +87,7 @@ class EmptyExportsAndGroups(unittest.TestCase):
                            EXPORT_CONFIG={"certificate": {"model": Group, "action": "download", "filterset": InventoryFilter, "filename": "certificates.zip"}},
                            tempfile=tempfile, zipfile=zipfile, hashlib=hashlib, datetime=datetime, timezone=dt_timezone,
                            json=json, PrivateKeyEncryptionError=RuntimeError,
-                           empty_export_response=definitions("netbox_certificate_manager/empty_exports.py", ["empty_export_response"], JsonResponse=JsonResponse)["empty_export_response"])
+                           empty_export_response=definitions("netbox_certificates/empty_exports.py", ["empty_export_response"], JsonResponse=JsonResponse)["empty_export_response"])
 
     def test_empty_material_export_returns_warning(self):
         scope = self.bulk_scope()
@@ -98,13 +98,13 @@ class EmptyExportsAndGroups(unittest.TestCase):
         self.assertIn("no objects", json.loads(response.content)["warning"])
 
     def test_empty_metadata_export_returns_warning(self):
-        scope = definitions("netbox_certificate_manager/metadata_export.py", ["_filtered_data", "_write", "MetadataArchiveExportView"],
+        scope = definitions("netbox_certificates/metadata_export.py", ["_filtered_data", "_write", "MetadataArchiveExportView"],
                             LoginRequiredMixin=LoginRequiredMixin, View=View, QueryDict=QueryDict, Http404=Http404,
                             JsonResponse=JsonResponse, FileResponse=FileResponse, tempfile=tempfile, zipfile=zipfile,
                             hashlib=hashlib, datetime=datetime, timezone=dt_timezone, json=json, DjangoJSONEncoder=DjangoJSONEncoder,
                             require_action_permission=Mock(), action_queryset=lambda *args: Group.objects.none(), serialize_object=Mock(),
                             CONFIG={"healthfinding": (Group, InventoryFilter, "archive_export", "health.zip")},
-                            empty_export_response=definitions("netbox_certificate_manager/empty_exports.py", ["empty_export_response"], JsonResponse=JsonResponse)["empty_export_response"])
+                            empty_export_response=definitions("netbox_certificates/empty_exports.py", ["empty_export_response"], JsonResponse=JsonResponse)["empty_export_response"])
         response = scope["MetadataArchiveExportView"]().get(self.request, "healthfinding")
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("Content-Disposition", response)
@@ -132,7 +132,7 @@ class EmptyExportsAndGroups(unittest.TestCase):
         child = Group.objects.create(name="Child", parent=parent)
         empty = Mock()
         empty.filter.return_value.values.return_value.distinct.return_value.order_by.return_value = []
-        cls = definitions("netbox_certificate_manager/operational_views.py", ["ArtifactGroupTreeListView"],
+        cls = definitions("netbox_certificates/operational_views.py", ["ArtifactGroupTreeListView"],
                           LoginRequiredMixin=LoginRequiredMixin, View=View, ArtifactGroup=Group,
                           ArtifactGroupV1FilterSet=InventoryFilter, ArtifactGroupV1FilterForm=object,
                           Certificate=Group, PrivateKey=Group, CSR=Group, Bundle=Group, Service=Group,
@@ -146,7 +146,7 @@ class EmptyExportsAndGroups(unittest.TestCase):
 
 class CertificateTiming(unittest.TestCase):
     def scope(self):
-        return definitions("netbox_certificate_manager/services/expiry.py", ["_replace_day_safely", "alert_trigger_at", "certificate_alert_due"],
+        return definitions("netbox_certificates/services/expiry.py", ["_replace_day_safely", "alert_trigger_at", "certificate_alert_due"],
                            calendar=calendar, timedelta=timedelta, timezone=timezone)
 
     def test_calendar_month_and_exact_trigger_boundary(self):
@@ -171,7 +171,7 @@ class CertificateTiming(unittest.TestCase):
                                tag_names=[], expiration_days=1, services=manager, groups=manager, policies=manager)
         cert = SimpleNamespace(valid_to=timezone.now()+timedelta(days=20), trigger_unit="month", alert_trigger=1)
         finding = SimpleNamespace(code="CERT_EXPIRING", category="expiration", status="active", affected_object=cert)
-        match = definitions("netbox_certificate_manager/services/alerts.py", ["_matches"],
+        match = definitions("netbox_certificates/services/alerts.py", ["_matches"],
                             FindingStatusChoices=SimpleNamespace(RESOLVED="resolved"),
                             certificate_alert_due=self.scope()["certificate_alert_due"])["_matches"]
         self.assertTrue(match(rule, finding))
@@ -184,12 +184,12 @@ class CAValidation(unittest.TestCase):
     def test_ca_flag_is_derived_from_real_x509_basic_constraints(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "import-test")])
-        parser = definitions("netbox_certificate_manager/services/parser.py",
+        parser = definitions("netbox_certificates/services/parser.py",
                              ["_certificate_parsed", "_sans", "_name_from_x509_name", "_key_metadata", "public_key_fingerprint", "sha256_hex"],
                              x509=x509, serialization=serialization, hashes=hashes, hashlib=hashlib,
                              ParsedArtifact=lambda kind, data, fmt, name, metadata: SimpleNamespace(kind=kind, metadata=metadata),
                              calculate_certificate_status=lambda *args: "active")
-        validation = definitions("netbox_certificate_manager/services/unified_import.py", ["UnifiedImportError", "validate_import_records"])
+        validation = definitions("netbox_certificates/services/unified_import.py", ["UnifiedImportError", "validate_import_records"])
         for ca in (True, False, None):
             builder = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
                        .serial_number(x509.random_serial_number()).not_valid_before(timezone.now()-timedelta(days=1))
@@ -206,7 +206,7 @@ class CAValidation(unittest.TestCase):
                     validation["validate_import_records"]([("leaf.pem", parsed)], {"certificate"}, ca_only=True)
 
     def test_ca_only_validation_rejects_leaf_missing_constraints_keys_and_mixed_input(self):
-        scope = definitions("netbox_certificate_manager/services/unified_import.py", ["UnifiedImportError", "validate_import_records"])
+        scope = definitions("netbox_certificates/services/unified_import.py", ["UnifiedImportError", "validate_import_records"])
         valid = SimpleNamespace(kind="certificate", metadata={"is_ca": True})
         invalid = [SimpleNamespace(kind="certificate", metadata={"is_ca": False}),
                    SimpleNamespace(kind="certificate", metadata={}), SimpleNamespace(kind="private_key", metadata={}),
@@ -225,7 +225,7 @@ class CAValidation(unittest.TestCase):
                 attrs["is_ca"] = attrs["material"] == "CA parsed from X.509"
                 return attrs
 
-        cls = definitions("netbox_certificate_manager/api/inventory_serializers.py", ["CACertificateSerializer"],
+        cls = definitions("netbox_certificates/api/inventory_serializers.py", ["CACertificateSerializer"],
                           CertificateSerializer=ParsedCertificateSerializer, serializers=serializers)["CACertificateSerializer"]
         self.assertFalse(cls(data={"material": "leaf", "is_ca": True}).is_valid())
         self.assertTrue(cls(data={"material": "CA parsed from X.509"}).is_valid())
@@ -233,7 +233,7 @@ class CAValidation(unittest.TestCase):
 
 class PermissionsAndSettings(unittest.TestCase):
     def test_reused_ca_requires_change_permission_only_for_new_memberships(self):
-        check = definitions("netbox_certificate_manager/services/importing.py", ["_check_reused_group_permissions"],
+        check = definitions("netbox_certificates/services/importing.py", ["_check_reused_group_permissions"],
                             object_allowed=lambda *args: False, PermissionDenied=PermissionDenied)["_check_reused_group_permissions"]
         certificate = SimpleNamespace(_meta=SimpleNamespace(model_name="certificate"),
                                       groups=SimpleNamespace(values_list=lambda *args, **kwargs: [1]))
@@ -250,7 +250,7 @@ class PermissionsAndSettings(unittest.TestCase):
                 self.instance.status = attrs["status"]
                 return attrs
 
-        cls = definitions("netbox_certificate_manager/api/inventory_serializers.py", ["HealthFindingSerializer"],
+        cls = definitions("netbox_certificates/api/inventory_serializers.py", ["HealthFindingSerializer"],
                           PrimaryModelSerializer=MutatingSerializer, VisibleRelationshipsMixin=type("Mixin", (), {}),
                           HealthFinding=object, serializers=serializers, object_allowed=lambda *args: False)["HealthFindingSerializer"]
         instance = SimpleNamespace(status="active")
@@ -268,7 +268,7 @@ class PermissionsAndSettings(unittest.TestCase):
                     raise TypeError("Unexpected model constructor field")
                 return attrs
 
-        cls = definitions("netbox_certificate_manager/api/inventory_serializers.py", ["AlertChannelSerializer"],
+        cls = definitions("netbox_certificates/api/inventory_serializers.py", ["AlertChannelSerializer"],
                           PrimaryModelSerializer=ModelValidator, VisibleRelationshipsMixin=type("Mixin", (), {}),
                           AlertChannel=object, serializers=serializers, transaction=transaction,
                           SecretConfigurationError=RuntimeError, encrypt_text=lambda text: "encrypted:"+text,
@@ -279,15 +279,15 @@ class PermissionsAndSettings(unittest.TestCase):
         self.assertTrue(serializer.validated_data["webhook_url_encrypted"].startswith("encrypted:"))
 
     def test_sample_tests_send_payload_and_honor_tls_choice(self):
-        secret = ModuleType("netbox_certificate_manager.services.encryption")
+        secret = ModuleType("netbox_certificates.services.encryption")
         secret.decrypt_text = lambda value: "https://example.com/test"
         secret.decrypt_json = lambda value: {"X-Test": "sample"}
         post = Mock()
         post.return_value.status_code = 200
         email = Mock()
-        scope = definitions("netbox_certificate_manager/services/alerts.py", ["send_test_channel", "_send_webhook"],
-                            __package__="netbox_certificate_manager.services", timezone=timezone, json=json, _send_email=email,
-                            network_request=post, AlertChannelTypeChoices=SimpleNamespace(EMAIL="email", WEBHOOK="webhook"))
+        scope = definitions("netbox_certificates/services/alerts.py", ["send_test_channel", "_send_webhook"],
+                            __package__="netbox_certificates.services", timezone=timezone, json=json, _send_email=email,
+                            monitoring_switches=lambda: {}, __version__="2.0.0", network_request=post, AlertChannelTypeChoices=SimpleNamespace(EMAIL="email", WEBHOOK="webhook"))
         channel = SimpleNamespace(name="sample", channel_type="email", subject_prefix="Test")
         payload = scope["send_test_channel"](channel)
         self.assertEqual(email.call_args.args[2], payload)
@@ -304,7 +304,7 @@ class PermissionsAndSettings(unittest.TestCase):
 
     def test_blank_bulk_trigger_choice_does_not_change_timing(self):
         import ast
-        tree = ast.parse((ROOT/"netbox_certificate_manager/forms.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT/"netbox_certificates/forms.py").read_text(encoding="utf-8"))
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "CertificateBulkEditForm")
         field = next(node.value for node in cls.body if isinstance(node, ast.Assign) and node.targets[0].id == "trigger_unit")
         expression = ast.Expression(field)
@@ -317,10 +317,10 @@ class PermissionsAndSettings(unittest.TestCase):
     def test_custom_action_applies_both_action_and_view_constraints(self):
         queryset = Mock()
         queryset.restrict.return_value = queryset
-        model = SimpleNamespace(_meta=SimpleNamespace(model_name="certificate", app_label="netbox_certificate_manager"),
+        model = SimpleNamespace(_meta=SimpleNamespace(model_name="certificate", app_label="netbox_certificates"),
                                 objects=SimpleNamespace(all=lambda: queryset))
         user = SimpleNamespace(is_authenticated=True, is_superuser=False, has_perm=lambda name: True)
-        scope = definitions("netbox_certificate_manager/permissions.py", ["permission_name", "action_queryset", "require_action_permission"],
+        scope = definitions("netbox_certificates/permissions.py", ["permission_name", "action_queryset", "require_action_permission"],
                             STANDARD_ACTIONS={"view", "add", "change", "delete"}, PermissionDenied=PermissionDenied)
         scope["action_queryset"](model, user, "download")
         self.assertEqual([call.args[1] for call in queryset.restrict.call_args_list], ["download", "view"])
@@ -329,8 +329,8 @@ class PermissionsAndSettings(unittest.TestCase):
             scope["require_action_permission"](model, user, "download")
 
     def form_class(self):
-        line_field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
-        return definitions("netbox_certificate_manager/alert_settings.py", ["AlertSettingsForm"], forms=forms,
+        line_field = definitions("netbox_certificates/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
+        return definitions("netbox_certificates/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                            LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")],
                            transaction=transaction, validate_email=validate_email)["AlertSettingsForm"]
 
@@ -346,7 +346,7 @@ class PermissionsAndSettings(unittest.TestCase):
         self.assertNotIn("expiration_days", form.fields)
 
     def test_settings_api_defaults_patch_and_secret_redaction(self):
-        cls = definitions("netbox_certificate_manager/api/alert_settings.py", ["AlertSettingsSerializer"], serializers=serializers,
+        cls = definitions("netbox_certificates/api/alert_settings.py", ["AlertSettingsSerializer"], serializers=serializers,
                           forms=forms, AlertSettingsForm=self.form_class(), SECRET_FIELDS={"smtp_password", "webhook_url", "webhook_headers"})["AlertSettingsSerializer"]
         serializer = cls(data={"smtp_host": "smtp.example.com"}, context={"config": None})
         self.assertTrue(serializer.is_valid(), serializer.errors)
@@ -357,6 +357,6 @@ class PermissionsAndSettings(unittest.TestCase):
             self.assertTrue(cls().fields[secret].write_only)
 
     def test_acronym_labels_preserve_api_identifiers(self):
-        scope = definitions("netbox_certificate_manager/labels.py", ["display_label"],
+        scope = definitions("netbox_certificates/labels.py", ["display_label"],
                             _ACRONYMS=re.compile(r"\b(csrs?|ssl|urls?|smtp|sni|ca)\b", re.I))
         self.assertEqual(scope["display_label"]("Csrs / Csr / Ssl / url / Smtp / Sni / Ca"), "CSRs / CSR / SSL / URL / SMTP / SNI / CA")

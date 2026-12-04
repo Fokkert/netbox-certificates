@@ -7,19 +7,24 @@ CSR material is not secret; access to its downloads still uses explicit permissi
 
 ## Rotation
 
-Add the new active `encryption_key` and retain old keys in `previous_encryption_keys`.
-Back up the database and all keys before running:
+Stop NetBox and its workers for a maintenance window, back up the database and
+current encryption key, and save that old key in an owner-readable file (mode 600).
+Set the new `encryption_key` in configuration. Do not configure previous keys there.
+With services still stopped, run:
 
 ```shell
+python manage.py rotate_certificate_encryption --previous-key-file /secure/old-key
+python manage.py rotate_certificate_encryption --previous-key-file /secure/old-key --apply
 python manage.py rotate_certificate_encryption
-python manage.py rotate_certificate_encryption --apply
 ```
 
 The first command verifies without writing. The second locks, decrypts, rotates and
-verifies each protected object before committing it. A failure stops processing;
-retain all keys and rerun after fixing configuration. Completed rows are safe to
-process again. Remove old keys only after successful verification and a backup
-restore test. Rotation records contain object identifiers and outcomes, never keys.
+verifies each protected object before committing it. The final command verifies using
+only the new configured key. Restart services only after every object verifies.
+On failure, retain both keys and complete rotation before resuming service; partially
+rotated rows may need either key. Completed rows are safe to process again. Keep old
+keys with historical backups and remove the temporary file after verification. Keys
+are never written to audit records or supplied as command-line argument values.
 
 ## Access and audit
 

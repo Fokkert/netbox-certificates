@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-spec = importlib.util.spec_from_file_location("endpoint_check", Path(__file__).resolve().parents[1] / "netbox_certificate_manager/services/endpoint_check.py")
+spec = importlib.util.spec_from_file_location("endpoint_check", Path(__file__).resolve().parents[1] / "netbox_certificates/services/endpoint_check.py")
 endpoint_check = importlib.util.module_from_spec(spec)
 source = Path(spec.origin).read_text().replace("from .network import connect", "")
 endpoint_check.connect = MagicMock()

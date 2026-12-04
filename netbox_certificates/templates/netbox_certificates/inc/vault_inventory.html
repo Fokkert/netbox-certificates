@@ -1,0 +1,17 @@
+<section class="card nbcert-vault mb-4" aria-labelledby="inventory-title">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h2 class="h5 mb-0" id="inventory-title">Inventory</h2>
+    <div class="nbcert-actions">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'plugins:netbox_certificates:inventory_export' %}">Export</a>
+      {% if perms.netbox_certificates.add_certificate or perms.netbox_certificates.add_privatekey or perms.netbox_certificates.add_csr %}<a class="btn btn-sm btn-outline-primary" href="{% url 'plugins:netbox_certificates:import_objects' %}">Import material</a>{% endif %}
+    </div>
+  </div>
+  <div class="vault-inventory card-body">
+    {% for label,value,url in vault_cards %}<a class="vault-tile" href="{{ url }}"><span class="vault-tile-label"><i class="mdi {% if label == 'Certificates' %}mdi-certificate-outline{% elif label == 'Certificate Authorities' %}mdi-shield-check-outline{% elif label == 'Private Keys' %}mdi-key-outline{% elif label == 'CSRs' %}mdi-file-sign{% elif label == 'Bundles' %}mdi-package-variant-closed{% else %}mdi-server-network{% endif %}" aria-hidden="true"></i>{{ label }}</span><strong>{{ value }}</strong></a>{% endfor %}
+  </div>
+  {% if vault_preferences.vault_show_assignments %}
+  <details class="card-footer" open><summary>Without a direct service assignment</summary>
+    <div class="d-flex flex-wrap gap-4 mt-2"><span>Certificates <strong>{{ unassigned_certificates }}</strong></span><span>Private Keys <strong>{{ unassigned_private_keys }}</strong></span><span>CSRs <strong>{{ unassigned_csrs }}</strong></span><span>Bundles <strong>{{ unassigned_bundles }}</strong></span></div>
+  </details>
+  {% endif %}
+</section>

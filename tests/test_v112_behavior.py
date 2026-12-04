@@ -23,7 +23,7 @@ from django.views import View
 from test_revision_behavior import ROOT, definitions
 
 
-spec = importlib.util.spec_from_file_location("export_names", ROOT / "netbox_certificate_manager/export_names.py")
+spec = importlib.util.spec_from_file_location("export_names", ROOT / "netbox_certificates/export_names.py")
 names = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(names)
 
@@ -32,7 +32,7 @@ class GroupFormRegression(unittest.TestCase):
     def test_add_and_edit_initialize_services_without_injected_global(self):
         # Execute the production constructor, including its imports. Injecting a
         # global Service here would conceal the actual v1.1.1 NameError.
-        source = ast.parse((ROOT / "netbox_certificate_manager/forms.py").read_text(encoding="utf-8"))
+        source = ast.parse((ROOT / "netbox_certificates/forms.py").read_text(encoding="utf-8"))
         cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == "ArtifactGroupForm")
         cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in {"__init__", "_selected_ids"}]
         cls.bases = [ast.Name(id="BaseForm", ctx=ast.Load())]
@@ -108,7 +108,7 @@ class BundleNamesRegression(unittest.TestCase):
         self.assertIn("filename*=utf-8''", content_disposition_header(True, result))
 
     def export_scope(self):
-        return definitions("netbox_certificate_manager/bulk_export.py", [
+        return definitions("netbox_certificates/bulk_export.py", [
             "_bundle_members", "_bundle_chain", "_write_member", "_secure_file_response", "SingleBundleArchiveExportView",
         ], bundle_export_name=names.bundle_export_name, pfx_export_name=names.pfx_export_name,
             _artifact_filename=lambda obj, ext: f"artifact-{obj.pk}{ext}", ordered_chain=lambda obj: [],
@@ -152,7 +152,7 @@ class BundleNamesRegression(unittest.TestCase):
                      Bundle=object, require_action_permission=Mock(), action_queryset=lambda *args: queryset,
                      apply_current_filters=lambda *args, **kwargs: (queryset, None, QueryDict()),
                      unique_bundle_directory=names.unique_bundle_directory)
-        view = definitions("netbox_certificate_manager/bulk_export.py", ["BulkMaterialExportView"], **scope)["BulkMaterialExportView"]()
+        view = definitions("netbox_certificates/bulk_export.py", ["BulkMaterialExportView"], **scope)["BulkMaterialExportView"]()
         view.bundle_options = {"export_pfx": True, "include_chain": False, "protect_pfx": False}
         response = view._export(SimpleNamespace(user=SimpleNamespace(is_superuser=True)), "bundle")
         data = b"".join(response.streaming_content)
@@ -170,7 +170,7 @@ class BundleNamesRegression(unittest.TestCase):
         queryset.select_related.return_value = queryset
         queryset.prefetch_related.return_value = queryset
         queryset.get.return_value = self.bundle()
-        scope = definitions("netbox_certificate_manager/api/views.py", [
+        scope = definitions("netbox_certificates/api/views.py", [
             "_bundle_filename", "_secure_response", "_archive", "BundleViewSet",
         ], bundle_export_name=names.bundle_export_name, pfx_export_name=names.pfx_export_name,
             Bundle=SimpleNamespace(objects=queryset), BundleSerializer=object, BundleFilterSet=object,
@@ -191,9 +191,9 @@ class BundleNamesRegression(unittest.TestCase):
 
 class FindingDisplayRegression(unittest.TestCase):
     def scope(self):
-        labels = definitions("netbox_certificate_manager/labels.py", ["display_label"],
+        labels = definitions("netbox_certificates/labels.py", ["display_label"],
                              _ACRONYMS=re.compile(r"\b(csrs?|url|id)\b", re.I))
-        return definitions("netbox_certificate_manager/finding_display.py", ["finding_object_link", "finding_data_display"],
+        return definitions("netbox_certificates/finding_display.py", ["finding_object_link", "finding_data_display"],
                            object_allowed=lambda user, obj: obj.visible, display_label=labels["display_label"],
                            format_html=format_html, format_html_join=format_html_join, json=json)
 
@@ -222,7 +222,7 @@ class FindingDisplayRegression(unittest.TestCase):
     def test_detail_context_uses_links_and_readable_evidence(self):
         helpers = self.scope()
         view_base = type("ObjectView", (), {"actions": ()})
-        scope = definitions("netbox_certificate_manager/operational_views.py", ["V1ObjectView", "HealthFindingView"],
+        scope = definitions("netbox_certificates/operational_views.py", ["V1ObjectView", "HealthFindingView"],
                             generic=SimpleNamespace(ObjectView=view_base), HealthFinding=SimpleNamespace(objects=Mock()),
                             display_label=lambda label: label, object_allowed=helpers["object_allowed"],
                             finding_object_link=helpers["finding_object_link"], finding_data_display=helpers["finding_data_display"])
@@ -248,11 +248,11 @@ class FindingDisplayRegression(unittest.TestCase):
             path("revocation/", lambda request: None, name="revocation_history"),
             path("events/", lambda request: None, name="alertevent_list"),
             path("vault/", lambda request: None, name="dashboard"),
-        ], "netbox_certificate_manager")))], "plugins")))]
+        ], "netbox_certificates")))], "plugins")))]
         engine = Engine(loaders=[("django.template.loaders.locmem.Loader", {
             "generic/_base.html": "{% block content %}{% endblock %}",
-            "netbox_certificate_manager/inc/vault_inventory.html": "",
-        }), ("django.template.loaders.filesystem.Loader", [str(ROOT / "netbox_certificate_manager/templates")])])
+            "netbox_certificates/inc/vault_inventory.html": "",
+        }), ("django.template.loaders.filesystem.Loader", [str(ROOT / "netbox_certificates/templates")])])
         tags = Library()
         tags.simple_tag(lambda field: "", name="render_field")
         engine.template_libraries["form_helpers"] = tags
@@ -264,20 +264,20 @@ class FindingDisplayRegression(unittest.TestCase):
             get_absolute_url=lambda: "/health/7/", affected_link=format_html('<a href="{}">{}</a>', "/certificates/1/", "example.com"),
             related_link=None, details_display=None, evidence_display=helpers["finding_data_display"]({"days_remaining": -1}))
         with override_settings(ROOT_URLCONF=routes):
-            html = engine.get_template("netbox_certificate_manager/healthfinding_list.html").render(Context({"findings": [finding], "vault_preferences": SimpleNamespace(vault_show_evidence=True)}))
+            html = engine.get_template("netbox_certificates/healthfinding_list.html").render(Context({"findings": [finding], "vault_preferences": SimpleNamespace(vault_show_evidence=True)}))
         self.assertIn('href="/certificates/1/"', html)
         self.assertIn("Days remaining:</strong> -1", html)
         self.assertIn("Expired &lt;script&gt;", html)
         self.assertIn("Affected object", html)
 
     def test_plural_normalization(self):
-        labels = definitions("netbox_certificate_manager/labels.py", ["display_label"], _ACRONYMS=re.compile(r"\bcsrs?\b", re.I))
+        labels = definitions("netbox_certificates/labels.py", ["display_label"], _ACRONYMS=re.compile(r"\bcsrs?\b", re.I))
         for value in ("Csrs", "CSRS", "csrs", "CSRs"):
             self.assertEqual(labels["display_label"](value), "CSRs")
         self.assertEqual(labels["display_label"]("Csr"), "CSR")
 
     def test_alert_explanation_removed_and_sample_actions_preserved(self):
-        template = (ROOT / "netbox_certificate_manager/templates/netbox_certificate_manager/alert_settings.html").read_text(encoding="utf-8")
+        template = (ROOT / "netbox_certificates/templates/netbox_certificates/alert_settings.html").read_text(encoding="utf-8")
         self.assertNotIn("Expiration alerts use each certificate", template)
         self.assertIn('value="test_email"', template)
         self.assertIn('value="test_webhook"', template)

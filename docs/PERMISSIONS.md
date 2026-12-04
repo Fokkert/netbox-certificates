@@ -45,9 +45,9 @@ Sensitive private-key operations retain the plugin's additional security checks 
 Example Django permission codenames:
 
 ```text
-netbox_certificate_manager.run_healthscan_healthfinding
-netbox_certificate_manager.test_alertchannel
-netbox_certificate_manager.archive_export_service
+netbox_certificates.run_healthscan_healthfinding
+netbox_certificates.test_alertchannel
+netbox_certificates.archive_export_service
 ```
 
 On NetBox 4.5, custom plugin actions can be entered in ObjectPermission **Additional actions** when a dedicated checkbox is not displayed.
@@ -58,7 +58,7 @@ ObjectLink create/change/delete requires ObjectLink permission and visibility of
 
 ## Changes
 
-Grant `netbox_certificate_manager.archive_export_artifactgroup` (Additional action `archive_export` on Group) to users who should export group archives. View permission alone no longer authorizes that operation. Run migrations to create the permission.
+Grant `netbox_certificates.archive_export_artifactgroup` (Additional action `archive_export` on Group) to users who should export group archives. View permission alone no longer authorizes that operation. Run migrations to create the permission.
 
 Custom actions apply their own ObjectPermission constraints **and** view constraints. Standard edits and bulk operations retain the corresponding change/delete constraints. Editing a finding to acknowledged, ignored, or resolved additionally requires that named action on the finding, including REST PATCH and bulk operations.
 
@@ -72,7 +72,7 @@ Alert settings and settings test endpoints are superuser-only. API writes, healt
 
 There is no CertificatePolicy model. Global certificate settings remain superuser-only.
 
-Grant `netbox_certificate_manager.use_privatekey` (Additional action `use` on Private Key) to permit signing CSRs using a stored key. Both use and view constraints apply before decryption. This permission does not permit downloading a key. CSR generation also requires CSR add permission, Private Key add permission only when creating a key, and add/change permission for the matching Bundle. Generated objects are checked against add constraints within the transaction.
+Grant `netbox_certificates.use_privatekey` (Additional action `use` on Private Key) to permit signing CSRs using a stored key. Both use and view constraints apply before decryption. This permission does not permit downloading a key. CSR generation also requires CSR add permission, Private Key add permission only when creating a key, and add/change permission for the matching Bundle. Generated objects are checked against add constraints within the transaction.
 
 Mixed imports require add permission for submitted artifact types, visibility of reused/matching artifacts, change permission for any existing bundle updated, and change permission when assigning a new Group to reused objects. Permission failure rolls back the entire import. Mixed export checks the existing custom action separately for every selected type; it never bypasses a type's view scope or the superuser requirement for exported keys.
 

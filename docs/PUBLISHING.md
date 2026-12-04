@@ -25,7 +25,7 @@ Official instructions: https://docs.pypi.org/trusted-publishers/creating-a-proje
 
 Finish the acceptance checklist and all CI jobs; update `release-readiness.json`
 only when its criteria are met. Set the same version in `pyproject.toml`,
-`netbox_certificate_manager/version.py`, and `netbox-plugin.yaml`. Commit and push.
+`netbox_certificates/version.py`, and `netbox-plugin.yaml`. Commit and push.
 Create a GitHub release for `v<version>` (for example `v1.0.0`).
 The publishing workflow reruns the matrix, verifies the version/readiness gate,
 builds and checks wheel/sdist, and authenticates to PyPI using GitHub OIDC.

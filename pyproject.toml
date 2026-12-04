@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netbox-certificates"
-version = "1.0.0"
+version = "2.0.0"
 description = "Certificate inventory, services, cryptographic relationships, health, alerts, and secure material management for NetBox"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -51,10 +51,10 @@ Documentation = "https://github.com/Fokkert/netbox-certificates#readme"
 Changelog = "https://github.com/Fokkert/netbox-certificates/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
-include = ["netbox_certificate_manager*"]
+include = ["netbox_certificates*"]
 
 [tool.setuptools.package-data]
-netbox_certificate_manager = [
+netbox_certificates = [
   "templates/**/*.html",
   "static/**/*",
 ]

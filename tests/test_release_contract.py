@@ -14,18 +14,18 @@ class ReleaseContractTests(unittest.TestCase):
         metadata = tomllib.loads(self.read("pyproject.toml"))
         version = metadata["project"]["version"]
         self.assertEqual(metadata["project"]["name"], "netbox-certificates")
-        self.assertIn(f'__version__ = "{version}"', self.read("netbox_certificate_manager/version.py"))
+        self.assertIn(f'__version__ = "{version}"', self.read("netbox_certificates/version.py"))
         self.assertIn(f'version: {version}', self.read("netbox-plugin.yaml"))
 
     def test_exact_navigation_groups_and_labels(self):
-        nav = self.read("netbox_certificate_manager/navigation.py")
+        nav = self.read("netbox_certificates/navigation.py")
         for label in ("General", "Inventory", "Activity", "Administration", "Certificate Templates", "Revocation Checks"):
             self.assertIn(label, nav)
         for label in ("Operations", "System Information", "Migration Center", "Trust Stores"):
             self.assertNotIn(label, nav)
 
     def test_breaking_ui_routes_do_not_keep_legacy_aliases(self):
-        urls = self.read("netbox_certificate_manager/urls.py")
+        urls = self.read("netbox_certificates/urls.py")
         self.assertIn('path("dashboard/"', urls)
         self.assertNotIn('path("vault/"', urls)
         self.assertIn('path("alerts/"', urls)
@@ -38,18 +38,18 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertNotIn("request-certificate", urls.lower())
 
     def test_models_are_integrated_into_normal_django_model_import(self):
-        models = self.read("netbox_certificate_manager/models.py")
+        models = self.read("netbox_certificates/models.py")
         self.assertIn("from .operational_models import", models)
         self.assertIn("CertificateTemplate", models)
-        self.assertNotIn("netbox_certificates.", models)
+        self.assertNotIn("netbox_certificate_manager.", models)
 
     def test_old_public_models_are_private_in_1_0(self):
-        models = self.read("netbox_certificate_manager/operational_models.py")
+        models = self.read("netbox_certificates/operational_models.py")
         self.assertIn("ArtifactLink._netbox_private = True", models)
         self.assertNotIn("_InternalCertificateAuthority", models)
 
     def test_graphql_omits_private_key_and_alert_secrets(self):
-        graphql = self.read("netbox_certificate_manager/graphql.py")
+        graphql = self.read("netbox_certificates/graphql.py")
         self.assertIn("def _safe_fields(model):", graphql)
         self.assertIn('name="NCMPrivateKey"', graphql)
         self.assertIn('name="NCMAlertChannel"', graphql)

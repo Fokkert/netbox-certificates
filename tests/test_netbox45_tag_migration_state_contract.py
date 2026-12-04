@@ -6,8 +6,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS_FILE = ROOT / "netbox_certificate_manager" / "operational_models.py"
-MIGRATIONS_DIR = ROOT / "netbox_certificate_manager" / "migrations"
+MODELS_FILE = ROOT / "netbox_certificates" / "operational_models.py"
+MIGRATIONS_DIR = ROOT / "netbox_certificates" / "migrations"
 EXPECTED_TAG_MODEL = "extras.Tag"
 
 

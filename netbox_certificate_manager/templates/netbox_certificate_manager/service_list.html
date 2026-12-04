@@ -1,6 +1,0 @@
-{% extends 'generic/object_list.html' %}
-{% block extra_controls %}
-  {{ block.super }}
-  {% if perms.netbox_certificate_manager.archive_export_service %}<a class="btn btn-outline-primary me-2" href="{% url 'plugins:netbox_certificate_manager:service_archive_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"><i class="mdi mdi-archive-arrow-down"></i> Backup services</a>{% endif %}
-  {% if request.user.is_superuser %}<a class="btn btn-outline-secondary" href="{% url 'plugins:netbox_certificate_manager:service_restore' %}">Restore services</a>{% endif %}
-{% endblock %}

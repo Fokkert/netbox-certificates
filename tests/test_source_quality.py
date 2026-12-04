@@ -25,7 +25,7 @@ class UndefinedNameReporter(Reporter):
 
 class SourceQuality(unittest.TestCase):
     def test_url_view_references_exist(self):
-        root = Path(__file__).resolve().parents[1] / "netbox_certificate_manager"
+        root = Path(__file__).resolve().parents[1] / "netbox_certificates"
         modules = {}
         for name in ("views", "operational_views", "models", "bulk_export", "metadata_export"):
             tree = ast.parse((root / f"{name}.py").read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ class SourceQuality(unittest.TestCase):
 
     def test_complete_modules_have_no_undefined_names(self):
         reporter = UndefinedNameReporter()
-        root = Path(__file__).resolve().parents[1] / "netbox_certificate_manager"
+        root = Path(__file__).resolve().parents[1] / "netbox_certificates"
         for path in root.rglob("*.py"):
             checkPath(str(path), reporter)
         self.assertEqual(reporter.failures, [])

@@ -41,12 +41,12 @@ def source_module(name, path, replacements=(), **scope):
     return module
 
 
-VALIDATORS = source_module("validation_120", "netbox_certificate_manager/validation.py")
-NAMING = source_module("naming_140", "netbox_certificate_manager/services/naming.py")
-METADATA = source_module("x509_metadata_100", "netbox_certificate_manager/services/x509_metadata.py")
-PARSER = source_module("parser_120", "netbox_certificate_manager/services/parser.py",
+VALIDATORS = source_module("validation_120", "netbox_certificates/validation.py")
+NAMING = source_module("naming_140", "netbox_certificates/services/naming.py")
+METADATA = source_module("x509_metadata_100", "netbox_certificates/services/x509_metadata.py")
+PARSER = source_module("parser_120", "netbox_certificates/services/parser.py",
                        [("from .x509_metadata import extract", ""), ("from .status import calculate_certificate_status", ""), ("from .naming import identity_name", "")], extract=METADATA.extract, identity_name=NAMING.identity_name, calculate_certificate_status=lambda *args, **kwargs: "active")
-CSR_SERVICE = source_module("csr_120", "netbox_certificate_manager/services/csr.py",
+CSR_SERVICE = source_module("csr_120", "netbox_certificates/services/csr.py",
                            [("from ..validation import validate_hostname", "")], validate_hostname=VALIDATORS.validate_hostname)
 
 
@@ -101,7 +101,7 @@ class ValidationAndSigning(unittest.TestCase):
     def test_key_use_permission_checked_before_decryption(self):
         decrypt = Mock()
         model = object
-        workflow = definitions("netbox_certificate_manager/services/csr_workflow.py", ["save_generated_csr"],
+        workflow = definitions("netbox_certificates/services/csr_workflow.py", ["save_generated_csr"],
                                transaction=transaction, CSR=model, require_action_permission=Mock(),
                                object_allowed=lambda *args: False, PermissionDenied=PermissionDenied,
                                decrypt_private_key=decrypt)["save_generated_csr"]
@@ -110,8 +110,8 @@ class ValidationAndSigning(unittest.TestCase):
         decrypt.assert_not_called()
 
     def test_alert_form_rejects_invalid_disabled_destinations_and_check_values(self):
-        line_field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
-        form = definitions("netbox_certificate_manager/alert_settings.py", ["AlertSettingsForm"], forms=forms,
+        line_field = definitions("netbox_certificates/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
+        form = definitions("netbox_certificates/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                            LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")],
                            transaction=transaction, validate_email=validate_email)["AlertSettingsForm"]
         base = dict(categories=["validity"], cooldown_minutes=60, repeat_minutes=0, smtp_security="starttls", subject_prefix="Test")
@@ -138,11 +138,11 @@ class MixedImportParsing(unittest.TestCase):
                     .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True).sign(cls.key, hashes.SHA256()))
 
     def scope(self, limit=10000):
-        archive = definitions("netbox_certificate_manager/services/bundles.py", ["BundleImportError", "extract_archive", "is_archive"],
+        archive = definitions("netbox_certificates/services/bundles.py", ["BundleImportError", "extract_archive", "is_archive"],
                               MAX_ARCHIVE_FILES=limit, MAX_ARCHIVE_UNCOMPRESSED_BYTES=128 * 1024 * 1024,
                               ArchiveMember=lambda name, data: SimpleNamespace(name=name, data=data),
                               io=io, zipfile=zipfile, tarfile=tarfile, ALLOW_RAR=False)
-        scope = definitions("netbox_certificate_manager/services/unified_import.py", ["UnifiedImportError", "parse_uploads", "validate_import_records"],
+        scope = definitions("netbox_certificates/services/unified_import.py", ["UnifiedImportError", "parse_uploads", "validate_import_records"],
                             UploadItem=lambda name, data: SimpleNamespace(name=name, data=data), parse_blob=PARSER.parse_blob,
                             ArtifactParseError=PARSER.ArtifactParseError, PurePosixPath=PurePosixPath,
                             MAX_UPLOAD_BYTES=64 * 1024 * 1024, **archive)
@@ -225,15 +225,15 @@ class MixedImportParsing(unittest.TestCase):
             objects[model] = Query([model(pk=1, name="example.com", material=data.decode("ascii"), encrypted_material=data,
                                           fingerprint_sha256=hashlib.sha256(data).hexdigest(),
                                           public_key_fingerprint=PARSER.public_key_fingerprint(self.key.public_key()),
-                                          _meta=SimpleNamespace(model_name=kind, label_lower=f"netbox_certificate_manager.{kind}"))])
+                                          _meta=SimpleNamespace(model_name=kind, label_lower=f"netbox_certificates.{kind}"))])
         # Distinct rows with identical fingerprints must still have unique ZIP paths.
         objects[certificate].append(certificate(**{**objects[certificate][0].__dict__, "pk": 2}))
-        export = definitions("netbox_certificate_manager/bulk_export.py", ["_artifact_token", "_artifact_filename", "_write_member",
+        export = definitions("netbox_certificates/bulk_export.py", ["_artifact_token", "_artifact_filename", "_write_member",
                               "_material_for_object", "_object_manifest", "_secure_file_response"],
                              Certificate=certificate, PrivateKey=private_key, CSR=csr,
                              decrypt_private_key=lambda data, **kwargs: data, zipfile=zipfile, hashlib=hashlib, FileResponse=FileResponse)
         permission = Mock()
-        inventory = definitions("netbox_certificate_manager/inventory_export.py", ["export_inventory"], **export,
+        inventory = definitions("netbox_certificates/inventory_export.py", ["export_inventory"], **export,
                                 EXPORT_CONFIG={kind: {"model": model, "action": "download"} for kind, model in
                                                (("certificate", certificate), ("privatekey", private_key), ("csr", csr))},
                                 CONFIG={}, require_action_permission=permission,
@@ -260,17 +260,17 @@ class MixedImportParsing(unittest.TestCase):
 
 class NewReleaseContracts(unittest.TestCase):
     def test_retired_policy_endpoints_and_private_key_permission(self):
-        routes = (ROOT / "netbox_certificate_manager/api/inventory_urls.py").read_text(encoding="utf-8")
+        routes = (ROOT / "netbox_certificates/api/inventory_urls.py").read_text(encoding="utf-8")
         self.assertNotIn('router.register("certificate-policies"', routes)
-        models = (ROOT / "netbox_certificate_manager/models.py").read_text(encoding="utf-8")
+        models = (ROOT / "netbox_certificates/models.py").read_text(encoding="utf-8")
         self.assertIn('"use_privatekey"', models)
-        urls = (ROOT / "netbox_certificate_manager/urls.py").read_text(encoding="utf-8")
+        urls = (ROOT / "netbox_certificates/urls.py").read_text(encoding="utf-8")
         self.assertNotIn('RetiredPolicyView.as_view()', urls)
         self.assertIn('name="inventory_export"', urls)
 
     def test_ui_empty_export_is_a_warning_page_without_redirect(self):
         render = Mock(return_value="warning-page")
-        scope = definitions("netbox_certificate_manager/empty_exports.py", ["empty_export_response"], render=render, JsonResponse=JsonResponse)
+        scope = definitions("netbox_certificates/empty_exports.py", ["empty_export_response"], render=render, JsonResponse=JsonResponse)
         self.assertEqual(scope["empty_export_response"](object()), "warning-page")
-        self.assertEqual(render.call_args.args[1], "netbox_certificate_manager/empty_export.html")
+        self.assertEqual(render.call_args.args[1], "netbox_certificates/empty_export.html")
         self.assertIn("no objects", render.call_args.args[2]["warning"])

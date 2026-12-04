@@ -242,8 +242,8 @@ from being persisted in queued request bodies.
 
 ## GraphQL
 
-The new plugin uses `ncm_` query names and `NCM` type names to coexist with the
-legacy plugin and native NetBox inventory. For example:
+The plugin retains `ncm_` query names and `NCM` type names from version 1.0.
+The internal Django application name is `netbox_certificates`. For example:
 
 ```graphql
 { ncm_certificate_list { id name lifecycle } }

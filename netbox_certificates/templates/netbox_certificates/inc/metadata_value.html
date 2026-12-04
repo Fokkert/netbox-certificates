@@ -1,0 +1,6 @@
+{% load certificates %}
+{% if value|is_mapping %}
+<dl>{% for key,item in value.items %}{% if item != None and item != '' %}<dt>{{ key|metadata_label }}</dt><dd>{% include 'netbox_certificates/inc/metadata_value.html' with value=item only %}</dd>{% endif %}{% endfor %}</dl>
+{% elif value|is_sequence %}
+<ul>{% for item in value %}<li>{% include 'netbox_certificates/inc/metadata_value.html' with value=item only %}</li>{% endfor %}</ul>
+{% else %}{{ value }}{% endif %}

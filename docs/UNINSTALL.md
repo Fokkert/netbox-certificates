@@ -5,7 +5,7 @@ The plugin stores encrypted private-key material and certificate-management rela
 A safe disable sequence is:
 
 1. stop any operational dependency on the plugin API;
-2. remove `netbox_certificate_manager` from `PLUGINS`;
+2. remove `netbox_certificates` from `PLUGINS`;
 3. remove/pin changes in `local_requirements.txt`;
 4. run the normal NetBox upgrade;
 5. restart NetBox.

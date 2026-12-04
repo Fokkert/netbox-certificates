@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 — 2026-12-04
+
+Breaking replacement release: internal Python/Django application is now
+`netbox_certificates`. Export and reimport data; retire the legacy schema before
+installation. The distribution remains `netbox-certificates`.
+
+Only `encryption_key` is accepted in plugin configuration. Monitoring master
+switches and outbound network policy move into NetBox settings. No NetBox URL is
+required. Key rotation reads the previous key from a protected file during
+maintenance. Adds legacy schema checks and replacement instructions.
+
 ## 1.0.0 — 2026-12-04
 
 New independent application and schema derived from the Apache-2.0 legacy

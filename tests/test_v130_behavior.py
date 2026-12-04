@@ -27,7 +27,7 @@ class SerializerDiscovery(unittest.TestCase):
         modules = {"discovery_test": package, "discovery_test.api": api}
         for name in ("base_serializers", "inventory_serializers", "new_inventory"):
             module = types.ModuleType(f"discovery_test.api.{name}")
-            tree = ast.parse((ROOT / f"netbox_certificate_manager/api/{name}.py").read_text(encoding="utf-8"))
+            tree = ast.parse((ROOT / f"netbox_certificates/api/{name}.py").read_text(encoding="utf-8"))
             for node in tree.body:
                 if isinstance(node, ast.ClassDef):
                     setattr(module, node.name, type(node.name, (), {}))
@@ -36,7 +36,7 @@ class SerializerDiscovery(unittest.TestCase):
         facade.__package__ = "discovery_test.api"
         modules[facade.__name__] = facade
         with patch.dict(sys.modules, modules):
-            exec((ROOT / "netbox_certificate_manager/api/serializers.py").read_text(encoding="utf-8"), facade.__dict__)
+            exec((ROOT / "netbox_certificates/api/serializers.py").read_text(encoding="utf-8"), facade.__dict__)
             for name in ("Certificate", "CSR", "PrivateKey", "Bundle", "ArtifactGroup", "Service",
                          "ObjectLink", "HealthFinding", "AlertRule", "AlertChannel", "AlertEvent"):
                 with self.subTest(model=name):
@@ -44,7 +44,7 @@ class SerializerDiscovery(unittest.TestCase):
                     self.assertEqual(resolved.__name__, name + "Serializer")
 
     def test_event_display_fields_accept_request_none_and_missing_context(self):
-        tree = ast.parse((ROOT / "netbox_certificate_manager/api/inventory_serializers.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "netbox_certificates/api/inventory_serializers.py").read_text(encoding="utf-8"))
         names = {"get_source_display", "get_target_display", "get_affected_display", "get_related_display"}
         scope = {"object_allowed": lambda user, obj: user is not None and obj is not None}
         methods = [node for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -62,7 +62,7 @@ class DerivedInformation(unittest.TestCase):
     def test_legacy_adapter_keeps_real_relationship_origin_and_enabled_state(self):
         names = ("source_type", "source_id", "target_type", "target_id", "relation", "origin", "active", "note")
         model = SimpleNamespace(_meta=SimpleNamespace(get_fields=lambda: [SimpleNamespace(name=name) for name in names]))
-        adapt = definitions("netbox_certificate_manager/relationship_signals.py", ["_field_name", "_legacy_link_values"],
+        adapt = definitions("netbox_certificates/relationship_signals.py", ["_field_name", "_legacy_link_values"],
                             LegacyArtifactLink=model, _legacy_content_type=lambda obj, name: getattr(obj, name))["_legacy_link_values"]
         link = SimpleNamespace(source_type=1, source_id=2, target_type=3, target_id=4,
                                relation="issuer", origin="automatic", active=False, note="Verified issuer")
@@ -80,14 +80,14 @@ class DerivedInformation(unittest.TestCase):
         self.assertTrue(adapt(link)["enabled"])
 
     def test_link_migration_repairs_only_identifiable_legacy_mirrors(self):
-        migrations = ROOT / "netbox_certificate_manager/migrations"
+        migrations = ROOT / "netbox_certificates/migrations"
         self.assertFalse((migrations / "0023_preferences_and_derived_fields.py").exists())
         for migration in migrations.glob("[0-9]*.py"):
             self.assertNotIn("RunPython", migration.read_text())
 
     def test_api_rejects_derived_values_but_accepts_names(self):
         bundle_model = object()
-        mixin = definitions("netbox_certificate_manager/api/base_serializers.py", ["DerivedCryptoFieldsMixin"],
+        mixin = definitions("netbox_certificates/api/base_serializers.py", ["DerivedCryptoFieldsMixin"],
                             Bundle=bundle_model, serializers=serializers)["DerivedCryptoFieldsMixin"]
 
         class Base:
@@ -106,10 +106,10 @@ class DerivedInformation(unittest.TestCase):
                 instance.to_internal_value({name: "override"})
 
     def test_renewal_inference_is_not_shipped(self):
-        self.assertFalse((ROOT / "netbox_certificate_manager/services/renewal.py").exists())
+        self.assertFalse((ROOT / "netbox_certificates/services/renewal.py").exists())
 
     def test_material_replacement_checks_cover_all_three_artifact_types(self):
-        source = (ROOT / "netbox_certificate_manager/api/base_serializers.py").read_text(encoding="utf-8")
+        source = (ROOT / "netbox_certificates/api/base_serializers.py").read_text(encoding="utf-8")
         for name in ("CertificateSerializer", "CSRSerializer", "PrivateKeySerializer"):
             cls = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef) and node.name == name)
             validate = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == "validate")
@@ -120,7 +120,7 @@ class DerivedInformation(unittest.TestCase):
 
 class BackgroundPreferences(unittest.TestCase):
     def test_preference_fields_reject_invalid_intervals_and_key_sizes(self):
-        tree = ast.parse((ROOT / "netbox_certificate_manager/preferences.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "netbox_certificates/preferences.py").read_text(encoding="utf-8"))
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "PreferencesForm")
         # Exercise the declared Django fields independently of the NetBox model.
         assignments = [node for node in cls.body if isinstance(node, ast.Assign)]
@@ -137,7 +137,7 @@ class BackgroundPreferences(unittest.TestCase):
                 self.assertIn(name, form.errors)
 
     def test_processing_schedule_boundaries(self):
-        due = definitions("netbox_certificate_manager/jobs.py", ["processing_due"], timedelta=timedelta)["processing_due"]
+        due = definitions("netbox_certificates/jobs.py", ["processing_due"], timedelta=timedelta)["processing_due"]
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.assertTrue(due(None, 15, now))
         self.assertFalse(due(now - timedelta(minutes=14, seconds=59), 15, now))
@@ -149,7 +149,7 @@ class BackgroundPreferences(unittest.TestCase):
         manager.get_or_create.return_value = (config, False)
         scan, delivery = health or Mock(return_value={"active": 2}), Mock(return_value={"delivered": 1})
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        scope = definitions("netbox_certificate_manager/jobs.py", ["processing_due", "CertificateHealthAndAlertJob"],
+        scope = definitions("netbox_certificates/jobs.py", ["processing_due", "CertificateHealthAndAlertJob"],
                             timedelta=timedelta, system_job=lambda **kwargs: lambda cls: cls, JobRunner=object,
                             timezone=SimpleNamespace(now=lambda: now), AlertSettings=SimpleNamespace(objects=manager),
                             call_command=Mock(), refresh_health_findings=scan, dispatch_alerts=delivery)
@@ -181,13 +181,13 @@ class BackgroundPreferences(unittest.TestCase):
 
 class EditorRendering(unittest.TestCase):
     def test_group_membership_uses_six_native_selectors(self):
-        source = (ROOT / "netbox_certificate_manager/templates/netbox_certificate_manager/group_edit.html").read_text()
+        source = (ROOT / "netbox_certificates/templates/netbox_certificates/group_edit.html").read_text()
         for kind in ("group", "certificate", "privatekey", "csr", "bundle", "service"):
             self.assertIn(f"render_field form.member_{kind}", source)
         self.assertNotIn("membership-panel", source)
         self.assertNotIn("Hold Ctrl", source)
 
     def test_retired_ca_bookmark_is_removed(self):
-        urls = (ROOT / "netbox_certificate_manager/urls.py").read_text()
+        urls = (ROOT / "netbox_certificates/urls.py").read_text()
         self.assertIn('name="certificateauthority_list"', urls)
         self.assertIn('name="certificateauthority_certificates"', urls)

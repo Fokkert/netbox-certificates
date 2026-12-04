@@ -6,7 +6,7 @@ workflow repeats its checks before uploading to PyPI.
 
 | Area | Implemented behavior and verification |
 |---|---|
-| Isolation | Separate application, permissions, tables, URLs, assets, jobs, GraphQL names and tag relationships; clean migration checks and a dedicated legacy coexistence CI job |
+| Isolation | Requested netbox_certificates application name throughout imports, permissions, tables, URLs and assets; fresh migrations and a legacy-schema rejection check |
 | Inventory | Logical manual CAs, CSR templates, Requested contacts, lifecycle/validity separation, sparse parsed metadata and native related tabs; real NetBox UI/API tests |
 | Preservation | Transactional mixed imports, encrypted keys, CSR generation, material/metadata exports, groups and services; inherited regression suite retained |
 | Bundles | Certificate identity distinguishes certificates sharing a key; transaction locks, repeat-import and concurrent reconciliation tests |

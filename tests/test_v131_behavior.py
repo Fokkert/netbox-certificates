@@ -18,8 +18,8 @@ from test_revision_behavior import ROOT, definitions
 
 class NotificationTests(unittest.TestCase):
     def renderer(self):
-        engine = Engine(dirs=[str(ROOT / "netbox_certificate_manager/templates")])
-        return definitions("netbox_certificate_manager/services/email_templates.py", ["render_notification"],
+        engine = Engine(dirs=[str(ROOT / "netbox_certificates/templates")])
+        return definitions("netbox_certificates/services/email_templates.py", ["render_notification"],
             json=json, timezone=timezone,
             render_to_string=lambda name, context: engine.get_template(name).render(Context(context, use_l10n=False)),
         )["render_notification"]
@@ -35,7 +35,7 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("Daily checks", html)
         self.assertNotIn('"days": -1', html)
         self.assertIn("Expired <img src=x>", text)
-        version = definitions("netbox_certificate_manager/services/email_templates.py", ["render_notification"])["__version__"]
+        version = definitions("netbox_certificates/services/email_templates.py", ["render_notification"])["__version__"]
         self.assertIn(f"NetBox Certificates {version}", html)
 
     def test_test_recovery_and_expiration_use_the_same_design(self):
@@ -53,7 +53,7 @@ class NotificationTests(unittest.TestCase):
     def test_email_is_multipart_with_html_and_readable_fallback(self):
         import django.core.mail as mail
         connection = EmailBackend()
-        send = definitions("netbox_certificate_manager/services/alerts.py", ["_send_email"],
+        send = definitions("netbox_certificates/services/alerts.py", ["_send_email"],
             render_notification=self.renderer(), _email_connection=lambda channel: connection,
             EmailMultiAlternatives=EmailMultiAlternatives, settings=SimpleNamespace(DEFAULT_FROM_EMAIL="netbox@example.test"),
         )["_send_email"]
@@ -70,7 +70,7 @@ class NotificationTests(unittest.TestCase):
         secrets.decrypt_text = lambda value: "https://example.test/hook"
         secrets.decrypt_json = lambda value: {"X-Test": "retained"}
         request = Mock(return_value=SimpleNamespace(status_code=204, raise_for_status=Mock()))
-        send = definitions("netbox_certificate_manager/services/alerts.py", ["_send_webhook"],
+        send = definitions("netbox_certificates/services/alerts.py", ["_send_webhook"],
                            __package__="isolated", json=json, network_request=request)["_send_webhook"]
         channel = SimpleNamespace(webhook_method="POST", webhook_url_encrypted="cipher", webhook_headers_encrypted="cipher", webhook_verify_tls=False)
         return send, request, secrets, channel
@@ -110,7 +110,7 @@ class NotificationTests(unittest.TestCase):
 
 class SharedVersionTests(unittest.TestCase):
     def test_native_group_selections_and_clearing_feed_existing_membership_logic(self):
-        tree = ast.parse((ROOT / "netbox_certificate_manager/forms.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "netbox_certificates/forms.py").read_text(encoding="utf-8"))
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "ArtifactGroupForm")
         cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in {"clean", "_selected_ids"}]
         cls.bases = [ast.Name(id="Base", ctx=ast.Load())]
@@ -126,7 +126,7 @@ class SharedVersionTests(unittest.TestCase):
 
     def test_all_manifest_and_alert_versions_use_the_runtime_constant(self):
         for relative in ("bulk_export.py", "metadata_export.py", "inventory_export.py", "services/alerts.py"):
-            tree = ast.parse((ROOT / "netbox_certificate_manager" / relative).read_text(encoding="utf-8"))
+            tree = ast.parse((ROOT / "netbox_certificates" / relative).read_text(encoding="utf-8"))
             values = [value for node in ast.walk(tree) if isinstance(node, ast.Dict)
                       for key, value in zip(node.keys, node.values)
                       if isinstance(key, ast.Constant) and key.value == "plugin_version"]
@@ -134,7 +134,7 @@ class SharedVersionTests(unittest.TestCase):
             self.assertTrue(all(isinstance(value, ast.Name) and value.id == "__version__" for value in values), relative)
 
     def test_custom_bulk_pages_have_controls_and_health_keeps_filters(self):
-        templates = ROOT / "netbox_certificate_manager/templates/netbox_certificate_manager"
+        templates = ROOT / "netbox_certificates/templates/netbox_certificates"
         for name in ("artifactgroup_tree_list.html", "healthfinding_list.html", "inventory_export.html"):
             html = (templates / name).read_text(encoding="utf-8")
             self.assertIn("bulk_selection.html", html)

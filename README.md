@@ -1,15 +1,17 @@
 # NetBox Certificates
 
 Independent certificate inventory and monitoring for NetBox. Distribution:
-`netbox-certificates`; application: `netbox_certificate_manager`.
+`netbox-certificates`; application: `netbox_certificates`.
 
-Version 1.0.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
+Version 2.0.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
 4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
 [COMPATIBILITY.md](COMPATIBILITY.md) for supported versions.
 
 This project derives from [Fokkert/netbox-certificates-plugin](https://github.com/Fokkert/netbox-certificates-plugin)
-v1.9.2 under Apache-2.0. Its package, tables, permissions, URLs, background jobs,
-templates and assets use a separate namespace. No legacy data transfer is included.
+v1.9.2 under Apache-2.0. Version 2.0 uses the requested `netbox_certificates`
+application name. It replaces the legacy plugin and cannot be installed alongside it.
+No automatic data transfer is included. **Existing users must follow
+[the replacement guide](docs/REPLACEMENT.md) before installing.**
 
 ## Features
 
@@ -29,7 +31,7 @@ Install on a supported NetBox version listed in [COMPATIBILITY.md](COMPATIBILITY
 Install the published release in NetBox's Python environment:
 
 ```shell
-/opt/netbox/venv/bin/pip install netbox-certificates==1.0.0
+/opt/netbox/venv/bin/pip install netbox-certificates==2.0.0
 ```
 
 Add the distribution to NetBox's `local_requirements.txt` for deployed releases.
@@ -44,26 +46,22 @@ NetBox `configuration.py`:
 
 ```python
 import os
-PLUGINS = ['netbox_certificate_manager']
+PLUGINS = ['netbox_certificates']  # Preserve your other plugins.
 PLUGINS_CONFIG = {
-    'netbox_certificate_manager': {
+    'netbox_certificates': {
         'encryption_key': os.environ['NETBOX_CERTIFICATES_KEY'],
-        'previous_encryption_keys': [],
-        'netbox_url': 'https://netbox.example.com',
-        'network_policy': {
-            'enabled': True,
-            # Add only the internal networks this worker may contact.
-            'allowed_cidrs': [],
-            'denied_cidrs': [],
-        },
-        'monitoring': {
-            'enabled': True,
-            'notifications_enabled': True,
-            'revocation_enabled': False,
-        },
     },
 }
 ```
+
+The encryption key is the only supported plugin configuration option. Ensure the
+same key is available to management commands, NetBox and the RQ worker. No NetBox
+URL setting is required. Configure monitoring, revocation, notifications and outbound
+network access under **Certificates > Settings**. Internal services require an
+allowlist under **Cryptography & Security > Network policy**. For example:
+`{"allowed_cidrs": ["10.20.30.0/24"]}` (replace with your actual permitted network).
+Notifications generated outside a web request omit absolute NetBox links.
+
 
 ```shell
 /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate
@@ -73,7 +71,7 @@ PLUGINS_CONFIG = {
 
 Restart the NetBox web and RQ worker services. Visit `/plugins/certificates/`.
 REST endpoints are under `/api/plugins/certificates/`. Assign permissions using
-`netbox_certificate_manager.*`. Keep the encryption key backed up separately from
+`netbox_certificates.*`. Keep the encryption key backed up separately from
 database backups. Revocation remains off until the protected master switch and
 the corresponding CRL/OCSP defaults or object overrides permit it.
 

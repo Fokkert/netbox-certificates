@@ -1,7 +1,0 @@
-{% extends 'generic/object_children.html' %}
-{% block table_controls %}
-{% if perms.netbox_certificate_manager.add_objectlink %}
-<div class="mb-3"><a class="btn btn-primary" href="{% url 'plugins:netbox_certificate_manager:objectlink_add' %}?source_type={{ source_content_type.pk }}&amp;source_object_id={{ object.pk }}&amp;return_url={{ request.path|urlencode }}"><i class="mdi mdi-link-plus"></i> Link object</a></div>
-{% endif %}
-{{ block.super }}
-{% endblock %}

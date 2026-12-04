@@ -1,0 +1,92 @@
+{% extends 'generic/object_edit.html' %}
+{% load form_helpers static %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
+{% block title %}Generate CSR{% endblock %}
+
+{% block form %}
+<div class="nbcert-settings">
+  {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">NetBox metadata</h2></div>
+    <div>
+    {% render_field form.template %}
+    {% render_field form.name %}
+    {% render_field form.owner %}
+    {% render_field form.groups %}
+    </div>
+  </section>
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">Subject</h2></div>
+    <div>
+    {% render_field form.common_name %}
+    {% render_field form.organization %}
+    {% render_field form.organizational_unit %}
+    {% render_field form.country %}
+    {% render_field form.state %}
+    {% render_field form.locality %}
+    {% render_field form.street_address %}
+    {% render_field form.postal_code %}
+    {% render_field form.subject_serial_number %}
+    {% render_field form.email %}
+    </div>
+  </section>
+
+  <section class="field-group mb-5" aria-labelledby="san-title">
+    <div class="row"><h2 class="col-9 offset-3" id="san-title">Subject Alternative Names (SANs)</h2></div>
+    <div>
+      <div class="row"><p class="col-9 offset-3 text-muted">Add the DNS names, IP addresses, email addresses, or URIs this CSR should cover.</p></div>
+      <div id="san-fallback">{% render_field form.sans %}</div>
+      <div class="row"><div class="col-9 offset-3">
+      <div id="san-editor" class="san-editor" hidden></div>
+      <div class="nbcert-actions mt-3">
+        <button type="button" id="add-san" class="btn btn-outline-secondary" hidden>Add SAN</button>
+        <span id="san-count" class="text-muted small" aria-live="polite"></span>
+      </div>
+      {% if form.sans.errors %}<div class="text-danger mt-2" role="alert">{{ form.sans.errors }}</div>{% endif %}
+      </div></div>
+    </div>
+  </section>
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">Private key and signature</h2></div>
+    <div>
+    {% render_field form.existing_private_key %}
+    <div id="key-algorithm-row">{% render_field form.key_algorithm %}</div>
+    <div id="rsa-bits-row">{% render_field form.rsa_bits %}</div>
+    <div id="ec-curve-row">{% render_field form.ec_curve %}</div>
+    <div id="signature-hash-row">{% render_field form.signature_hash %}</div>
+    <div id="rsa-signature-row">{% render_field form.rsa_signature %}</div>
+    </div>
+  </section>
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">Key usage</h2></div>
+    {% for field in ku_fields %}{% render_field field %}{% endfor %}
+  </section>
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">Extended key usage</h2></div>
+    {% for field in eku_fields %}{% render_field field %}{% endfor %}
+  </section>
+
+  <section class="field-group mb-5">
+    <div class="row"><h2 class="col-9 offset-3">CA request</h2></div>
+    {% render_field form.request_ca %}
+    <div id="path-length-row">{% render_field form.path_length %}</div>
+  </section>
+
+  <script src="{% static 'netbox_certificates/csr_editor.js' %}" defer></script>
+</div>
+{% endblock %}
+
+{% block buttons %}
+<div class="nbcert-settings nbcert-actions">
+  <a href="{{ return_url }}" class="btn btn-outline-secondary">Cancel</a>
+  <button type="submit" class="btn btn-primary">Generate CSR</button>
+</div>
+{% endblock %}
+
+{% block javascript %}{{ block.super }}<script src="{% static 'netbox_certificates/template_prefill.js' %}" data-template-api="{% url 'plugins-api:netbox_certificates-api:certificatetemplate-list' %}"></script>{% endblock %}

@@ -1,6 +1,1 @@
-{
-  "ready": true,
-  "reason": "Implementation acceptance, final four-version matrix, legacy coexistence, packaging and browser checks passed.",
-  "validated_commit": "ba3564bc78b4137a54c8d022cc0794d786e4dad8",
-  "ci_run": "https://github.com/Fokkert/netbox-certificates/actions/runs/47334727369"
-}
+{"ready": false, "reason": "Version 2.0 replacement validation in progress."}

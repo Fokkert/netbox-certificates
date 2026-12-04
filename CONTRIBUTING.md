@@ -8,8 +8,8 @@ git clone --depth 1 --branch v4.7.6 https://github.com/netbox-community/netbox.g
 docker compose build test
 docker compose run --rm test python .dev/netbox/netbox/manage.py migrate --no-input
 docker compose run --rm test python .dev/netbox/netbox/manage.py check
-docker compose run --rm test python .dev/netbox/netbox/manage.py makemigrations --check --dry-run netbox_certificate_manager
-docker compose run --rm -e NBCERT_TEST_DATABASE_TEMPLATE=netbox test python .dev/netbox/netbox/manage.py test netbox_certificate_manager.tests --no-input
+docker compose run --rm test python .dev/netbox/netbox/manage.py makemigrations --check --dry-run netbox_certificates
+docker compose run --rm -e NBCERT_TEST_DATABASE_TEMPLATE=netbox test python .dev/netbox/netbox/manage.py test netbox_certificates.tests --no-input
 ```
 
 Run the commands sequentially: PostgreSQL cannot clone an active template database.
