@@ -297,8 +297,8 @@ class ServiceView(V1ObjectView):
     detail_fields = (
         "name", "status", "service_type", "other_type", "deployment", "environment",
         "protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name",
-        "criticality", "external_reference", "contact", "enabled", "certificate_check_enabled", "groups",
-        "certificates", "private_keys", "csrs", "bundles", "owner", "description", "comments",
+        "criticality", "external_reference", "contact", "enabled", "certificate_check_enabled",
+        "owner", "description", "comments",
     )
 
     def get_extra_context(self, request, instance):

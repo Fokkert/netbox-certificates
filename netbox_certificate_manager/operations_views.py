@@ -18,7 +18,7 @@ CATEGORIES = {
     "csr": ("CSR Generation", ("csr_rsa_bits",)),
     "services": ("Service Monitoring", ("service_checks_enabled",)),
     "revocation": ("Revocation Monitoring", ("revocation_interval_hours", "revocation_scope", "revocation_strategy")),
-    "health": ("Health & Compliance", ("monitoring_defaults", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
+    "health": ("Health & Compliance", ("require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
     "notifications": ("Alerts & Notifications", ("notifications_enabled",)),
     "retention": ("Audit & Retention", ("service_retention_days", "revocation_retention_days")),
     "background": ("Background Processing", ("health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes")),
@@ -41,7 +41,18 @@ class SettingsView(LoginRequiredMixin, View):
         instance = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
         Form = forms.modelform_factory(AlertSettings, fields=fields)
         form = Form(request.POST if request.method == "POST" else None, instance=instance)
+        from .services.monitoring_settings import CHECKS
+        checks = ("crl", "ocsp") if category == "revocation" else sorted(CHECKS - {"crl", "ocsp"}) if category == "health" else ()
+        for check in checks:
+            for prefix, label in (("", "Monitor"), ("notify_", "Send alerts for")):
+                name = prefix + check
+                form.fields[name] = forms.BooleanField(required=False,
+                    initial=instance.monitoring_defaults.get(name, check not in {"crl", "ocsp"}),
+                    label=label + " " + (check.upper() if check in {"crl", "ocsp"} else check.replace("_", " ")) + " by default")
         if request.method == "POST" and form.is_valid():
+            if checks:
+                instance.monitoring_defaults = {**instance.monitoring_defaults,
+                    **{prefix+check:form.cleaned_data[prefix+check] for check in checks for prefix in ("", "notify_")}}
             form.save()
             messages.success(request, "Settings saved.")
             return redirect("plugins:netbox_certificate_manager:settings_category", category=category)

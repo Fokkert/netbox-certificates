@@ -1,9 +1,10 @@
 {% extends 'base/layout.html' %}
+{% load form_helpers %}
 {% block title %}{{ title }} · Settings{% endblock %}
 {% block content %}
 <div class="row"><nav class="col-lg-3"><div class="list-group mb-3">
 {% for key, value in categories.items %}<a class="list-group-item {% if key == category %}active{% endif %}" href="{% url 'plugins:netbox_certificate_manager:settings_category' category=key %}">{{ value.0 }}</a>{% endfor %}
 </div></nav><div class="col-lg-9"><div class="card"><div class="card-header"><h2 class="card-title">{{ title }}</h2></div>
-<form method="post"><div class="card-body">{% csrf_token %}{{ form.as_p }}</div><div class="card-footer"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
+<form method="post"><div class="card-body">{% csrf_token %}{% render_form form %}</div><div class="card-footer"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
 </div></div></div>
 {% endblock %}

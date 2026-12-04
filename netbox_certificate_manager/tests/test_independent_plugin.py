@@ -50,6 +50,15 @@ class IndependentPluginTests(TestCase):
     def key_pem(self):
         return self.key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
 
+    def test_revocation_settings_use_native_checkboxes(self):
+        url=reverse("plugins:netbox_certificate_manager:settings_category",kwargs={"category":"revocation"})
+        self.assertContains(self.client.get(url),"Monitor CRL by default")
+        response=self.client.post(url,{"revocation_strategy":"prefer_crl","revocation_scope":"valid",
+            "revocation_interval_hours":24,"crl":"on","notify_crl":"on"})
+        self.assertEqual(response.status_code,302)
+        settings=AlertSettings.objects.get()
+        self.assertEqual(settings.monitoring_defaults,{"crl":True,"notify_crl":True,"ocsp":False,"notify_ocsp":False})
+
     def test_revocation_preferred_method_fallback_and_last_verified_time(self):
         from ..services.revocation import check
         self.imports(self.ca.public_bytes(serialization.Encoding.PEM),self.certs[0].public_bytes(serialization.Encoding.PEM))
