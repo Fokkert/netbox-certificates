@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.0 — 2026-12-04
+
+- Fix the real health-scan POST failing with UnboundLocalError on populated inventories.
+- Use NetBox 4.7 theme variables for cards, hover states, navigation and text in light/dark mode.
+- Show and validate only the selected alert channel's destination fields; preserve inactive credentials.
+- Record test sends alongside scheduled alert deliveries. Include safe SMTP response codes and actionable failure guidance without storing server text or credentials.
+- Replace duplicate activity menu entries with one General > Logs page for findings, service/revocation checks, deliveries and key access. Existing URLs redirect there.
+- Restore public certificate and CSR PEM material on their main pages. Move useful metadata and extension details there and remove the Advanced Extensions tab. Private-key material remains protected.
+- Redesign Overview below the existing top cards with an action queue, expiration schedule, compact check activity and status sidebar.
+- Restyle HTML email in black and green, remove generic review/generated text, add the NetBox object ID, and format timestamps as YYYY-MM-DD HH:MM:SS.
+- Test NetBox 4.7.6 on Python 3.12 as well as 3.13.
+
+Upgrade existing 2.x installations in place; keep the same encryption key. No new database migration is required for 2.2.0 to 2.3.0.
+
 ## 2.2.0 — 2026-12-04
 
 - Use spaced, separated table rows in the dashboard expiration widget and list all

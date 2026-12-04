@@ -89,3 +89,9 @@ No new public permission objects are introduced. Webhook method changes use the 
 ## Review
 
 No permission definitions or database migrations change in this patch. Health list/filter operations still start from the caller's restricted view queryset; archive export and bulk mutations retain their separate action restrictions. Invalid non-empty filter values are rejected. Global Preferences and Alert Configuration remain superuser-only, and sensitive API operations continue to require writable tokens. Existing serializer discovery, derived-field protection, and deletion cleanup coverage remains in the regression suite.
+
+## Public material on detail pages
+
+Certificate and CSR detail pages display their public PEM to users allowed to view
+that object. Private-key plaintext is never rendered there; its existing privileged
+export requirements remain in effect. Logs respect object and record visibility.

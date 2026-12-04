@@ -2,8 +2,18 @@
 
 from django.template.loader import render_to_string
 from django.utils import timezone
-
+from django.utils.dateparse import parse_datetime
+from datetime import datetime
 from ..version import __version__
+
+
+def readable_timestamp(value):
+    parsed = value if isinstance(value, datetime) else parse_datetime(str(value))
+    if parsed is None:
+        return value
+    if timezone.is_aware(parsed):
+        parsed = timezone.localtime(parsed)
+    return parsed.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def render_notification(subject, payload):
@@ -15,6 +25,7 @@ def render_notification(subject, payload):
             "title": finding.get("summary", subject),
             "badge": "Resolved" if finding.get("status") == "resolved" else finding.get("severity", "Notice").upper(),
             "rows": [("Object", payload.get("object", {}).get("display") or "Unavailable"),
+                     ("Object ID", payload.get("object", {}).get("id", "")),
                      ("Rule", payload.get("rule", "")), ("Status", finding.get("status", "")),
                      ("Category", finding.get("category", "")), ("Code", finding.get("code", ""))],
             "details": "",
@@ -23,23 +34,18 @@ def render_notification(subject, payload):
         })
         entries[-1]["rows"].extend(payload.get("notification_fields",[])[:8])
         entries[-1]["rows"]=[(key,value) for key,value in entries[-1]["rows"] if value not in (None,"")]
+    for entry in entries:
+        entry["rows"] = [(k, readable_timestamp(v) if k.lower() in {"expires", "expiration", "valid from", "valid to"} else v) for k, v in entry["rows"]]
     # Only fixed colors enter inline styles; notification content remains escaped.
-    blue = {"accent": "#1d4ed8", "tint": "#eff6ff", "border": "#bfdbfe"}
-    amber = {"accent": "#92400e", "tint": "#fffbeb", "border": "#fcd34d"}
-    red = {"accent": "#b42318", "tint": "#fff1f2", "border": "#fecdd3"}
-    green = {"accent": "#166534", "tint": "#f0fdf4", "border": "#bbf7d0"}
-    palettes = {"critical": red, "high": red, "expired": red, "warning": amber,
-                "medium": amber, "expiring": amber, "resolved": green}
-    entries = [dict(entry, **palettes.get(str(entry.get("badge", "")).lower().split(" ")[0], blue))
-               for entry in entries]
-    palette = green if finding.get("status") == "resolved" else palettes.get(finding.get("severity"), blue)
+    palette = {"accent": "#166534", "tint": "#edf7ef", "border": "#a7cbb0"}
+    entries = [dict(entry, **palette) for entry in entries]
     summary = "Your SMTP configuration successfully delivered this test notification." if test else (
         "A certificate issue has been resolved." if finding.get("status") == "resolved" else
-        "Review the following certificate information in NetBox.")
+        "")
     context = {"title": "Email delivery test" if test else "Certificate recovery" if finding.get("status") == "resolved" else "Certificate alert",
                "summary": summary, "entries": entries, "channel": payload.get("channel", ""),
                "version": __version__, "generated_at": timezone.now(), "palette": palette}
-    lines = [context["title"], summary]
+    lines = [context["title"]] + ([summary] if summary else [])
     if context["channel"]:
         lines.append(f"Channel: {context['channel']}")
     for entry in entries:
@@ -48,5 +54,5 @@ def render_notification(subject, payload):
         if entry.get("url"):
             lines.append(entry["url"])
         lines.extend(str(entry.get(field, "")) for field in ("details", "evidence"))
-    lines.extend(["", f"NetBox Certificates {__version__}", str(context["generated_at"])])
+    lines.extend(["", f"NetBox Certificates {__version__}", readable_timestamp(context["generated_at"])])
     return "\n".join(lines), render_to_string("netbox_certificates/notification_email.html", context)

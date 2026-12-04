@@ -107,8 +107,8 @@ class ActivityTests(TestCase):
         self.client.force_login(self.admin)
         with patch("netbox_certificates.services.endpoint_check.certificate_fingerprint") as fetch:
             response = self.client.get("/plugins/certificates/dashboard/")
-        self.assertContains(response, "Live certificate checks")
-        self.assertContains(response, "Recent private-key access")
+        self.assertContains(response, "Endpoint check activity")
+        self.assertContains(response, "Delivery logs & diagnostics")
         fetch.assert_not_called()
         self.client.force_login(self.reader)
         self.assertNotContains(self.client.get("/plugins/certificates/dashboard/"), "Recent private-key access")

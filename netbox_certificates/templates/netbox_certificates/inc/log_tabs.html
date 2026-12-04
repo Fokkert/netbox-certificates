@@ -1,0 +1,5 @@
+<nav class="nbcert-log-tabs" aria-label="Log type">
+<a class="{% if group == 'events' %}active{% endif %}" href="{% url 'plugins:netbox_certificates:logs' %}?tab=events">Alert deliveries & key access</a>
+<a class="{% if group == 'checks' %}active{% endif %}" href="{% url 'plugins:netbox_certificates:logs' %}?tab=checks">Service & revocation checks</a>
+<a class="{% if group == 'findings' %}active{% endif %}" href="{% url 'plugins:netbox_certificates:logs' %}?tab=findings">Health findings</a>
+</nav>

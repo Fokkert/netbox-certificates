@@ -57,6 +57,7 @@ from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey, Certifi
 from .permissions import action_queryset, object_allowed
 from .operational_models import (
     AlertChannel,
+    AlertSettings,
     AlertEvent,
     AlertRule,
     HealthFinding,
@@ -345,7 +346,7 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
     filterset = HealthFindingFilterSet
     filterset_form = HealthFindingFilterForm
     actions = SYSTEM_ACTIONS
-    template_name = "netbox_certificates/healthfinding_list.html"
+    template_name = "netbox_certificates/findings_log.html"
 
     def get(self, request):
         visible = action_queryset(HealthFinding, request.user, "view")
@@ -389,6 +390,11 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         from .dashboard_activity import activity_summary
         context.update(activity_summary(request.user))
         context.update(counts=counts, upcoming=upcoming)
+        from django.db.models import Case, When, Value, IntegerField
+        priority = Case(*[When(severity=value, then=Value(i)) for i, value in enumerate(("critical", "high", "warning", "medium", "info"))], default=Value(5), output_field=IntegerField())
+        context["priority_findings"] = visible.filter(status__in=("active", "acknowledged")).order_by(priority, "-last_detected")[:8]
+        context["scan_settings"] = AlertSettings.objects.filter(pk=1).first()
+
         health=context["health_counts"]
         context["health_buckets"]={"Critical":health["critical"]+health["high"],"Warning":health["medium"]+health["warning"],"Information":health["info"]}
         total = sum(counts.values()) or 1
@@ -606,12 +612,20 @@ class AlertChannelView(V1ObjectView):
     )
 
     def get_extra_context(self, request, instance):
+        common = ("name", "enabled", "channel_type", "retry_attempts", "retry_backoff_seconds")
+        destinations = {
+            "email": ("recipients", "smtp_host", "smtp_port", "smtp_username", "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email", "subject_prefix"),
+            "webhook": ("webhook_method", "webhook_verify_tls"),
+            "mattermost": ("mattermost_url", "mattermost_channel_id", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions"),
+        }
+        self.detail_fields = common + destinations.get(instance.channel_type, ()) + ("owner", "description", "comments")
         context = super().get_extra_context(request, instance)
         context["test_action_name"] = "alertchannel_test"
         return context
 
 
 class AlertChannelEditView(generic.ObjectEditView):
+    template_name = "netbox_certificates/alertchannel_edit.html"
     queryset = AlertChannel.objects.all()
     form = AlertChannelForm
 
@@ -681,7 +695,8 @@ class AlertChannelTestView(LoginRequiredMixin, View):
         try:
             send_test_channel(channel)
         except Exception as exc:
-            messages.error(request, f"Alert channel test failed ({type(exc).__name__}). Check destination and TLS settings.")
+            from .services.delivery_errors import diagnostic
+            messages.error(request, diagnostic(exc) + " See Logs > Alert deliveries.")
         else:
             messages.success(request, "Alert channel test delivered successfully.")
         if request.POST.get("return_to_settings") and request.user.is_superuser:
@@ -708,4 +723,4 @@ class AlertRuleTestView(LoginRequiredMixin, View):
 
 
 class DashboardView(HealthFindingListView):
-    template_name = "netbox_certificates/vault.html"
+    template_name = "netbox_certificates/overview.html"

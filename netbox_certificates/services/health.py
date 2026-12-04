@@ -58,7 +58,6 @@ def check_name(code, category, obj=None):
 
 
 def _finding(code, category, severity, obj, summary, *, related=None, details=None, evidence=None):
-    from .monitoring_settings import enabled
     if category != "revocation" and not enabled(obj, check_name(code, category, obj)):
         return None
     now = timezone.now()
@@ -781,7 +780,6 @@ def _service_findings(service):
             )
 
 def _live_service_findings(service, settings):
-    from .monitoring_settings import enabled
     if not settings.service_checks_enabled or not service.enabled or not service.certificate_check_enabled or not enabled(service, "service"):
         return
     from .endpoint_check import certificate_fingerprint, normalize_fingerprint
@@ -901,7 +899,6 @@ def refresh_health_findings():
     stale = HealthFinding.objects.exclude(
         status=FindingStatusChoices.RESOLVED,
     ).filter(last_detected__lt=started)
-    from .monitoring_settings import enabled
     for finding in stale.exclude(category="revocation").select_related("object_type"):
         obj = finding.affected_object
         check = check_name(finding.code, finding.category, obj)

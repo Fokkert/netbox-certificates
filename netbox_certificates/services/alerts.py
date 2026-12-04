@@ -195,7 +195,7 @@ def _send_webhook(channel, payload):
 
 
 
-def send_test_channel(channel):
+def _send_test_channel(channel):
     if not monitoring_switches().get("notifications_enabled", True):
         raise ValueError("Notifications are disabled.")
     """Send a neutral test message without requiring or modifying a HealthFinding."""
@@ -218,6 +218,24 @@ def send_test_channel(channel):
         send(channel, payload)
     else:
         raise ValueError(f"Unsupported alert channel type: {channel.channel_type}")
+    return payload
+
+
+def send_test_channel(channel):
+    """Record both successful and failed test deliveries in the shared log."""
+    from .delivery_errors import diagnostic
+    event = AlertEvent(channel=channel, status=AlertEventStatusChoices.FAILED,
+                       attempt_count=1, last_attempted_at=timezone.now(),
+                       payload_summary={"test": True, "channel_type": channel.channel_type})
+    try:
+        payload = _send_test_channel(channel)
+    except Exception as exc:
+        event.error = diagnostic(exc)
+        event.save()
+        raise
+    event.status = AlertEventStatusChoices.DELIVERED
+    event.delivered_at = timezone.now()
+    event.save()
     return payload
 
 
@@ -293,7 +311,7 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
                         event.delivered_at = timezone.now()
                         delivered += 1
                     else:
-                        event.error = f"{error}: delivery failed; check destination and TLS settings."
+                        event.error = error
                         failed += 1
                     event.save()
                     emit("alert_failed" if error else "alert_delivered", event,

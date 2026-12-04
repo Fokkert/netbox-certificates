@@ -47,8 +47,11 @@ class DashboardRevisionTests(TestCase):
 
         parser = DetailsParser()
         parser.feed(response.content.decode())
-        self.assertGreaterEqual(len(parser.sections), 3)
+        self.assertEqual(len(parser.sections), 1)
         self.assertTrue(all("open" in attrs for attrs in parser.sections if attrs.get("id") != "finding-filters"))
+        response = self.client.get(reverse("plugins:netbox_certificates:logs") + "?tab=findings")
+        parser = DetailsParser()
+        parser.feed(response.content.decode())
         self.assertTrue(any(attrs.get("id") == "finding-filters" and "open" not in attrs for attrs in parser.sections))
 
     def test_switch_moved_without_resetting_value(self):

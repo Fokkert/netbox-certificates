@@ -31,7 +31,8 @@ class RevisionUIIntegrationTests(TestCase):
     def test_health_list_and_detail_render_for_superuser(self):
         response = self.client.get(self.url("dashboard"))
         self.assertContains(response, "Test health finding")
-        self.assertContains(response, "Certificate expiration")
+        self.assertContains(response, "Expiration schedule")
+        response = self.client.get(self.url("logs") + "?tab=findings")
         for response in (response, self.client.get(self.url("healthfinding", pk=self.finding.pk))):
             self.assertContains(response, f'href="{self.parent.get_absolute_url()}"')
             self.assertContains(response, f'href="{self.child.get_absolute_url()}"')
@@ -88,7 +89,7 @@ class RevisionUIIntegrationTests(TestCase):
         response = self.client.get(self.url("alert_settings"))
         self.assertContains(response, "Verify SMTP TLS certificate")
         self.assertContains(response, "Verify webhook TLS certificate")
-        self.assertEqual(self.client.get(self.url("alertevent_list")).status_code, 200)
+        self.assertEqual(self.client.get(self.url("alertevent_list"), follow=True).status_code, 200)
 
     def test_unprivileged_user_cannot_write_alert_settings(self):
         user = get_user_model().objects.create_user(username="revision-no-permissions", password="example-test-only")

@@ -397,9 +397,9 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
     webhook_headers = OptionalObjectJSONField(required=False)
 
     fieldsets = (
-        FieldSet("name", "enabled", "channel_type", "recipients", "retry_attempts", "retry_backoff_seconds", "subject_prefix"),
+        FieldSet("name", "enabled", "channel_type", "retry_attempts", "retry_backoff_seconds"),
         FieldSet(
-            "smtp_host", "smtp_port", "smtp_username", "smtp_password",
+            "recipients", "subject_prefix", "smtp_host", "smtp_port", "smtp_username", "smtp_password",
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email",
             name="SMTP",
         ),
@@ -419,12 +419,30 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
             "owner", "description", "comments", "tags",
         )
 
+    DESTINATION_FIELDS = {
+        "email": ("recipients", "subject_prefix", "smtp_host", "smtp_port", "smtp_username", "smtp_password", "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email"),
+        "webhook": ("webhook_method", "webhook_url", "webhook_headers", "webhook_verify_tls"),
+        "mattermost": ("mattermost_url", "mattermost_channel_id", "mattermost_token", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions"),
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
             from .services.encryption import decrypt_json, decrypt_text
             self.fields["webhook_url"].initial = decrypt_text(self.instance.webhook_url_encrypted, default="")
             self.fields["webhook_headers"].initial = decrypt_json(self.instance.webhook_headers_encrypted)
+        self.fields["smtp_use_tls"].label = "Use STARTTLS (usually port 587)"
+        self.fields["smtp_use_ssl"].label = "Use implicit TLS (usually port 465)"
+        self.fields["smtp_host"].help_text = "Mail server hostname or IP address, without a URL scheme."
+        self.fields["channel_type"].help_text = "One destination method per channel. A rule can send to multiple channels."
+        if self.is_bound:
+            selected = self.data.get(self.add_prefix("channel_type"))
+            for method, names in self.DESTINATION_FIELDS.items():
+                if method != selected:
+                    for name in names:
+                        self.fields[name].disabled = True
+                        self.fields[name].required = False
+
 
     def clean(self):
         super().clean()
@@ -449,13 +467,14 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
     def save(self, commit=True):
         from .services.encryption import encrypt_json, encrypt_text
         instance = super().save(commit=False)
-        if self.cleaned_data.get("mattermost_token"):
+        if self.cleaned_data.get("channel_type") == "mattermost" and self.cleaned_data.get("mattermost_token"):
             instance.mattermost_token_encrypted = encrypt_text(self.cleaned_data["mattermost_token"])
         submitted_password = self.cleaned_data.get("smtp_password", "")
-        if submitted_password:
+        if instance.channel_type == "email" and submitted_password:
             instance.smtp_password_encrypted = encrypt_text(submitted_password)
-        instance.webhook_url_encrypted = encrypt_text(self.cleaned_data.get("webhook_url", ""))
-        instance.webhook_headers_encrypted = encrypt_json(self.cleaned_data.get("webhook_headers") or {})
+        if instance.channel_type == "webhook":
+            instance.webhook_url_encrypted = encrypt_text(self.cleaned_data.get("webhook_url", ""))
+            instance.webhook_headers_encrypted = encrypt_json(self.cleaned_data.get("webhook_headers") or {})
         if commit:
             instance.save()
             self.save_m2m()

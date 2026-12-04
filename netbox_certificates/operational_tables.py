@@ -134,7 +134,7 @@ class AlertEventTable(AcronymTableMixin, PrimaryModelTable):
             "pk", "id", "status", "rule", "channel", "finding", "delivered_at",
             "error", "created", "owner", "tags",
         )
-        default_columns = ("pk", "status", "rule", "channel", "finding", "delivered_at", "created")
+        default_columns = ("pk", "created", "status", "channel", "finding", "error", "attempt_count")
 
 
 for _table in (ServiceTable, HealthFindingTable, ObjectLinkTable, AlertChannelTable, AlertRuleTable, AlertEventTable):

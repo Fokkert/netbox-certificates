@@ -44,5 +44,6 @@ def deliver_with_retries(deliver, channel, rule, finding):
             return attempt, None
         except Exception as exc:
             if attempt == attempts or not transient(exc):
-                return attempt, type(exc).__name__
+                from .delivery_errors import diagnostic
+                return attempt, diagnostic(exc)
             time.sleep(min(10, backoff * 2**(attempt-1)))

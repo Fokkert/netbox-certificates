@@ -78,6 +78,11 @@ class MetadataView(generic.ObjectView):
     template_name = "netbox_certificates/metadata_tab.html"
     section = "advanced"
 
+    def get(self, request, **kwargs):
+        if self.section == "advanced":
+            return redirect(self.get_object(**kwargs).get_absolute_url())
+        return super().get(request, **kwargs)
+
     def monitoring_form(self, instance, data=None):
         from .model_mixins import OVERRIDES
         applicable={"certificate":("expiration","chain","cryptography","compliance","key_reuse","crl","ocsp"),
@@ -195,5 +200,6 @@ for parent_name,(parent,_,_) in INVENTORY.items():
         if section == "monitoring" and not hasattr(parent,"monitoring_overrides"):
             continue
         view=type(f"{parent.__name__}{section.title()}View",(MetadataView,),{"__module__":__name__,"queryset":parent.objects.all(),"section":section,"tab":ViewTab(label="Advanced Extensions" if section=="advanced" else "Monitoring & Alerts")})
-        register_model_view(parent,section)(view)
+        if section != "advanced":
+            register_model_view(parent,section)(view)
         urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/{section}/",view.as_view(),name=f"{parent_name}_{section}"))

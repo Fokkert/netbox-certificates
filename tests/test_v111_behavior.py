@@ -285,11 +285,11 @@ class PermissionsAndSettings(unittest.TestCase):
         post = Mock()
         post.return_value.status_code = 200
         email = Mock()
-        scope = definitions("netbox_certificates/services/alerts.py", ["send_test_channel", "_send_webhook"],
+        scope = definitions("netbox_certificates/services/alerts.py", ["_send_test_channel", "_send_webhook"],
                             __package__="netbox_certificates.services", timezone=timezone, json=json, _send_email=email,
                             monitoring_switches=lambda: {}, __version__="2.0.0", network_request=post, AlertChannelTypeChoices=SimpleNamespace(EMAIL="email", WEBHOOK="webhook"))
         channel = SimpleNamespace(name="sample", channel_type="email", subject_prefix="Test")
-        payload = scope["send_test_channel"](channel)
+        payload = scope["_send_test_channel"](channel)
         self.assertEqual(email.call_args.args[2], payload)
         channel.channel_type = "webhook"
         channel.webhook_url_encrypted = "ciphertext"
@@ -297,7 +297,7 @@ class PermissionsAndSettings(unittest.TestCase):
         channel.webhook_method = "POST"
         channel.webhook_verify_tls = False
         with patch.dict(sys.modules, {secret.__name__: secret}):
-            scope["send_test_channel"](channel)
+            scope["_send_test_channel"](channel)
         self.assertFalse(post.call_args.kwargs["verify"])
         self.assertNotIn("allow_redirects", post.call_args.kwargs)
         self.assertEqual(post.call_args.kwargs["json_body"]["type"], "netbox-certificates-alert-test")

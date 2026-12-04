@@ -77,8 +77,17 @@ class SettingsView(LoginRequiredMixin, View):
 
 
 class ActivityView(LoginRequiredMixin, View):
-    """Two activity pages, with separately scoped and paginated source tables."""
-    def get(self, request, group):
+    """One Logs page with permission-scoped findings, checks and delivery history."""
+    def get(self, request, group=None):
+        if group is not None:
+            from django.urls import reverse
+            query = request.GET.copy()
+            query["tab"] = group
+            return redirect(reverse("plugins:netbox_certificates:logs") + "?" + query.urlencode())
+        group = request.GET.get("tab", "events")
+        if group == "findings":
+            from .operational_views import HealthFindingListView
+            return HealthFindingListView.as_view()(request)
         from .history_tables import HISTORY_TABLES
         from .operational_tables import AlertEventTable
         from .operational_models import AlertEvent

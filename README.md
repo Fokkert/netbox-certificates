@@ -3,7 +3,7 @@
 Independent certificate inventory and monitoring for NetBox. Distribution:
 `netbox-certificates`; application: `netbox_certificates`.
 
-Version 2.2.0 is tested on NetBox 4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
+Version 2.3.0 is tested on NetBox 4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
 [COMPATIBILITY.md](COMPATIBILITY.md) for supported versions.
 
 This project derives from [Fokkert/netbox-certificates-plugin](https://github.com/Fokkert/netbox-certificates-plugin)
@@ -11,7 +11,7 @@ v1.9.2 under Apache-2.0. Version 2.0 uses the requested `netbox_certificates`
 application name. It replaces the legacy plugin and cannot be installed alongside it.
 No automatic data transfer is included. **Users of the legacy `netbox-certificates-plugin` distribution must follow
 [the replacement guide](docs/REPLACEMENT.md) before installing.** Existing 2.0.0
-users can upgrade to 2.2.0 in place; keep the same encryption key and database.
+users can upgrade to 2.3.0 in place; keep the same encryption key and database.
 
 ## Features
 
@@ -19,9 +19,12 @@ users can upgrade to 2.2.0 in place; keep the same encryption key and database.
 - Logical certificate authorities and optional CSR generation templates.
 - Content-detected transactional imports and permission-controlled material exports.
 - Stable bundle identities for distinct certificates sharing a private key.
-- Requested contacts, lifecycle metadata, parsed X.509 extensions and local issuer relationships.
+- Requester contacts, lifecycle metadata, parsed X.509 extensions and local issuer relationships.
 - Independent service URL checks, optional CRL/OCSP verification and read-only activity history.
-- SMTP, webhook and Mattermost notifications; categorized settings and monitoring overrides.
+- SMTP, webhook and Mattermost channels with destination-specific forms.
+- Unified Logs for findings, checks, key access and delivery diagnostics, including test sends.
+- Theme-aware settings and Overview, public certificate/CSR PEM on detail pages.
+- Black-and-green HTML emails with object IDs and readable timestamps.
 - Fernet keyring rotation, secret-safe changelog snapshots and constrained outbound connections.
 
 ## Installation
@@ -31,7 +34,7 @@ Install on a supported NetBox version listed in [COMPATIBILITY.md](COMPATIBILITY
 Install the published release in NetBox's Python environment:
 
 ```shell
-/opt/netbox/venv/bin/pip install netbox-certificates==2.2.0
+/opt/netbox/venv/bin/pip install netbox-certificates==2.3.0
 ```
 
 Add the distribution to NetBox's `local_requirements.txt` for deployed releases.

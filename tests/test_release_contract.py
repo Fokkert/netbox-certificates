@@ -19,7 +19,7 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_exact_navigation_groups_and_labels(self):
         nav = self.read("netbox_certificates/navigation.py")
-        for label in ("General", "Inventory", "Administration", "Certificate Templates", "Checks", "Alerts & Access"):
+        for label in ("General", "Inventory", "Administration", "Certificate Templates", "Logs"):
             self.assertIn(label, nav)
         for label in ("Operations", "System Information", "Migration Center", "Trust Stores"):
             self.assertNotIn(label, nav)

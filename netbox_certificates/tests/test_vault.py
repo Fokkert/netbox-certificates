@@ -31,10 +31,10 @@ class VaultTests(TestCase):
 
     def test_combined_dashboard_and_legacy_filters(self):
         response = self.client.get(self.url)
-        for text in ("Overview", "Inventory", "Certificate expiration", "Health findings", "Visible endpoint"):
+        for text in ("Overview", "Inventory", "Expiration schedule", "Needs attention", "Vault finding"):
             self.assertContains(response, text)
         for name in ("healthfinding_list",):
-            self.assertEqual(self.client.get(reverse(f"plugins:netbox_certificates:{name}") + "?severity=warning").status_code, 200)
+            self.assertEqual(self.client.get(reverse(f"plugins:netbox_certificates:{name}") + "?severity=warning", follow=True).status_code, 200)
         response = self.client.get(self.url + "?severity=&status=&q=")
         self.assertFalse(response.context["filter_errors"])
         self.assertEqual(response.context["findings"].paginator.count, 26)
@@ -73,7 +73,7 @@ class VaultTests(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(len(response.context["upcoming"]), 10)
         self.assertEqual(response.context["counts"]["warning"], 12)
-        self.assertContains(response, "Showing up to 10 certificates")
+        self.assertContains(response, "Up to 10 certificates")
 
     def test_dashboard_does_not_disclose_unpermitted_objects(self):
         user = get_user_model().objects.create_user(username="vault-unprivileged")

@@ -6,7 +6,7 @@ def item(route, title, model=None):
         permissions=["netbox_certificates.view_"+model] if model else [])
 
 menu = PluginMenu(label="SSL Certificates", icon_class="mdi mdi-certificate-outline", groups=(
-    ("General", (item("dashboard", "Overview"), item("import_objects", "Import Objects"), item("csr_generate", "Generate CSR", "csr"), item("activity_checks", "Checks"), item("activity_events", "Alerts & Access"))),
+    ("General", (item("dashboard", "Overview"), item("import_objects", "Import Objects"), item("csr_generate", "Generate CSR", "csr"), item("logs", "Logs"))),
     ("Inventory", tuple(item(route, title, model) for route,title,model in (
         ("certificate_list","Certificates","certificate"), ("certificateauthority_list","Certificate Authorities","certificateauthority"),
         ("privatekey_list","Private Keys","privatekey"), ("csr_list","CSRs","csr"),

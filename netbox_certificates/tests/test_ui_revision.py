@@ -81,7 +81,7 @@ class UIRevisionTests(TestCase):
         HealthFinding.objects.create(code="CERT_EXPIRED", category="validity", severity="critical",
             object_type=ContentType.objects.get_for_model(certificate), object_id=certificate.pk,
             summary="Expired <script>", evidence={"days_remaining": -1}, fingerprint="a"*64)
-        response = self.client.get(reverse("plugins:netbox_certificates:dashboard"))
+        response = self.client.get(reverse("plugins:netbox_certificates:logs") + "?tab=findings")
         self.assertContains(response, "Expired &lt;script&gt;")
         self.assertContains(response, "Days remaining:")
         self.assertContains(response, certificate.get_absolute_url())

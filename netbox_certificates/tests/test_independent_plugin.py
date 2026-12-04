@@ -172,7 +172,7 @@ class IndependentPluginTests(TestCase):
                     response=self.client.get(reverse("plugins:netbox_certificates:"+parent_name+"_"+relation,args=[obj.pk]))
                     self.assertEqual(response.status_code,200)
         for suffix in ("", "_advanced", "_monitoring", "_links", "_edit"):
-            response=self.client.get(reverse("plugins:netbox_certificates:certificate"+suffix,args=[cert.pk]))
+            response=self.client.get(reverse("plugins:netbox_certificates:certificate"+suffix,args=[cert.pk]), follow=True)
             self.assertEqual(response.status_code,200)
         self.assertContains(response,"Requester (Contact)")
         self.assertEqual(self.client.get(reverse("plugins:netbox_certificates:csr_generate")).status_code,200)
@@ -347,7 +347,7 @@ class EvidenceTests(SimpleTestCase):
             with patch("netbox_certificates.services.delivery.time.sleep") as sleep:
                 attempts,result=deliver_with_retries(deliver,channel,None,None)
                 self.assertEqual(attempts,2 if retries else 1)
-                self.assertEqual(result,None if retries else type(error).__name__)
+                self.assertEqual(None if result is None else result.split(":", 1)[0],None if retries else type(error).__name__)
                 self.assertEqual(sleep.call_count,1 if retries else 0)
 
     def test_ocsp_good_revoked_unknown_stale_and_wrong_certificate(self):

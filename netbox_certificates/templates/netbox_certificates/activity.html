@@ -1,10 +1,10 @@
 {% extends 'generic/_base.html' %}
 {% load helpers static %}
 {% load render_table from django_tables2 %}
-{% block title %}{{ title }}{% endblock %}
+{% block title %}SSL Certificates · Logs{% endblock %}
 {% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
 {% block content %}
-<div class="row g-3 mb-4"><div class="col-md-6"><a class="nbcert-setting-card {% if group == 'checks' %}active{% endif %}" href="{% url 'plugins:netbox_certificates:activity_checks' %}"><strong>Checks</strong><small>Service certificate comparisons and CRL / OCSP results.</small></a></div><div class="col-md-6"><a class="nbcert-setting-card {% if group == 'events' %}active{% endif %}" href="{% url 'plugins:netbox_certificates:activity_events' %}"><strong>Alerts & Access</strong><small>Notification deliveries and private-key access.</small></a></div></div>
+{% include 'netbox_certificates/inc/log_tabs.html' %}
 <p class="text-muted">{{ description }}</p>
 {% for section in sections %}<section class="card mb-4" id="{{ section.key }}"><div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><h2 class="h5 mb-0">{{ section.title }}</h2>{% if section.permitted %}<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#{{ section.modal }}_config">Configure columns</button>{% endif %}</div>
 {% if section.permitted %}<div class="table-responsive">{% render_table section.table %}</div><div class="card-footer d-flex flex-wrap align-items-center gap-2"><span class="me-auto">{{ section.table.paginator.count }} records · Page {{ section.table.page.number }} of {{ section.table.paginator.num_pages }}</span>{% if section.previous_url %}<a class="btn btn-outline-secondary" href="{{ section.previous_url }}">Previous</a>{% endif %}{% if section.next_url %}<a class="btn btn-outline-secondary" href="{{ section.next_url }}">Next</a>{% endif %}</div>{% else %}<div class="card-body text-muted">You do not have permission to view these records.</div>{% endif %}</section>{% endfor %}

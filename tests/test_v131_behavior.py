@@ -19,7 +19,8 @@ from test_revision_behavior import ROOT, definitions
 class NotificationTests(unittest.TestCase):
     def renderer(self):
         engine = Engine(dirs=[str(ROOT / "netbox_certificates/templates")])
-        return definitions("netbox_certificates/services/email_templates.py", ["render_notification"],
+        return definitions("netbox_certificates/services/email_templates.py", ["readable_timestamp", "render_notification"],
+            datetime=__import__("datetime").datetime, parse_datetime=__import__("django.utils.dateparse", fromlist=["parse_datetime"]).parse_datetime,
             json=json, timezone=timezone,
             render_to_string=lambda name, context: engine.get_template(name).render(Context(context, use_l10n=False)),
         )["render_notification"]
@@ -135,12 +136,12 @@ class SharedVersionTests(unittest.TestCase):
 
     def test_custom_bulk_pages_have_controls_and_health_keeps_filters(self):
         templates = ROOT / "netbox_certificates/templates/netbox_certificates"
-        for name in ("artifactgroup_tree_list.html", "healthfinding_list.html", "inventory_export.html"):
+        for name in ("artifactgroup_tree_list.html", "findings_log.html", "inventory_export.html"):
             html = (templates / name).read_text(encoding="utf-8")
             self.assertIn("bulk_selection.html", html)
             self.assertIn("bulk_selection.js", html)
             self.assertIn("data-bulk-select", html)
-        health = (templates / "healthfinding_list.html").read_text(encoding="utf-8")
+        health = (templates / "findings_log.html").read_text(encoding="utf-8")
         self.assertIn('name="_all"', health)
         for action in ("edit", "delete"):
             self.assertIn(f"healthfinding_bulk_{action}' %}}?{{{{ filter_query }}}}", health)

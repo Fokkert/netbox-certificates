@@ -1,3 +1,4 @@
+from .operations_views import SettingsView, HistoryView, CheckRevocationView, ActivityView
 from .preferences import PreferencesView
 from .backup import ObjectRestoreView
 from .inventory_export import InventoryExportView
@@ -20,7 +21,7 @@ urlpatterns = (
     path("dashboard/", operational_views.DashboardView.as_view(), name="dashboard"),
     path("health/refresh/", operational_views.HealthRefreshView.as_view(), name="health_refresh"),
     path("health/<int:pk>/", operational_views.HealthFindingView.as_view(), name="healthfinding"),
-    path("health/findings/", operational_views.HealthFindingListView.as_view(), name="healthfinding_list"),
+    path("health/findings/", ActivityView.as_view(), {"group": "findings"}, name="healthfinding_list"),
     path("health/<int:pk>/edit/", operational_views.HealthFindingEditView.as_view(), name="healthfinding_edit"),
     path("health/<int:pk>/delete/", operational_views.HealthFindingDeleteView.as_view(), name="healthfinding_delete"),
     path("health/edit/", operational_views.HealthFindingBulkEditView.as_view(), name="healthfinding_bulk_edit"),
@@ -137,7 +138,7 @@ urlpatterns = (
     path("alerts/channels/<int:pk>/test/", operational_views.AlertChannelTestView.as_view(), name="alertchannel_test"),
     path("alerts/channels/<int:pk>/delete/", operational_views.AlertChannelDeleteView.as_view(), name="alertchannel_delete"),
 
-    path("alerts/events/", operational_views.AlertEventListView.as_view(), name="alertevent_list"),
+    path("alerts/events/", ActivityView.as_view(), {"group": "events"}, name="alertevent_list"),
     path("alerts/events/edit/", operational_views.AlertEventBulkEditView.as_view(), name="alertevent_bulk_edit"),
     path("alerts/events/delete/", operational_views.AlertEventBulkDeleteView.as_view(), name="alertevent_bulk_delete"),
     path("alerts/events/export-archive/", metadata_export.MetadataArchiveExportView.as_view(), {"kind": "alertevent"}, name="alertevent_archive_export"),
@@ -169,10 +170,10 @@ urlpatterns += (
     path("certificate-templates/<int:pk>/csrs/", inventory_views.TemplateCSRsView.as_view(), name="certificatetemplate_csrs"),
 )
 
-from .operations_views import SettingsView, HistoryView, CheckRevocationView, ActivityView
 urlpatterns += (
     path("settings/", SettingsView.as_view(), name="settings"),
     path("settings/<slug:category>/", SettingsView.as_view(), name="settings_category"),
+    path("logs/", ActivityView.as_view(), name="logs"),
     path("activity/checks/", ActivityView.as_view(), {"group": "checks"}, name="activity_checks"),
     path("activity/events/", ActivityView.as_view(), {"group": "events"}, name="activity_events"),
     path("activity/<slug:kind>/", HistoryView.as_view(), name="history"),

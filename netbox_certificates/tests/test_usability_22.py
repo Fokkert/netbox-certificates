@@ -76,14 +76,14 @@ class UsabilityTests(TestCase):
     def test_consolidated_activity_and_independent_pagination(self):
         ServiceCheckRecord.objects.bulk_create([ServiceCheckRecord(service_id=1, service_name=f"Service {i}", result="match") for i in range(51)])
         RevocationCheckRecord.objects.create(certificate_id=1, certificate_name="Revocation sample", method="ocsp", result="good")
-        response = self.client.get(self.url("activity_checks"), {"service-page": 2, "per_page": 25})
+        response = self.client.get(self.url("activity_checks"), {"service-page": 2, "per_page": 25}, follow=True)
         self.assertContains(response, "Service certificate checks")
         self.assertContains(response, "Revocation sample")
         sections = response.context["sections"]
         self.assertEqual(sections[0]["table"].page.number, 2)
         self.assertIn("service-page=1", sections[0]["previous_url"])
         self.assertEqual(sections[1]["table"].page.number, 1)
-        response = self.client.get(self.url("activity_events"))
+        response = self.client.get(self.url("activity_events"), follow=True)
         self.assertContains(response, "Alert deliveries")
         self.assertContains(response, "Private-key access")
         response = self.client.get(self.url("revocation_history"), {"object_id": 1})
@@ -96,7 +96,7 @@ class UsabilityTests(TestCase):
         user = get_user_model().objects.create_user(username="no-activity-access", password="test-only")
         self.client.force_login(user)
         for name in ("activity_checks", "activity_events"):
-            response = self.client.get(self.url(name))
+            response = self.client.get(self.url(name), follow=True)
             self.assertEqual(response.status_code, 200)
             for text in ("Hidden service", "Hidden key", "hidden-actor"):
                 self.assertNotContains(response, text)

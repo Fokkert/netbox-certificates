@@ -33,6 +33,8 @@ jobs:
       matrix:
         include:
           - netbox: '4.7.6'
+            python: '3.12'
+          - netbox: '4.7.6'
             python: '3.13'
     services:
       postgres:

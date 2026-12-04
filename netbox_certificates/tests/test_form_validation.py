@@ -119,7 +119,7 @@ class ModelFormValidationTests(TestCase):
         self.assertEqual(form.save().webhook_method, "GET")
         for overrides, field in (({"webhook_url": ""}, "webhook_url"),
                                  ({"channel_type": "email", "recipients": '["invalid"]', "smtp_host": "mail.example.test"}, "recipients"),
-                                 ({"smtp_port": 65536}, "smtp_port")):
+                                 ({"channel_type": "email", "smtp_port": 65536}, "smtp_port")):
             form = AlertChannelForm({**data, **overrides})
             self.assertFalse(form.is_valid())
             self.assertIn(field, form.errors)

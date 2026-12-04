@@ -17,7 +17,9 @@ def is_sequence(value):
 @register.filter
 def metadata_label(value):
     from ..labels import display_label
-    return display_label(str(value).replace("_"," ").title())
+    import re
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(value)).replace("_", " ")
+    return display_label(words.title())
 
 
 @register.simple_tag(takes_context=True)

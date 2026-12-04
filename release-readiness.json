@@ -1,5 +1,5 @@
 {
   "ready": true,
-  "version": "2.2.0",
-  "reason": "138 standalone and 108 NetBox 4.7.6 integration tests passed; schema parity, in-place upgrade and desktop/mobile browser checks passed. Release CI gates publication."
+  "version": "2.3.0",
+  "reason": "138 standalone and 114 NetBox 4.7.6 integration tests passed locally; 36 light/dark desktop/mobile browser checks and package checks passed. CI gates Python 3.12/3.13 before upload."
 }
