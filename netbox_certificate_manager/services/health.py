@@ -37,7 +37,9 @@ def _stable_fingerprint(code, obj, related=None, evidence=None):
     return hashlib.sha256(raw).hexdigest()
 
 
-def check_name(code, category):
+def check_name(code, category, obj=None):
+    if obj is not None and obj._meta.model_name == "service":
+        return "service"
     if code.startswith(("CERT_EXPIR", "CERT_NOT_YET")):
         return "expiration"
     if code.startswith("BUNDLE_"):
@@ -57,7 +59,7 @@ def check_name(code, category):
 
 def _finding(code, category, severity, obj, summary, *, related=None, details=None, evidence=None):
     from .monitoring_settings import enabled
-    if category != "revocation" and not enabled(obj, check_name(code, category)):
+    if category != "revocation" and not enabled(obj, check_name(code, category, obj)):
         return None
     now = timezone.now()
     fingerprint = _stable_fingerprint(code, obj, related=related, evidence=evidence)
@@ -683,7 +685,7 @@ def _certificate_service_reuse_findings(cert):
 
 
 def _service_findings(service):
-    if not service.enabled or not any(enabled(service, name) for name in ("service", "chain", "key_reuse")):
+    if not service.enabled or not enabled(service, "service"):
         return
     certs = list(service.certificates.all())
     bundles = list(service.bundles.select_related("certificate", "private_key", "csr"))
@@ -902,7 +904,7 @@ def refresh_health_findings():
     from .monitoring_settings import enabled
     for finding in stale.exclude(category="revocation").select_related("object_type"):
         obj = finding.affected_object
-        check = check_name(finding.code, finding.category)
+        check = check_name(finding.code, finding.category, obj)
         if obj is None or not enabled(obj, check):
             continue
         if finding.code.startswith("SERVICE_CERTIFICATE_") and (not settings.service_checks_enabled or not getattr(obj,"certificate_check_enabled",False)):

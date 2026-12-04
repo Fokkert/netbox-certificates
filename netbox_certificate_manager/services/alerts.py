@@ -22,7 +22,7 @@ def _matches(rule, finding):
     from .health import check_name
     from .monitoring_settings import enabled
     obj = finding.affected_object
-    check = finding.evidence.get("method", "crl") if finding.category == "revocation" else check_name(finding.code, finding.category)
+    check = finding.evidence.get("method", "crl") if finding.category == "revocation" else check_name(finding.code, finding.category, obj)
     if obj is None or not enabled(obj,check,notifications=True):
         return False
     if rule.finding_codes and finding.code not in rule.finding_codes:

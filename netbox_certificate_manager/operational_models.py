@@ -14,6 +14,7 @@ from .model_mixins import PrimaryModel
 from netbox.models.features import model_is_public, EventRulesMixin
 
 from .validation import validate_hostname, validate_endpoint_url, validate_port
+from .querysets import EndpointRestrictedQuerySet
 
 from .operational_choices import (
     AlertChannelTypeChoices,
@@ -184,6 +185,7 @@ class Service(RequestedModel, MonitoringModel, PrimaryModel):
 
 
 class ObjectLink(PrimaryModel):
+    objects = EndpointRestrictedQuerySet.as_manager()
     source_type = models.ForeignKey(
         ContentType,
         on_delete=models.CASCADE,
@@ -263,6 +265,7 @@ class ObjectLink(PrimaryModel):
 
 
 class HealthFinding(PrimaryModel):
+    objects = EndpointRestrictedQuerySet.as_manager()
     code = models.CharField(max_length=120)
     category = models.CharField(max_length=80)
     severity = models.CharField(max_length=32, choices=FindingSeverityChoices)

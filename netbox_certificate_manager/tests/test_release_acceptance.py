@@ -17,6 +17,31 @@ from ..services.monitoring_settings import CHECKS, enabled, monitoring_snapshot
 
 
 class MonitoringAcceptanceTests(TestCase):
+    def test_findings_and_links_do_not_disclose_restricted_endpoints(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.contenttypes.models import ContentType
+        from users.models import ObjectPermission
+        from ..operational_models import HealthFinding, ObjectLink
+        from ..services.health import _finding
+        user = get_user_model().objects.create_user(username="scoped-finding-reader")
+        visible, hidden = [Certificate.objects.create(name=name) for name in ("Visible", "Hidden")]
+        certificate_type = ContentType.objects.get_for_model(Certificate)
+        visible_finding = _finding("CERT_EXPIRED", "validity", "critical", visible, "Visible expiry")
+        _finding("CERT_EXPIRED", "validity", "critical", hidden, "Hidden expiry")
+        ObjectLink.objects.create(source_type=certificate_type, source_object_id=visible.pk,
+            target_type=certificate_type, target_object_id=hidden.pk)
+        for model, constraints in ((Certificate, {"pk":visible.pk}), (HealthFinding, None), (ObjectLink, None)):
+            permission = ObjectPermission.objects.create(name=model.__name__, actions=["view"], constraints=constraints)
+            permission.object_types.add(ContentType.objects.get_for_model(model))
+            user.object_permissions.add(permission)
+        self.assertEqual(list(HealthFinding.objects.restrict(user, "view").values_list("pk", flat=True)), [visible_finding.pk])
+        self.assertFalse(ObjectLink.objects.restrict(user, "view").exists())
+        self.client.force_login(user)
+        response = self.client.get("/api/plugins/certificates/health-findings/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
+        self.assertNotContains(response, "Hidden expiry")
+
     def test_findings_count_observations_and_failed_delivery_stops_until_reconfigured(self):
         from ..services.health import _finding
         from ..services.alerts import _failed_event_blocked
@@ -88,7 +113,7 @@ class ConcurrentDeliveryTests(TransactionTestCase):
     def test_concurrent_shared_key_reconciliation_preserves_both_certificates(self):
         from ..models import PrivateKey, Bundle
         from ..services.linker import ensure_automatic_bundle
-        key = PrivateKey.objects.create(name="Shared test key", public_key_fingerprint="a"*64, encrypted_material="synthetic-test-only")
+        key = PrivateKey.objects.create(name="Shared test key", public_key_fingerprint="a"*64, encrypted_material=b"synthetic-test-only")
         certs = [Certificate.objects.create(name="Certificate " + str(i), fingerprint_sha256=str(i)*64,
             public_key_fingerprint=key.public_key_fingerprint) for i in (1, 2)]
         def reconcile(pk):

@@ -54,6 +54,10 @@ class CertificateRevocationJob(JobRunner):
         name = "Certificate Revocation Monitoring"
 
     def run(self, *args, **kwargs):
+        from netbox.plugins import get_plugin_config
+        switches = get_plugin_config("netbox_certificate_manager", "monitoring") or {}
+        if not switches.get("enabled", True) or not switches.get("revocation_enabled", False):
+            return {"skipped": "revocation_disabled"}
         from django.core.cache import cache
         from django.db.models import Q
         from .models import Certificate
@@ -66,6 +70,14 @@ class CertificateRevocationJob(JobRunner):
             config = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
             cutoff = timezone.now() - timedelta(hours=max(1,config.revocation_interval_hours))
             certificates = Certificate.objects.filter(Q(revocation_checked_at__isnull=True)|Q(revocation_checked_at__lte=cutoff)).select_related("parent_certificate").order_by("revocation_checked_at","pk")
+            eligible = Q(pk__in=[])
+            for method in ("crl", "ocsp"):
+                local = "monitoring_overrides__" + method
+                method_enabled = Q(**{local: "enabled"})
+                if config.monitoring_defaults.get(method, False):
+                    method_enabled |= Q(**{local: "inherit"}) | ~Q(monitoring_overrides__has_key=method)
+                eligible |= method_enabled
+            certificates = certificates.filter(eligible)
             if config.revocation_scope == "valid":
                 certificates = certificates.filter(valid_from__lte=timezone.now(),valid_to__gte=timezone.now())
             elif config.revocation_scope == "in_use":

@@ -59,7 +59,7 @@ def definitions(path, names, **scope):
     source = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith("services/alerts.py"):
         source = source.replace("    from .health import check_name\n", "").replace("    from .monitoring_settings import enabled\n", "")
-        scope.setdefault("check_name", lambda code, category: category)
+        scope.setdefault("check_name", lambda code, category, obj=None: category)
         scope.setdefault("enabled", lambda *a, **k: True)
         start = source.find('    from netbox.plugins import get_plugin_config', source.find('def send_test_channel'))
         end = source.find('    """Send a neutral', start)

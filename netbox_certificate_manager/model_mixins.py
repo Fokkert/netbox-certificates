@@ -5,13 +5,26 @@ from taggit.managers import TaggableManager
 from extras.managers import NetBoxTaggableManager
 
 
+class IsolatedTaggableManager(TaggableManager):
+    """Use unique runtime reverse names with a stable taggit migration field."""
+    def contribute_to_class(self, cls, name):
+        super().contribute_to_class(cls, name)
+        if not cls._meta.abstract:
+            self.remote_field.related_name = f"ncm_{cls.__name__.lower()}_tagged+"
+
+    def deconstruct(self):
+        name, _, args, kwargs = super().deconstruct()
+        kwargs.pop("related_name", None)
+        return name, "taggit.managers.TaggableManager", args, kwargs
+
+
 class PrimaryModel(NetBoxPrimaryModel):
     """Keep the plugin's owner relationship stable across supported NetBox versions."""
     owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
                               related_name="+", blank=True, null=True)
     # Avoid Tag.<model>_set collisions with identically named legacy models.
-    tags = TaggableManager(through="extras.TaggedItem", to="extras.Tag",
-        ordering=("weight", "name"), manager=NetBoxTaggableManager, related_name="+")
+    tags = IsolatedTaggableManager(through="extras.TaggedItem", to="extras.Tag",
+        ordering=("weight", "name"), manager=NetBoxTaggableManager)
 
     class Meta:
         abstract = True
