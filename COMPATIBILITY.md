@@ -7,10 +7,11 @@
 | 4.6.10 | 3.13 | Installation, migrations, schema parity and integration tests passed |
 | 4.7.6 | 3.13 | Installation, migrations, schema parity and integration tests passed |
 
-[Verified final matrix](https://github.com/Fokkert/netbox-certificates/actions/runs/47342398105).
+[Verified UI implementation matrix](https://github.com/Fokkert/netbox-certificates/actions/runs/47357550466).
 See [VALIDATION.md](VALIDATION.md) for counts and limits. Other host versions have
 not been tested. The new schema depends only on baseline NetBox migrations. Version 2.0 replaces
-the legacy plugin; it does not support coexistence or an in-place schema upgrade.
+the legacy plugin; it does not support coexistence or an in-place legacy schema upgrade.
+Version 2.1.0 upgrades existing 2.0.0 installations in place.
 
 The native custom notification-channel Event Rule action is available on hosts that
 expose the plugin action registry. Earlier supported hosts can consume the same

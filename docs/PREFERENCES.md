@@ -1,6 +1,6 @@
 # Preferences
 
-Open **SSL Certificates → Overview → Preferences**. Only NetBox superusers can read or change these global settings. Notification destinations, transport credentials, TLS verification, certificate checks, repeat timing, and sample-delivery buttons remain in **Alerts Configuration**.
+Open **SSL Certificates → Settings → General**. Only NetBox superusers can read or change these global settings. Notification destinations, transport credentials, TLS verification, certificate checks, repeat timing, and sample-delivery buttons remain in **Alerts Configuration**.
 
 | Setting | Default | Accepted values / effect |
 | --- | --- | --- |

@@ -134,3 +134,22 @@ class UIRevisionTests(TestCase):
         with self.assertRaises(forms.ValidationError):
             header.clean("bad headers")
         self.assertIn("bad headers", header.widget.render("headers", "bad headers"))
+
+    def test_manual_links_use_named_object_pickers(self):
+        from django.contrib.contenttypes.models import ContentType
+        from ..models import Certificate
+        from ..operational_forms import ObjectLinkForm, ObjectIDChoiceField
+        user = get_user_model().objects.create_superuser(username="link-ui", password="test-only")
+        source = Certificate.objects.create(name="Link source", fingerprint_sha256="a" * 64)
+        target = Certificate.objects.create(name="Link target", fingerprint_sha256="b" * 64)
+        content_type = ContentType.objects.get_for_model(Certificate)
+        form = ObjectLinkForm({"source_type": content_type.pk, "source_object_id": source.pk,
+            "target_type": content_type.pk, "target_object_id": target.pk, "relationship": "related"}, user=user)
+        self.assertIsInstance(form.fields["source_object_id"], ObjectIDChoiceField)
+        self.assertTrue(form.is_valid(), form.errors)
+        link = form.save()
+        self.assertEqual(link.source, source)
+        self.client.force_login(user)
+        response = self.client.get(reverse("plugins:netbox_certificates:objectlink_add"), {"source_type": content_type.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'select name="source_object_id"')

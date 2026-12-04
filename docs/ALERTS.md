@@ -113,7 +113,11 @@ crash after remote acceptance but before the database commit can cause a repeat.
 Mattermost uses the REST post API and `props.attachments`; its token is encrypted and
 write-only. No NetBox URL configuration is required. Notifications sent within a web
 request can include its absolute object URL; scheduled messages omit that link.
-All monitoring and delivery controls are managed in Certificates > Settings.
+All monitoring and delivery controls are managed in SSL Certificates > Settings.
+
+Alert-rule scopes use selectable values. Recipients, URLs and HTTP headers use
+individual entry rows. Monitoring overrides use global-default/enabled/disabled
+choices. The REST API retains its existing structured JSON formats.
 Email and Mattermost receive concise event fields, without raw evidence dumps.
 
 Native Event Rules can consume registered certificate operational events using

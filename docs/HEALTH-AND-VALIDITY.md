@@ -1,6 +1,6 @@
 # Dashboard health findings
 
-Open **Overview → Dashboard** at `/plugins/certificates/dashboard/` for inventory, expiration, and health findings. Use **Health Findings** for the filtered finding inventory.
+Open **SSL Certificates → General → Overview** at `/plugins/certificates/dashboard/` for inventory, expiration, and health findings. Expand **Filter findings** to narrow the results, or **Configure columns** to choose attributes. The separate Health Findings menu entry has been removed.
 
 HealthFinding stores certificate-management problems as persistent NetBox objects.
 

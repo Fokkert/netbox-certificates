@@ -276,6 +276,13 @@ class HealthFindingFilterForm(AcronymFormMixin, forms.Form):
     code = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
 
 
+class ObjectIDChoiceField(DynamicModelChoiceField):
+    """Use a named object picker for a GenericForeignKey's integer column."""
+    def to_python(self, value):
+        obj = super().to_python(value)
+        return obj.pk if obj is not None else None
+
+
 class ObjectLinkForm(AcronymFormMixin, PrimaryModelForm):
     source_type = forms.ModelChoiceField(queryset=ContentType.objects.none())
     target_type = forms.ModelChoiceField(queryset=ContentType.objects.none())
@@ -296,6 +303,26 @@ class ObjectLinkForm(AcronymFormMixin, PrimaryModelForm):
         queryset = ContentType.objects.filter(pk__in=public_ids).order_by("app_label", "model")
         self.fields["source_type"].queryset = queryset
         self.fields["target_type"].queryset = queryset
+        from utilities.forms.widgets import HTMXSelect
+        from .permissions import action_queryset
+        for prefix in ("source", "target"):
+            type_field, object_field = f"{prefix}_type", f"{prefix}_object_id"
+            self.fields[type_field].widget = HTMXSelect(attrs={
+                "hx-on::config-request": f"event.detail.parameters['{object_field}'] = ''",
+            })
+            self.fields[type_field].widget.choices = self.fields[type_field].choices
+            selected = self.data.get(type_field) if self.is_bound else self.initial.get(type_field)
+            try:
+                content_type = queryset.filter(pk=selected).first() if selected else None
+            except (TypeError, ValueError):
+                content_type = None
+            objects = Certificate.objects.none()
+            if content_type:
+                model = content_type.model_class()
+                objects = action_queryset(model, user) if user is not None else model.objects.all()
+            self.fields[object_field] = ObjectIDChoiceField(queryset=objects, label=f"{prefix.capitalize()} object")
+            if content_type is None:
+                self.fields[object_field].widget.attrs["disabled"] = True
 
     def clean(self):
         from .permissions import action_queryset

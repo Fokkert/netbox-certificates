@@ -1,1 +1,7 @@
-{"ready": false, "reason": "2.1 UI regression and compatibility checks in progress."}
+{
+  "ready": true,
+  "version": "2.1.0",
+  "validation": "VALIDATION.md",
+  "release_gate": "Full supported NetBox matrix must pass before PyPI upload",
+  "production_acceptance": "Pending user workflow testing"
+}

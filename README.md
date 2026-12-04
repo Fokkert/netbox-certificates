@@ -10,8 +10,9 @@ Version 2.1.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
 This project derives from [Fokkert/netbox-certificates-plugin](https://github.com/Fokkert/netbox-certificates-plugin)
 v1.9.2 under Apache-2.0. Version 2.0 uses the requested `netbox_certificates`
 application name. It replaces the legacy plugin and cannot be installed alongside it.
-No automatic data transfer is included. **Existing users must follow
-[the replacement guide](docs/REPLACEMENT.md) before installing.**
+No automatic data transfer is included. **Users of the legacy `netbox-certificates-plugin` distribution must follow
+[the replacement guide](docs/REPLACEMENT.md) before installing.** Existing 2.0.0
+users can upgrade to 2.1.0 in place; keep the same encryption key and database.
 
 ## Features
 
@@ -57,9 +58,9 @@ PLUGINS_CONFIG = {
 The encryption key is the only supported plugin configuration option. Ensure the
 same key is available to management commands, NetBox and the RQ worker. No NetBox
 URL setting is required. Configure monitoring, revocation, notifications and outbound
-network access under **Certificates > Settings**. Internal services require an
-allowlist under **Cryptography & Security > Network policy**. For example:
-`{"allowed_cidrs": ["10.20.30.0/24"]}` (replace with your actual permitted network).
+network access under **SSL Certificates > Settings**. Internal services require an
+allowlist under **Cryptography & Security > Network policy**. Add your permitted
+network (for example `10.20.30.0/24`) in **Allowed CIDRs**; no JSON entry is needed.
 Notifications generated outside a web request omit absolute NetBox links.
 
 
