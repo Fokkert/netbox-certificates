@@ -1,15 +1,19 @@
 # Compatibility
 
-| NetBox | Python CI | Status |
+| NetBox | Python CI | Verified result |
 |---|---|---|
-| 4.5.9 | 3.12 | CI installation, migrations, schema parity and 74 integration tests passed |
-| 4.5.10 | 3.12 | CI installation, migrations, schema parity and 74 integration tests passed |
-| 4.6.10 | 3.13 | CI installation, migrations, schema parity and 74 integration tests passed |
-| 4.7.6 | 3.13 | CI installation, migrations, schema parity and 74 integration tests passed |
+| 4.5.9 | 3.12 | Installation, migrations, schema parity and integration tests passed |
+| 4.5.10 | 3.12 | Installation, migrations, schema parity and integration tests passed |
+| 4.6.10 | 3.13 | Installation, migrations, schema parity and integration tests passed |
+| 4.7.6 | 3.13 | Installation, migrations, schema parity and integration tests passed |
+| 4.5.9 with legacy v1.9.2 | 3.12 | Both plugins install/migrate together; isolation and full integration suite passed |
 
-No support is claimed for untested versions. See VALIDATION.md for executed checks.
-The initial migration depends only on baseline host migrations, not the legacy plugin.
-Background bulk writes are explicitly disabled for plugin REST viewsets, protecting
-material and credential inputs from asynchronous job request-body persistence.
+[Verified final matrix](https://github.com/Fokkert/netbox-certificates/actions/runs/47334727369).
+See [VALIDATION.md](VALIDATION.md) for counts and limits. Other host versions have
+not been tested. The new schema depends only on baseline NetBox migrations.
 
-Verified matrix run: https://github.com/Fokkert/netbox-certificates/actions/runs/47327320572
+The native custom notification-channel Event Rule action is available on hosts that
+expose the plugin action registry. Earlier supported hosts can consume the same
+operational events through built-in webhook, notification and script actions.
+Background bulk API writes are disabled to prevent sensitive request bodies being
+persisted in asynchronous jobs. GraphQL query names use `ncm_`; type names use `NCM`.

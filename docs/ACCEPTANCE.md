@@ -1,7 +1,8 @@
 # Acceptance evidence
 
 The independent application implements the approved inventory, monitoring and security
-scope. Release publication stays gated until the final matrix passes.
+scope. The final implementation matrix passed on 4 December 2026; the release
+workflow repeats its checks before uploading to PyPI.
 
 | Area | Implemented behavior and verification |
 |---|---|
@@ -15,7 +16,7 @@ scope. Release publication stays gated until the final matrix passes.
 | Events/audit | Native operational events, version-compatible Event Rule actions, secret-safe snapshots, denied access audit, settings audit and rotation |
 | Permissions | Native object permissions, scoped related tabs/FKs/M2M, generic relationship/finding visibility, sensitive-action and writable-token tests |
 | Network | DNS/address policy, IP pinning, response limits/deadline and metadata blocking; deterministic unit tests and a real local trickling-server test |
-| UI | Desktop browser checks for 13 pages; template prefill, SAN synchronization, native tabs and phone-width checks |
+| UI | Desktop browser checks for 18 pages; template prefill, SAN synchronization, native tabs and phone-width checks |
 | Packaging | Wheel/sdist, Twine, namespace/data checks, dependency audit and gated PyPI OIDC publishing |
 
 See [VALIDATION.md](../VALIDATION.md) for final counts, revision and CI evidence.
