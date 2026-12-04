@@ -31,7 +31,7 @@ class VaultTests(TestCase):
 
     def test_combined_dashboard_and_legacy_filters(self):
         response = self.client.get(self.url)
-        for text in ("Dashboard", "Inventory", "Certificate expiration", "Health findings", "Visible endpoint"):
+        for text in ("Overview", "Inventory", "Certificate expiration", "Health findings", "Visible endpoint"):
             self.assertContains(response, text)
         for name in ("healthfinding_list",):
             self.assertEqual(self.client.get(reverse(f"plugins:netbox_certificates:{name}") + "?severity=warning").status_code, 200)

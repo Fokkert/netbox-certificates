@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 — 2026-12-04
+
+- Rename the top-level menu to SSL Certificates, with Overview, Import Objects
+  and Generate CSR in General. Remove the duplicate Health Findings menu entry.
+- Replace JSON configuration editors with typed monitoring controls, network-policy
+  fields, recipient/URL/header rows, alert-rule selectors and CSR template fields.
+- Refresh Overview with quick actions, collapsible filters and configurable finding
+  columns. Extend all native inventory tables, including authorities and templates,
+  with optional model attributes and consistent acronym labels. Activity histories
+  also support configurable columns. Remove duplicate owner/comment controls.
+- Keep encrypted credentials out of table columns and enforce material-download
+  permissions when displaying public material.
+
+Existing 2.0.0 installations upgrade in place; no inventory reset is needed.
+Production workflow acceptance remains a separate user review.
+
 ## 2.0.0 — 2026-12-04
 
 Breaking replacement release: internal Python/Django application is now

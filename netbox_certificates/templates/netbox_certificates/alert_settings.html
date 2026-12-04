@@ -2,7 +2,7 @@
 {% load form_helpers static %}
 {% block title %}Alerts Configuration{% endblock %}
 {% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
-{% block content %}
+{% block content %}{{ form.media }}
 <div class="nbcert-settings">
 {% if other_rule_count %}<div class="alert alert-info">{{ other_rule_count }} additional enabled rules are preserved from existing configuration. <a href="{% url 'plugins:netbox_certificates:alertrule_list' %}">Review additional rules</a> to avoid duplicate notifications. The switch below controls this page's alerts.</div>{% endif %}
 <form method="post">{% csrf_token %}{{ form.non_field_errors }}

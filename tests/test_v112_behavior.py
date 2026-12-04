@@ -236,39 +236,7 @@ class FindingDisplayRegression(unittest.TestCase):
         self.assertIsNone(rows["Related Object"])
         self.assertIn("Days remaining:</strong> -1", rows["Evidence"])
 
-    def test_populated_table_renders_links_evidence_and_escapes_summary(self):
-        from django.template import Context, Engine, Library
-        from django.urls import include, path
-        from django.test import override_settings
-        helpers = self.scope()
-        routes = ModuleType("finding_template_urls")
-        routes.urlpatterns = [path("plugins/", include(([path("ssl/", include(([
-            path("certificates/", lambda request: None, name="certificate_list"),
-            path("health/", lambda request: None, name="health"),
-            path("revocation/", lambda request: None, name="revocation_history"),
-            path("events/", lambda request: None, name="alertevent_list"),
-            path("vault/", lambda request: None, name="dashboard"),
-        ], "netbox_certificates")))], "plugins")))]
-        engine = Engine(loaders=[("django.template.loaders.locmem.Loader", {
-            "generic/_base.html": "{% block content %}{% endblock %}",
-            "netbox_certificates/inc/vault_inventory.html": "",
-        }), ("django.template.loaders.filesystem.Loader", [str(ROOT / "netbox_certificates/templates")])])
-        tags = Library()
-        tags.simple_tag(lambda field: "", name="render_field")
-        engine.template_libraries["form_helpers"] = tags
-        static_tags = Library()
-        static_tags.simple_tag(lambda path: "/static/" + path, name="static")
-        engine.template_libraries["static"] = static_tags
-        finding = SimpleNamespace(pk=7, severity="critical", summary="Expired <script>",
-            get_severity_display=lambda: "Critical", get_status_display=lambda: "Active", category="validity", code="EXPIRED",
-            get_absolute_url=lambda: "/health/7/", affected_link=format_html('<a href="{}">{}</a>', "/certificates/1/", "example.com"),
-            related_link=None, details_display=None, evidence_display=helpers["finding_data_display"]({"days_remaining": -1}))
-        with override_settings(ROOT_URLCONF=routes):
-            html = engine.get_template("netbox_certificates/healthfinding_list.html").render(Context({"findings": [finding], "vault_preferences": SimpleNamespace(vault_show_evidence=True)}))
-        self.assertIn('href="/certificates/1/"', html)
-        self.assertIn("Days remaining:</strong> -1", html)
-        self.assertIn("Expired &lt;script&gt;", html)
-        self.assertIn("Affected object", html)
+    # Native table rendering is covered in NetBox UIRevisionTests.
 
     def test_plural_normalization(self):
         labels = definitions("netbox_certificates/labels.py", ["display_label"], _ACRONYMS=re.compile(r"\bcsrs?\b", re.I))

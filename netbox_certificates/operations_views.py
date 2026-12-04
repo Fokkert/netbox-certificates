@@ -41,6 +41,11 @@ class SettingsView(LoginRequiredMixin, View):
         instance = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
         Form = forms.modelform_factory(AlertSettings, fields=fields)
         form = Form(request.POST if request.method == "POST" else None, instance=instance)
+        from .structured_forms import configure_fields
+        from .labels import display_label
+        configure_fields(form)
+        for name, field in form.fields.items():
+            field.label = display_label(field.label or name.replace("_", " ").capitalize())
         from .services.monitoring_settings import CHECKS
         checks = ("crl", "ocsp") if category == "revocation" else sorted(CHECKS - {"crl", "ocsp"}) if category == "health" else ()
         for check in checks:
@@ -81,8 +86,13 @@ class HistoryView(LoginRequiredMixin, View):
         if request.GET.get("result"):
             records = records.filter(result=request.GET["result"])
         page = Paginator(records, 50).get_page(request.GET.get("page"))
+        from .history_tables import HISTORY_TABLES
+        from utilities.paginator import EnhancedPaginator
+        table = HISTORY_TABLES[kind](records)
+        table.configure(request)
+        table.paginate(per_page=50, page=page.number, paginator_class=EnhancedPaginator)
         rows = [[getattr(record, field) for field in fields] for record in page]
-        return render(request,"netbox_certificates/history.html",{"title":{"settings":"Settings Audit","service":"Service Checks","revocation":"Revocation Checks","key":"Private Key Access"}[kind],"fields":fields,"rows":rows,"page":page})
+        return render(request,"netbox_certificates/history.html",{"title":{"settings":"Settings Audit","service":"Service Checks","revocation":"Revocation Checks","key":"Private Key Access"}[kind],"fields":fields,"rows":rows,"page":page,"table":table})
 
 
 class CheckRevocationView(LoginRequiredMixin, View):

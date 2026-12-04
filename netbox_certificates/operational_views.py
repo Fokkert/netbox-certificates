@@ -357,6 +357,15 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         context["vault_preferences"] = preferences
         context["filter_form"] = HealthFindingFilterForm(request.GET or None)
         context["filter_errors"] = filtered.errors
+        table = HealthFindingTable(filtered.qs if filtered.is_valid() else visible.none())
+        table.configure(request)
+        table.paginate(per_page=preferences.vault_findings_per_page, page=Paginator(filtered.qs if filtered.is_valid() else visible.none(), preferences.vault_findings_per_page).get_page(request.GET.get("page")).number)
+        if not (request.user.has_perm("netbox_certificates.change_healthfinding") or request.user.has_perm("netbox_certificates.delete_healthfinding")):
+            table.columns.hide("pk")
+        table.columns.hide("actions")
+        if not preferences.vault_show_evidence:
+            table.columns.hide("evidence")
+        context["table"] = table
         context["findings"] = Paginator(filtered.qs if filtered.is_valid() else visible.none(), preferences.vault_findings_per_page).get_page(request.GET.get("page"))
         for finding in context["findings"]:
             finding.affected_link = finding_object_link(finding.affected_object, request.user)

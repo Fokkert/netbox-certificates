@@ -3,7 +3,7 @@
 Independent certificate inventory and monitoring for NetBox. Distribution:
 `netbox-certificates`; application: `netbox_certificates`.
 
-Version 2.0.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
+Version 2.1.0 provides an independent plugin for NetBox 4.5.9/4.5.10, 4.6.10 and
 4.7.6. See [VALIDATION.md](VALIDATION.md) for test evidence and
 [COMPATIBILITY.md](COMPATIBILITY.md) for supported versions.
 
@@ -31,7 +31,7 @@ Install on a supported NetBox version listed in [COMPATIBILITY.md](COMPATIBILITY
 Install the published release in NetBox's Python environment:
 
 ```shell
-/opt/netbox/venv/bin/pip install netbox-certificates==2.0.0
+/opt/netbox/venv/bin/pip install netbox-certificates==2.1.0
 ```
 
 Add the distribution to NetBox's `local_requirements.txt` for deployed releases.

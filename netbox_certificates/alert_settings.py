@@ -64,6 +64,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
                                 help_text="Leave blank to keep the saved URL.")
     webhook_headers = OptionalObjectJSONField(required=False, widget=forms.Textarea(attrs={"rows": 3}),
                                      help_text="Optional JSON object. Leave blank to keep saved headers; {} clears them.")
+    clear_webhook_headers = forms.BooleanField(required=False, label="Clear saved webhook headers")
     webhook_verify_tls = forms.BooleanField(required=False, initial=True, label="Verify webhook TLS certificate",
                                           help_text="")
 
@@ -161,7 +162,9 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         webhook.webhook_verify_tls = data["webhook_verify_tls"]
         if data["webhook_url"]:
             webhook.webhook_url_encrypted = encrypt_text(data["webhook_url"])
-        if data["webhook_headers"] is not None:
+        if data["clear_webhook_headers"]:
+            webhook.webhook_headers_encrypted = encrypt_json({})
+        elif data["webhook_headers"] is not None:
             webhook.webhook_headers_encrypted = encrypt_json(data["webhook_headers"])
         webhook.full_clean()
         webhook.save()
@@ -191,7 +194,7 @@ class AlertSettingsView(LoginRequiredMixin, View):
             ("Certificate checks", ("minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse")),
             ("When and what to send", ("enabled", "service_checks_enabled", "categories", "severities", "cooldown_minutes", "repeat_days", "notify_on_recovery")),
             ("Email alerts", ("email_enabled", "recipients", "smtp_host", "smtp_port", "smtp_username", "smtp_password", "clear_smtp_password", "smtp_security", "smtp_verify_tls", "from_email", "subject_prefix")),
-            ("Webhook alerts", ("webhook_enabled", "webhook_method", "webhook_url", "webhook_headers", "webhook_verify_tls")),
+            ("Webhook alerts", ("webhook_enabled", "webhook_method", "webhook_url", "webhook_headers", "clear_webhook_headers", "webhook_verify_tls")),
         ]
         return render(request, self.template_name, {
             "form": form,

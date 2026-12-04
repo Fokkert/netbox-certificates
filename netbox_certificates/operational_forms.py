@@ -17,6 +17,7 @@ from utilities.forms.rendering import FieldSet
 
 from .operational_choices import (
     AlertChannelTypeChoices,
+    AlertEventStatusChoices,
     FindingSeverityChoices,
     FindingStatusChoices,
     ServiceCriticalityChoices,
@@ -548,9 +549,8 @@ class AlertEventBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
 class AlertEventFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
     model = AlertEvent
     q = forms.CharField(required=False)
-    status = forms.CharField(required=False)
+    status = forms.ChoiceField(required=False, choices=[("", "All statuses"), *AlertEventStatusChoices])
     error = forms.CharField(required=False)
-    payload_summary = forms.CharField(required=False, help_text="JSON object containment filter")
     rule_id = DynamicModelMultipleChoiceField(queryset=AlertRule.objects.all(), required=False)
     channel_id = DynamicModelMultipleChoiceField(queryset=AlertChannel.objects.all(), required=False)
     finding_id = DynamicModelMultipleChoiceField(queryset=HealthFinding.objects.all(), required=False)

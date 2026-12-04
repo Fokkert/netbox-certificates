@@ -23,7 +23,7 @@ class AlertSettingsSerializer(serializers.Serializer):
         fields = {}
         for name, field in AlertSettingsForm().fields.items():
             options = {"required": False, "label": field.label, "help_text": field.help_text,
-                       "write_only": name in SECRET_FIELDS or name == "clear_smtp_password"}
+                       "write_only": name in SECRET_FIELDS or name in {"clear_smtp_password", "clear_webhook_headers"}}
             if isinstance(field, forms.BooleanField):
                 output = serializers.BooleanField(**options)
             elif isinstance(field, forms.FloatField):
@@ -36,7 +36,7 @@ class AlertSettingsSerializer(serializers.Serializer):
                 output = serializers.ChoiceField(choices=list(field.choices), **options)
             elif name == "recipients":
                 output = serializers.ListField(child=serializers.EmailField(), **options)
-            elif isinstance(field, forms.JSONField):
+            elif name == "webhook_headers" or isinstance(field, forms.JSONField):
                 output = serializers.JSONField(allow_null=True, **options)
             else:
                 output = serializers.CharField(allow_blank=not field.required, trim_whitespace=name != "smtp_password", **options)
@@ -56,7 +56,7 @@ class AlertSettingsSerializer(serializers.Serializer):
 
     def to_representation(self, config):
         data = self.values(config)
-        for name in SECRET_FIELDS | {"clear_smtp_password"}:
+        for name in SECRET_FIELDS | {"clear_smtp_password", "clear_webhook_headers"}:
             data.pop(name, None)
         data["smtp_password_configured"] = bool(config and config.email_channel and config.email_channel.smtp_password_encrypted)
         data["webhook_configured"] = bool(config and config.webhook_channel and config.webhook_channel.webhook_url_encrypted)

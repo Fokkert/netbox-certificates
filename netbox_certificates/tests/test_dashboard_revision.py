@@ -30,7 +30,7 @@ class DashboardRevisionTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, 'href="/plugins/certificates/backup/"')
 
-    def test_dashboard_sections_start_expanded(self):
+    def test_overview_sections_expand_but_filters_collapse(self):
         AlertSettings.objects.update_or_create(pk=1, defaults={
             "vault_show_expiration": True, "vault_show_assignments": True,
         })
@@ -48,7 +48,8 @@ class DashboardRevisionTests(TestCase):
         parser = DetailsParser()
         parser.feed(response.content.decode())
         self.assertGreaterEqual(len(parser.sections), 3)
-        self.assertTrue(all("open" in attrs for attrs in parser.sections))
+        self.assertTrue(all("open" in attrs for attrs in parser.sections if attrs.get("id") != "finding-filters"))
+        self.assertTrue(any(attrs.get("id") == "finding-filters" and "open" not in attrs for attrs in parser.sections))
 
     def test_switch_moved_without_resetting_value(self):
         AlertSettings.objects.update_or_create(pk=1, defaults={"service_checks_enabled": True})
@@ -65,7 +66,7 @@ class DashboardRevisionTests(TestCase):
 
     def test_dashboard_redirect_and_removed_page(self):
         dashboard = reverse("plugins:netbox_certificates:dashboard")
-        self.assertContains(self.client.get(dashboard), "Dashboard")
+        self.assertContains(self.client.get(dashboard), "Overview")
         for name in ("vault", "health", "expiration-dashboard", "health/policies"):
             self.assertEqual(self.client.get(f"/plugins/certificates/{name}/").status_code, 404)
         self.assertEqual(self.client.get("/plugins/certificates/backup/").status_code, 404)

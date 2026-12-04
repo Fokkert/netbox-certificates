@@ -6,13 +6,17 @@ from netbox.tables import columns
 
 
 SENSITIVE_FIELDS = {
-    "encrypted_material", "encrypted_archive", "smtp_password_encrypted",
+    "mattermost_token_encrypted", "encrypted_material", "encrypted_archive", "smtp_password_encrypted",
     "webhook_url_encrypted", "webhook_headers_encrypted", "webhook_bearer_token_encrypted",
 }
 
 
 class PublicMaterialColumn(tables.Column):
-    def render(self, value):
+    def render(self, value, record, table):
+        from .permissions import object_allowed
+        request = getattr(table, "request", None)
+        if request is None or not object_allowed(request.user, record, "download"):
+            return "Restricted"
         return format_html('<details><summary>View PEM</summary><pre>{}</pre></details>', value)
 
 
@@ -39,7 +43,7 @@ def complete_columns(table):
     """Expose safe model fields as optional columns without changing defaults."""
     for field in table._meta.model._meta.get_fields():
         name = field.name
-        if name in SENSITIVE_FIELDS or name.startswith("_") or isinstance(field, models.BinaryField):
+        if name in SENSITIVE_FIELDS or name.endswith("_encrypted") or name.startswith("_") or isinstance(field, models.BinaryField):
             continue
         if name in table.base_columns:
             if isinstance(table.base_columns[name], columns.ManyToManyColumn) and name != "tags":

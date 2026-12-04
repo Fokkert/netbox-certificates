@@ -1,4 +1,6 @@
 """Native inventory views for logical authorities and CSR templates."""
+from .labels import AcronymFormMixin, AcronymTableMixin
+from .table_fields import complete_columns
 import django_tables2 as tables
 from netbox.tables import NetBoxTable
 from netbox.forms import PrimaryModelForm
@@ -11,13 +13,13 @@ from .models import CertificateAuthority, CertificateTemplate, Certificate, CSR
 from .tables import CertificateTable, CSRTable
 from .operational_views import V1ObjectView
 
-class CertificateAuthorityForm(PrimaryModelForm):
-    fieldsets = (FieldSet(*('name', 'authority_type', 'status', 'organization', 'issuer_dn', 'website', 'enrollment_url', 'management_url', 'crl_urls', 'ocsp_urls', 'tenant', 'owner', 'description', 'comments', 'tags'), name="CertificateAuthority"),)
+class CertificateAuthorityForm(AcronymFormMixin, PrimaryModelForm):
+    fieldsets = (FieldSet(*('name', 'authority_type', 'status', 'organization', 'issuer_dn', 'website', 'enrollment_url', 'management_url', 'crl_urls', 'ocsp_urls', 'tenant', 'owner', 'description', 'comments', 'tags'), name="Certificate authority"),)
     class Meta:
         model = CertificateAuthority
         fields = ('name', 'authority_type', 'status', 'organization', 'issuer_dn', 'website', 'enrollment_url', 'management_url', 'crl_urls', 'ocsp_urls', 'tenant', 'owner', 'description', 'comments', 'tags')
 
-class CertificateAuthorityTable(NetBoxTable):
+class CertificateAuthorityTable(AcronymTableMixin, NetBoxTable):
     name = tables.Column(linkify=True)
     class Meta(NetBoxTable.Meta):
         model = CertificateAuthority
@@ -54,13 +56,13 @@ class CertificateAuthorityChangelogView(ObjectChangeLogView):
 class CertificateAuthorityJournalView(ObjectJournalView):
     queryset = CertificateAuthority.objects.all()
 
-class CertificateTemplateForm(PrimaryModelForm):
-    fieldsets = (FieldSet(*('name', 'defaults', 'preferred_authority', 'owner', 'description', 'comments', 'tags'), name="CertificateTemplate"),)
+class CertificateTemplateForm(AcronymFormMixin, PrimaryModelForm):
+    fieldsets = (FieldSet(*('name', 'defaults', 'preferred_authority', 'owner', 'description', 'comments', 'tags'), name="Certificate template"),)
     class Meta:
         model = CertificateTemplate
         fields = ('name', 'defaults', 'preferred_authority', 'owner', 'description', 'comments', 'tags')
 
-class CertificateTemplateTable(NetBoxTable):
+class CertificateTemplateTable(AcronymTableMixin, NetBoxTable):
     name = tables.Column(linkify=True)
     class Meta(NetBoxTable.Meta):
         model = CertificateTemplate
@@ -116,3 +118,6 @@ class TemplateCSRsView(generic.ObjectChildrenView):
     actions = ()
     def get_children(self, request, parent):
         return parent.csrs.restrict(request.user, "view")
+
+complete_columns(CertificateAuthorityTable)
+complete_columns(CertificateTemplateTable)

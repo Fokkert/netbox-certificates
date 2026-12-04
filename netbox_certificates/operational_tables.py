@@ -29,6 +29,16 @@ class ServiceTable(AcronymTableMixin, PrimaryModelTable):
 
 
 class HealthFindingTable(AcronymTableMixin, PrimaryModelTable):
+    details = tables.Column(orderable=False)
+    evidence = tables.Column(orderable=False)
+
+    def render_details(self, value):
+        from .finding_display import finding_data_display
+        return finding_data_display(value)
+
+    def render_evidence(self, value):
+        return self.render_details(value)
+
     actions = columns.ActionsColumn(actions=("edit", "delete"))
     summary = tables.Column(linkify=True)
     affected_object = tables.Column(orderable=False)
@@ -50,7 +60,7 @@ class HealthFindingTable(AcronymTableMixin, PrimaryModelTable):
         )
         default_columns = (
             "pk", "severity", "status", "category", "summary",
-            "affected_object", "related_object", "last_detected",
+            "affected_object", "related_object", "details", "evidence", "last_detected",
         )
 
 

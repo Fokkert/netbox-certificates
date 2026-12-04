@@ -2,6 +2,7 @@
 {% load form_helpers %}
 {% block title %}{{ title }} · Settings{% endblock %}
 {% block content %}
+{{ form.media }}
 <div class="row"><nav class="col-lg-3"><div class="list-group mb-3">
 {% for key, value in categories.items %}<a class="list-group-item {% if key == category %}active{% endif %}" href="{% url 'plugins:netbox_certificates:settings_category' category=key %}">{{ value.0 }}</a>{% endfor %}
 </div></nav><div class="col-lg-9"><div class="card"><div class="card-header"><h2 class="card-title">{{ title }}</h2></div>

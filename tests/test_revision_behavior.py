@@ -35,7 +35,11 @@ def definitions(path, names, **scope):
         spec = importlib.util.spec_from_file_location("isolated_labels", ROOT / "netbox_certificates/labels.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        scope.setdefault("AcronymFormMixin", module.AcronymFormMixin)
+        # DB-backed selector setup is exercised by NetBox integration tests.
+        class IsolatedLabels(module.AcronymFormMixin):
+            def _configure_fields(self):
+                pass
+        scope.setdefault("AcronymFormMixin", IsolatedLabels)
     # Load shared validators from the real module, not permissive test stubs.
     spec = importlib.util.spec_from_file_location("isolated_validation", ROOT / "netbox_certificates/validation.py")
     validators = importlib.util.module_from_spec(spec)
@@ -320,7 +324,7 @@ class TemplateBehavior(unittest.TestCase):
         node = dict(id=1, name="Parent <unsafe>", url="/groups/1/", service_count=0, artifact_count=0,
                     children=[dict(id=2, name="Child", url="/groups/2/", children=[])])
         with override_settings(ROOT_URLCONF=url_module, STATIC_URL="/static/"):
-            for name in ("bundle_export", "healthfinding_list", "artifactgroup_tree_list", "alert_settings", "service_edit", "vault"):
+            for name in ("bundle_export", "artifactgroup_tree_list", "alert_settings", "service_edit"):
                 template = engine.get_template(f"netbox_certificates/{name}.html")
                 html = template.render(Context({"form": form_type(), "group_tree": [node]}))
                 self.assertTrue(html.strip())
