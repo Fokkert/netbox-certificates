@@ -11,11 +11,11 @@ from django.urls import reverse
 from django.utils import timezone
 from netbox.models import NetBoxModel
 from .model_mixins import PrimaryModel
-from netbox.models.features import model_is_public
+from netbox.models.features import model_is_public, EventRulesMixin
 
 from .validation import validate_hostname, validate_endpoint_url, validate_port
 
-from .choices_v1 import (
+from .operational_choices import (
     AlertChannelTypeChoices,
     AlertEventStatusChoices,
     FindingSeverityChoices,
@@ -287,6 +287,7 @@ class HealthFinding(PrimaryModel):
     evidence = models.JSONField(default=dict, blank=True)
     fingerprint = models.CharField(max_length=64, unique=True)
     first_detected = models.DateTimeField(default=timezone.now)
+    occurrence_count = models.PositiveBigIntegerField(default=1, editable=False)
     last_detected = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(blank=True, null=True)
 
@@ -446,7 +447,7 @@ class AlertRule(PrimaryModel):
 
 
 
-class AlertSettings(models.Model):
+class AlertSettings(EventRulesMixin):
     """Private singleton linking the settings page to the existing alert engine."""
     _netbox_private = True
 
@@ -488,6 +489,12 @@ class AlertSettings(models.Model):
         for name in ("health_scan_interval_minutes", "alert_interval_minutes"):
             if getattr(self, name) not in (5, 15, 30, 60, 180, 360, 720, 1440):
                 raise ValidationError({name: "Select a supported processing interval."})
+        from .services.monitoring_settings import CHECKS
+        allowed = CHECKS | {"notify_" + name for name in CHECKS}
+        if not isinstance(self.monitoring_defaults, dict) or set(self.monitoring_defaults) - allowed or any(type(value) is not bool for value in self.monitoring_defaults.values()):
+            raise ValidationError({"monitoring_defaults": "Use known check names with true or false defaults."})
+        if not 1 <= self.revocation_interval_hours <= 8760:
+            raise ValidationError({"revocation_interval_hours": "Enter 1 to 8760 hours."})
         if self.vault_findings_per_page not in (25, 50, 100, 200):
             raise ValidationError({"vault_findings_per_page": "Select 25, 50, 100, or 200 findings."})
         if self.vault_expiration_limit not in (10, 25, 50, 100):

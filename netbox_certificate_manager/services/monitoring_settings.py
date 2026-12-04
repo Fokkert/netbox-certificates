@@ -1,4 +1,22 @@
 """One resolver for check and notification inheritance, including hard stops."""
+from contextvars import ContextVar
+from functools import wraps
+
+_settings = ContextVar("ncm_monitoring_settings", default=None)
+
+
+def monitoring_snapshot(function):
+    """Use one consistent settings snapshot for a background evaluation."""
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        from ..operational_models import AlertSettings
+        token = _settings.set(AlertSettings.objects.filter(pk=1).first() or AlertSettings())
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _settings.reset(token)
+    return wrapped
+
 CHECKS = frozenset({"expiration", "chain", "cryptography", "compliance", "key_reuse", "service", "crl", "ocsp", "bundle"})
 
 
@@ -9,10 +27,12 @@ def effective(*, master=True, default=False, override="inherit"):
 
 
 def enabled(obj, check, *, notifications=False):
-    from ..models_v1 import AlertSettings
+    from ..operational_models import AlertSettings
     from netbox.plugins import get_plugin_config
     config = get_plugin_config("netbox_certificate_manager", "monitoring") or {}
-    settings = AlertSettings.objects.filter(pk=1).first()
+    settings = _settings.get()
+    if settings is None:
+        settings = AlertSettings.objects.filter(pk=1).first()
     defaults = getattr(settings, "monitoring_defaults", {}) or {}
     field = "notification_overrides" if notifications else "monitoring_overrides"
     master = config.get("notifications_enabled" if notifications else "enabled", True)

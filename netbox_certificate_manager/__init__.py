@@ -18,20 +18,13 @@ class NetBoxCertificatesConfig(PluginConfig):
         from .services.events import register_events
         register_events()
 
-        # NetBox 4.5 requires plugin models to be registered explicitly for the
-        # native feature registry (custom fields, tags, journaling, ownership,
-        # custom model actions, etc.). Internal pre-1.0 models are already marked
-        # _netbox_private and have their public permissions disabled by models_v1.
-        from netbox.models.features import model_is_public, register_models
-        public_models = [model for model in self.get_models() if model_is_public(model)]
-        register_models(*public_models)
-
         # 1.0 models are imported by netbox_certificate_manager.models during Django's
         # normal model-loading phase; ready() wires runtime integrations.
         from . import signals  # noqa: F401
-        from . import signals_v1  # noqa: F401
+        from . import relationship_signals  # noqa: F401
         from . import dashboard  # noqa: F401
-        from . import jobs_v1  # noqa: F401
+        from . import jobs  # noqa: F401
+        from .services import settings_audit  # noqa: F401
         from .group_types import register_group_validation
         register_group_validation()
 

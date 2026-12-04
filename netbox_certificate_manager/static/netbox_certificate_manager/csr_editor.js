@@ -43,7 +43,9 @@
       if (focus) input.focus();
     }
 
+    function loadRows() {
     const saved = storage.value;
+    editor.replaceChildren();
     saved.split(/\r?\n/).map(entry => entry.trim()).filter(Boolean).forEach(entry => {
       const separator = entry.indexOf(':');
       const prefix = entry.slice(0, separator).toUpperCase();
@@ -53,6 +55,9 @@
       addRow(typed ? prefix : 'DNS', typed ? entry.slice(separator + 1).trim() : entry);
     });
     if (!editor.children.length) addRow();
+    }
+    loadRows();
+    storage.addEventListener('change', loadRows);
     document.getElementById('san-fallback').hidden = true;
     editor.hidden = false;
     const add = document.getElementById('add-san');

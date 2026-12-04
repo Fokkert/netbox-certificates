@@ -8,7 +8,7 @@ from django.db import DatabaseError, transaction
 
 from ..constants import MAX_UPLOAD_BYTES, MAX_ARCHIVE_FILES, MAX_ARCHIVE_UNCOMPRESSED_BYTES
 from ..models import ArtifactGroup
-from ..models_v1 import Service
+from ..operational_models import Service
 from .backup import BackupError, plugin_models, require_backup_user, resolve, validate_reference, restore_custom_references
 
 

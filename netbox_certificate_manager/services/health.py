@@ -10,13 +10,14 @@ from urllib.parse import urlparse
 from cryptography import x509
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, F
 from django.utils import timezone
 
-from ..choices_v1 import FindingSeverityChoices, FindingStatusChoices
+from ..operational_choices import FindingSeverityChoices, FindingStatusChoices
 from ..models import Bundle, Certificate, CSR, PrivateKey
-from ..models_v1 import HealthFinding, Service
+from ..operational_models import HealthFinding, Service
 from .expiry import certificate_alert_due
+from .monitoring_settings import enabled, monitoring_snapshot
 
 
 ACTIVE = FindingStatusChoices.ACTIVE
@@ -39,6 +40,8 @@ def _stable_fingerprint(code, obj, related=None, evidence=None):
 def check_name(code, category):
     if code.startswith(("CERT_EXPIR", "CERT_NOT_YET")):
         return "expiration"
+    if code.startswith("BUNDLE_"):
+        return "bundle"
     if category == "service":
         return "service"
     if category in {"chain", "relationship"}:
@@ -58,6 +61,7 @@ def _finding(code, category, severity, obj, summary, *, related=None, details=No
         return None
     now = timezone.now()
     fingerprint = _stable_fingerprint(code, obj, related=related, evidence=evidence)
+    previous = HealthFinding.objects.filter(fingerprint=fingerprint).values("severity", "status").first()
     object_type = ContentType.objects.get_for_model(obj, for_concrete_model=False)
     related_type = (
         ContentType.objects.get_for_model(related, for_concrete_model=False)
@@ -86,10 +90,17 @@ def _finding(code, category, severity, obj, summary, *, related=None, details=No
     if finding.status == FindingStatusChoices.RESOLVED:
         finding.status = ACTIVE
         finding.first_detected = now
+    if not created:
+        finding.occurrence_count = F("occurrence_count") + 1
     finding.save()
+    if not created:
+        finding.refresh_from_db(fields=("occurrence_count",))
     if created:
         from .events import emit
         emit("finding_detected",finding)
+    elif previous and (previous["severity"] != severity or previous["status"] != finding.status):
+        from .events import emit
+        emit("finding_changed", finding, outcome=finding.status)
     return finding
 
 
@@ -251,6 +262,8 @@ def _evaluate_checks(settings, certificate):
 
 
 def _verify_parent_signature(cert):
+    if not enabled(cert, "chain"):
+        return
     parent = _value(cert, "parent_certificate", "parent")
     if not parent or not getattr(cert, "material", None) or not getattr(parent, "material", None):
         return None
@@ -266,64 +279,66 @@ def _verify_parent_signature(cert):
 
 
 def _certificate_findings(cert, now, warning_days=90):
-    not_before, not_after = _validity(cert)
-    if not_before and now < not_before:
-        _finding("CERT_NOT_YET_VALID", "validity", FindingSeverityChoices.HIGH, cert, "Certificate is not yet valid.")
-    if not_after:
-        if now >= not_after:
-            _finding("CERT_EXPIRED", "validity", FindingSeverityChoices.CRITICAL, cert, "Certificate has expired.")
-        else:
-            remaining = not_after - now
-            if remaining <= timedelta(days=7):
-                sev = FindingSeverityChoices.HIGH
-            elif remaining <= timedelta(days=30):
-                sev = FindingSeverityChoices.MEDIUM
-            elif remaining <= timedelta(days=warning_days):
-                sev = FindingSeverityChoices.WARNING
-            elif certificate_alert_due(cert, now=now):
-                sev = FindingSeverityChoices.INFO
+    if enabled(cert, "expiration"):
+        not_before, not_after = _validity(cert)
+        if not_before and now < not_before:
+            _finding("CERT_NOT_YET_VALID", "validity", FindingSeverityChoices.HIGH, cert, "Certificate is not yet valid.")
+        if not_after:
+            if now >= not_after:
+                _finding("CERT_EXPIRED", "validity", FindingSeverityChoices.CRITICAL, cert, "Certificate has expired.")
             else:
-                sev = None
-            if sev:
-                _finding(
-                    "CERT_EXPIRING",
-                    "validity",
-                    sev,
-                    cert,
-                    f"Certificate expires in {max(0, remaining.days)} days.",
-                    evidence={"days_remaining": remaining.days},
-                )
+                remaining = not_after - now
+                if remaining <= timedelta(days=7):
+                    sev = FindingSeverityChoices.HIGH
+                elif remaining <= timedelta(days=30):
+                    sev = FindingSeverityChoices.MEDIUM
+                elif remaining <= timedelta(days=warning_days):
+                    sev = FindingSeverityChoices.WARNING
+                elif certificate_alert_due(cert, now=now):
+                    sev = FindingSeverityChoices.INFO
+                else:
+                    sev = None
+                if sev:
+                    _finding(
+                        "CERT_EXPIRING",
+                        "validity",
+                        sev,
+                        cert,
+                        f"Certificate expires in {max(0, remaining.days)} days.",
+                        evidence={"days_remaining": remaining.days},
+                    )
 
-    key_type = _key_type(cert)
-    bits = _key_bits(cert)
-    if "RSA" in key_type and bits and bits < 2048:
-        _finding(
-            "WEAK_RSA_CERTIFICATE",
-            "security",
-            FindingSeverityChoices.HIGH,
-            cert,
-            f"Certificate uses an RSA key of only {bits} bits.",
-            evidence={"bits": bits},
-        )
-    curve = _key_curve(cert)
-    if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
-        _finding(
-            "WEAK_EC_CERTIFICATE",
-            "security",
-            FindingSeverityChoices.HIGH,
-            cert,
-            "Certificate uses an elliptic-curve key below the plugin's modern TLS baseline.",
-            evidence={"curve": curve, "bits": bits},
-        )
-    sig = str(_value(cert, "signature_algorithm", default="") or "").lower()
-    if "sha1" in sig or "md5" in sig:
-        _finding(
-            "WEAK_SIGNATURE_ALGORITHM",
-            "security",
-            FindingSeverityChoices.CRITICAL,
-            cert,
-            f"Certificate uses weak signature algorithm {sig}.",
-        )
+    if enabled(cert, "cryptography"):
+        key_type = _key_type(cert)
+        bits = _key_bits(cert)
+        if "RSA" in key_type and bits and bits < 2048:
+            _finding(
+                "WEAK_RSA_CERTIFICATE",
+                "security",
+                FindingSeverityChoices.HIGH,
+                cert,
+                f"Certificate uses an RSA key of only {bits} bits.",
+                evidence={"bits": bits},
+            )
+        curve = _key_curve(cert)
+        if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
+            _finding(
+                "WEAK_EC_CERTIFICATE",
+                "security",
+                FindingSeverityChoices.HIGH,
+                cert,
+                "Certificate uses an elliptic-curve key below the plugin's modern TLS baseline.",
+                evidence={"curve": curve, "bits": bits},
+            )
+        sig = str(_value(cert, "signature_algorithm", default="") or "").lower()
+        if "sha1" in sig or "md5" in sig:
+            _finding(
+                "WEAK_SIGNATURE_ALGORITHM",
+                "security",
+                FindingSeverityChoices.CRITICAL,
+                cert,
+                f"Certificate uses weak signature algorithm {sig}.",
+            )
 
     parent = _value(cert, "parent_certificate", "parent")
     is_ca = bool(_value(cert, "is_ca", default=False))
@@ -464,6 +479,8 @@ def _duplicate_findings(model, attr, code, category, severity, label):
 
 
 def _bundle_findings(bundle):
+    if not enabled(bundle, "bundle"):
+        return
     cert = _value(bundle, "certificate")
     key = _value(bundle, "private_key")
     csr = _value(bundle, "csr")
@@ -490,36 +507,39 @@ def _bundle_findings(bundle):
 
 
 def _private_key_findings(key, now):
-    key_type = _key_type(key)
-    bits = _key_bits(key)
-    curve = _key_curve(key)
-    if "RSA" in key_type and bits and bits < 2048:
-        _finding(
-            "WEAK_RSA_PRIVATE_KEY",
-            "security",
-            FindingSeverityChoices.CRITICAL,
-            key,
-            f"Private key uses only {bits} RSA bits.",
-            evidence={"bits": bits},
-        )
-    if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
-        _finding(
-            "WEAK_EC_PRIVATE_KEY",
-            "security",
-            FindingSeverityChoices.HIGH,
-            key,
-            "Private key uses an elliptic curve below the plugin's modern TLS baseline.",
-            evidence={"curve": curve, "bits": bits},
-        )
-    if "DSA" in key_type:
-        _finding(
-            "DEPRECATED_DSA_PRIVATE_KEY",
-            "security",
-            FindingSeverityChoices.HIGH,
-            key,
-            "Private key uses DSA, which is unsuitable for modern TLS deployments.",
-        )
+    if enabled(key, "cryptography"):
+        key_type = _key_type(key)
+        bits = _key_bits(key)
+        curve = _key_curve(key)
+        if "RSA" in key_type and bits and bits < 2048:
+            _finding(
+                "WEAK_RSA_PRIVATE_KEY",
+                "security",
+                FindingSeverityChoices.CRITICAL,
+                key,
+                f"Private key uses only {bits} RSA bits.",
+                evidence={"bits": bits},
+            )
+        if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
+            _finding(
+                "WEAK_EC_PRIVATE_KEY",
+                "security",
+                FindingSeverityChoices.HIGH,
+                key,
+                "Private key uses an elliptic curve below the plugin's modern TLS baseline.",
+                evidence={"curve": curve, "bits": bits},
+            )
+        if "DSA" in key_type:
+            _finding(
+                "DEPRECATED_DSA_PRIVATE_KEY",
+                "security",
+                FindingSeverityChoices.HIGH,
+                key,
+                "Private key uses DSA, which is unsuitable for modern TLS deployments.",
+            )
 
+    if not (enabled(key, "key_reuse") or enabled(key, "chain")):
+        return
     public_fingerprint = _public_key_fingerprint(key)
     matching_certificates = list(
         Certificate.objects.filter(public_key_fingerprint=public_fingerprint)
@@ -567,37 +587,40 @@ def _private_key_findings(key, now):
 
 
 def _csr_findings(csr):
-    key_type = _key_type(csr)
-    bits = _key_bits(csr)
-    curve = _key_curve(csr)
-    if "RSA" in key_type and bits and bits < 2048:
-        _finding(
-            "WEAK_RSA_CSR",
-            "security",
-            FindingSeverityChoices.HIGH,
-            csr,
-            f"CSR requests an RSA key of only {bits} bits.",
-            evidence={"bits": bits},
-        )
-    if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
-        _finding(
-            "WEAK_EC_CSR",
-            "security",
-            FindingSeverityChoices.HIGH,
-            csr,
-            "CSR uses an elliptic curve below the plugin's modern TLS baseline.",
-            evidence={"curve": curve, "bits": bits},
-        )
-    signature = str(_value(csr, "signature_algorithm", default="") or "").lower()
-    if "sha1" in signature or "md5" in signature:
-        _finding(
-            "WEAK_CSR_SIGNATURE_ALGORITHM",
-            "security",
-            FindingSeverityChoices.HIGH,
-            csr,
-            f"CSR uses weak signature algorithm {signature}.",
-        )
+    if enabled(csr, "cryptography"):
+        key_type = _key_type(csr)
+        bits = _key_bits(csr)
+        curve = _key_curve(csr)
+        if "RSA" in key_type and bits and bits < 2048:
+            _finding(
+                "WEAK_RSA_CSR",
+                "security",
+                FindingSeverityChoices.HIGH,
+                csr,
+                f"CSR requests an RSA key of only {bits} bits.",
+                evidence={"bits": bits},
+            )
+        if _weak_curve(curve) or (("EC" in key_type or "ECDSA" in key_type) and bits and bits < 256):
+            _finding(
+                "WEAK_EC_CSR",
+                "security",
+                FindingSeverityChoices.HIGH,
+                csr,
+                "CSR uses an elliptic curve below the plugin's modern TLS baseline.",
+                evidence={"curve": curve, "bits": bits},
+            )
+        signature = str(_value(csr, "signature_algorithm", default="") or "").lower()
+        if "sha1" in signature or "md5" in signature:
+            _finding(
+                "WEAK_CSR_SIGNATURE_ALGORITHM",
+                "security",
+                FindingSeverityChoices.HIGH,
+                csr,
+                f"CSR uses weak signature algorithm {signature}.",
+            )
 
+    if not enabled(csr, "chain"):
+        return
     fingerprint = _public_key_fingerprint(csr)
     if not csr.services.exists() and fingerprint:
         matching_key = PrivateKey.objects.filter(public_key_fingerprint=fingerprint).exists()
@@ -613,6 +636,8 @@ def _csr_findings(csr):
 
 
 def _certificate_service_reuse_findings(cert):
+    if not enabled(cert, "service"):
+        return
     if bool(_value(cert, "is_ca", default=False)):
         return
 
@@ -658,7 +683,7 @@ def _certificate_service_reuse_findings(cert):
 
 
 def _service_findings(service):
-    if not service.enabled:
+    if not service.enabled or not any(enabled(service, name) for name in ("service", "chain", "key_reuse")):
         return
     certs = list(service.certificates.all())
     bundles = list(service.bundles.select_related("certificate", "private_key", "csr"))
@@ -796,16 +821,23 @@ def _live_service_findings(service, settings):
 
 
 @capture_checks
+@monitoring_snapshot
 @transaction.atomic
 def refresh_health_findings():
+    from netbox.plugins import get_plugin_config
+    config=get_plugin_config("netbox_certificate_manager","monitoring") or {}
+    if not config.get("enabled",True):
+        return {"active":HealthFinding.objects.filter(status=ACTIVE).count(),
+                "total":HealthFinding.objects.count(),"skipped":"monitoring_disabled"}
     started = timezone.now()
     now = timezone.now()
 
-    from ..models_v1 import AlertSettings
+    from ..operational_models import AlertSettings
     settings = AlertSettings.objects.first() or AlertSettings()
     from .linker import resolve_certificate_parent
     for cert in Certificate.objects.all():
-        resolve_certificate_parent(cert)
+        if enabled(cert, "chain"):
+            resolve_certificate_parent(cert)
         _certificate_findings(cert, now, warning_days=settings.expiration_warning_days)
         _certificate_service_reuse_findings(cert)
     for key in PrivateKey.objects.all():
@@ -822,6 +854,8 @@ def refresh_health_findings():
 
     for model in (Certificate, CSR):
         for artifact in model.objects.all().iterator(chunk_size=200):
+            if not enabled(artifact, "compliance"):
+                continue
             violations = _evaluate_checks(settings, artifact)
             if violations:
                 _finding("CERTIFICATE_SETTINGS_VIOLATION", "configuration", FindingSeverityChoices.HIGH,
@@ -875,6 +909,8 @@ def refresh_health_findings():
             continue
         finding.status = FindingStatusChoices.RESOLVED
         finding.save(update_fields=("status","resolved_at"))
+        from .events import emit
+        emit("finding_changed",finding,outcome="resolved")
 
     return {
         "active": HealthFinding.objects.filter(status=FindingStatusChoices.ACTIVE).count(),

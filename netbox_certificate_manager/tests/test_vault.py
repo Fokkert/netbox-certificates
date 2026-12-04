@@ -10,7 +10,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from netbox_certificate_manager.api.preferences import PreferencesAPIView
 from netbox_certificate_manager.models import Certificate
-from netbox_certificate_manager.models_v1 import AlertSettings, HealthFinding, Service
+from netbox_certificate_manager.operational_models import AlertSettings, HealthFinding, Service
 
 
 class VaultTests(TestCase):

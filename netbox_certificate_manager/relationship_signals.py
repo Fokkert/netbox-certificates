@@ -12,7 +12,17 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from .models import ArtifactLink as LegacyArtifactLink
-from .models_v1 import ObjectLink
+from .operational_models import ObjectLink
+
+
+@receiver(post_save, sender=ObjectLink)
+def relationship_event(sender, instance, **kwargs):
+    if not kwargs.get("raw"):
+        from .services.events import emit
+        from netbox.context import current_request
+        request = current_request.get()
+        user = getattr(request, "user", None)
+        emit("relationship_changed", instance, user=user if getattr(user, "is_authenticated", False) else None)
 
 
 LEGACY_PUBLIC_MODELS = {

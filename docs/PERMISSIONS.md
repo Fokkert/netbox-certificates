@@ -70,7 +70,7 @@ Alert settings and settings test endpoints are superuser-only. API writes, healt
 
 ## Changes in 1.2.0
 
-CertificatePolicy is retired. Migration 0022 removes its permission objects, and migration 0031 deletes its model and relationships; REST, GraphQL, search, and public policy editors no longer expose it. Global certificate checks use the existing superuser-only Alert Configuration UI/API.
+There is no CertificatePolicy model. Global certificate settings remain superuser-only.
 
 Grant `netbox_certificate_manager.use_privatekey` (Additional action `use` on Private Key) to permit signing CSRs using a stored key. Both use and view constraints apply before decryption. This permission does not permit downloading a key. CSR generation also requires CSR add permission, Private Key add permission only when creating a key, and add/change permission for the matching Bundle. Generated objects are checked against add constraints within the transaction.
 

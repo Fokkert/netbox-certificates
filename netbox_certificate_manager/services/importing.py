@@ -70,7 +70,6 @@ def _create(parsed, filename, owner=None):
     if parsed.kind == "csr":
         return _validated_create(CSR, material=parsed.data.decode("ascii"), **common, **metadata)
     if parsed.kind == "private_key":
-        metadata.pop("curve", None)
         return _validated_create(PrivateKey, encrypted_material=encrypt_private_key(parsed.data), **common, **metadata)
     raise ArtifactImportError(f"Unsupported artifact kind: {parsed.kind}")
 

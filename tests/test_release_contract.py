@@ -39,20 +39,20 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_models_are_integrated_into_normal_django_model_import(self):
         models = self.read("netbox_certificate_manager/models.py")
-        self.assertIn("from .models_v1 import", models)
+        self.assertIn("from .operational_models import", models)
         self.assertIn("CertificateTemplate", models)
         self.assertNotIn("netbox_certificates.", models)
 
     def test_old_public_models_are_private_in_1_0(self):
-        models = self.read("netbox_certificate_manager/models_v1.py")
+        models = self.read("netbox_certificate_manager/operational_models.py")
         self.assertIn("ArtifactLink._netbox_private = True", models)
         self.assertNotIn("_InternalCertificateAuthority", models)
 
     def test_graphql_omits_private_key_and_alert_secrets(self):
         graphql = self.read("netbox_certificate_manager/graphql.py")
         self.assertIn("def _safe_fields(model):", graphql)
-        self.assertIn("@strawberry_django.type(PrivateKey, fields=_safe_fields(PrivateKey))", graphql)
-        self.assertIn("@strawberry_django.type(AlertChannel, fields=_safe_fields(AlertChannel))", graphql)
+        self.assertIn('name="NCMPrivateKey"', graphql)
+        self.assertIn('name="NCMAlertChannel"', graphql)
         for sensitive_name in (
             '"material"',
             '"encrypted_material"',

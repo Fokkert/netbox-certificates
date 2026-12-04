@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from netbox_certificate_manager.services.alerts_v1 import dispatch_alerts
+from netbox_certificate_manager.services.alerts import dispatch_alerts
 
 
 class Command(BaseCommand):

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS_FILE = ROOT / "netbox_certificate_manager" / "models_v1.py"
+MODELS_FILE = ROOT / "netbox_certificate_manager" / "operational_models.py"
 MIGRATIONS_DIR = ROOT / "netbox_certificate_manager" / "migrations"
 EXPECTED_RELATED_NAME = "netbox_certificate_manager_service_tagged+"
 

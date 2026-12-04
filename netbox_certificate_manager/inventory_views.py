@@ -9,7 +9,7 @@ from utilities.views import register_model_view, ViewTab
 from netbox.views.generic import ObjectChangeLogView, ObjectJournalView
 from .models import CertificateAuthority, CertificateTemplate, Certificate, CSR
 from .tables import CertificateTable, CSRTable
-from .views_v1 import V1ObjectView
+from .operational_views import V1ObjectView
 
 class CertificateAuthorityForm(PrimaryModelForm):
     fieldsets = (FieldSet(*('name', 'authority_type', 'status', 'organization', 'issuer_dn', 'website', 'enrollment_url', 'management_url', 'crl_urls', 'ocsp_urls', 'tenant', 'owner', 'description', 'comments', 'tags'), name="CertificateAuthority"),)
@@ -48,11 +48,9 @@ class CertificateAuthorityEditView(generic.ObjectEditView):
 class CertificateAuthorityDeleteView(generic.ObjectDeleteView):
     queryset = CertificateAuthority.objects.all()
 
-@register_model_view(CertificateAuthority, "changelog")
 class CertificateAuthorityChangelogView(ObjectChangeLogView):
     queryset = CertificateAuthority.objects.all()
 
-@register_model_view(CertificateAuthority, "journal")
 class CertificateAuthorityJournalView(ObjectJournalView):
     queryset = CertificateAuthority.objects.all()
 
@@ -93,11 +91,9 @@ class CertificateTemplateEditView(generic.ObjectEditView):
 class CertificateTemplateDeleteView(generic.ObjectDeleteView):
     queryset = CertificateTemplate.objects.all()
 
-@register_model_view(CertificateTemplate, "changelog")
 class CertificateTemplateChangelogView(ObjectChangeLogView):
     queryset = CertificateTemplate.objects.all()
 
-@register_model_view(CertificateTemplate, "journal")
 class CertificateTemplateJournalView(ObjectJournalView):
     queryset = CertificateTemplate.objects.all()
 

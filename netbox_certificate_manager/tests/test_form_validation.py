@@ -4,9 +4,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from netbox_certificate_manager.forms_v1 import AlertChannelForm, ObjectLinkForm, ServiceForm
+from netbox_certificate_manager.operational_forms import AlertChannelForm, ObjectLinkForm, ServiceForm
 from netbox_certificate_manager.models import ArtifactGroup
-from netbox_certificate_manager.models_v1 import Service
+from netbox_certificate_manager.operational_models import Service
 
 
 class ModelFormValidationTests(TestCase):
@@ -55,12 +55,12 @@ class ModelFormValidationTests(TestCase):
     def test_service_metadata_removed_from_current_interfaces(self):
         import json
         from django.core.serializers.json import DjangoJSONEncoder
-        from netbox_certificate_manager.api.v1_serializers import ServiceSerializer
-        from netbox_certificate_manager.export_v1 import serialize_object
-        from netbox_certificate_manager.filtersets_v1 import ServiceFilterSet
-        from netbox_certificate_manager.forms_v1 import ServiceBulkEditForm, ServiceFilterForm
+        from netbox_certificate_manager.api.inventory_serializers import ServiceSerializer
+        from netbox_certificate_manager.metadata_export import serialize_object
+        from netbox_certificate_manager.operational_filtersets import ServiceFilterSet
+        from netbox_certificate_manager.operational_forms import ServiceBulkEditForm, ServiceFilterForm
         from netbox_certificate_manager.services.metadata_import import import_metadata
-        from netbox_certificate_manager.tables_v1 import ServiceTable
+        from netbox_certificate_manager.operational_tables import ServiceTable
 
         service = Service.objects.create(name="Metadata removal", deployment="Nginx", hostname="example.test")
         self.assertNotIn("deployment_metadata", ServiceSerializer().fields)

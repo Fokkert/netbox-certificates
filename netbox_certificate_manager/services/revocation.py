@@ -187,7 +187,7 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
     from ..activity import RevocationCheckRecord
     from ..models import Certificate
     from .monitoring_settings import enabled
-    from .health_v1 import _finding
+    from .health import _finding
     results = []
     for method in methods:
         if method not in {"crl", "ocsp"}:
@@ -205,9 +205,12 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
             if not urls:
                 raise VerificationError("missing_endpoint")
             failure = None
+            verified_unknown = None
             for url in list(dict.fromkeys(urls))[:3]:
                 try:
                     result,evidence = fetch_verified(method,url,cert,issuer)
+                    if result == "unknown":
+                        verified_unknown = evidence
                     failure = None
                     if result in {"good", "revoked"}:
                         break
@@ -216,7 +219,10 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
                 except Exception as exc:
                     failure = exc
             if failure is not None:
-                raise failure
+                if verified_unknown is not None:
+                    result, evidence = "unknown", verified_unknown
+                else:
+                    raise failure
         except CheckInProgress:
             results.append({"method":method,"result":"skipped","reason":"already_running"})
             continue
@@ -238,7 +244,7 @@ def check(certificate, *, actor="system", methods=("crl", "ocsp")):
                 _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
             else:
                 from django.contrib.contenttypes.models import ContentType
-                from ..models_v1 import HealthFinding
+                from ..operational_models import HealthFinding
                 HealthFinding.objects.filter(object_type=ContentType.objects.get_for_model(current),
                     object_id=current.pk,category="revocation",evidence__method=method
                     ).exclude(code="CERT_REVOCATION_REVOKED").exclude(status="resolved").update(

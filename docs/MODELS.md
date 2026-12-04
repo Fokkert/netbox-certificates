@@ -1,58 +1,33 @@
-# Data Model
+# Inventory and operational models
 
-```text
-ArtifactGroup
-  ├─ child Groups
-  ├─ Services
-  ├─ Certificates
-  ├─ Private Keys
-  ├─ CSRs
-  └─ Bundles
+| Model | Purpose |
+|---|---|
+| Certificate | Immutable X.509 certificate; calculated validity and separately managed lifecycle |
+| CertificateAuthority | Manually managed logical organization/issuer record |
+| PrivateKey | Encrypted real key material, public identity, algorithm/curve and operational status |
+| CSR | Immutable request, parsed extensions, originating template and preferred authority |
+| CertificateTemplate | Optional validated generation defaults and preferred authority |
+| Bundle | Stable certificate/request identity with matching key, CSR and chain members |
+| ArtifactGroup | Typed group hierarchy with native flat list and membership controls |
+| Service | Explicit artifact assignments and opt-in per-endpoint certificate observations |
+| HealthFinding | Persistent issue, evidence, status, scope and detection/recovery timestamps |
+| AlertRule/AlertChannel/AlertEvent | Notification matching, encrypted transports and delivery history |
+| ObjectLink | In-context relationships and API management; no standalone inventory page |
 
-Service
-  ├─ Certificates
-  ├─ Private Keys
-  ├─ CSRs
-  └─ Bundles
+Certificate, PrivateKey, CSR and Service have nullable native Contact and ContactGroup
+references labelled Requested. Clearing or deleting a contact does not delete inventory.
+Logical CAs survive deletion of their associated certificate records. Automatic CA
+association uses locally verified certificate signatures; ambiguous results stay unassigned.
 
-Certificate
-  ├─ parent/issuer relationships
-  ├─ resolved root identity
-  └─ Services
+Certificates sharing an SPKI retain distinct bundles. Partial bundles fill missing
+compatible members without replacing an earlier certificate or preserved archive.
+Issuer material is never retrieved through AIA. Passive renewal inference is disabled.
 
-ObjectLink
-  ├─ source ContentType + object ID
-  └─ target ContentType + object ID
+Parsed certificate/CSR material and public-key metadata are read-only. Private key,
+archive and channel secrets use the same Fernet keyring. Material is absent from
+ordinary API/GraphQL responses and native snapshots. Exports retain separate permissions.
 
-HealthFinding
-  ├─ affected ContentType + object ID
-  └─ optional related ContentType + object ID
-
-AlertRule
-  ├─ Alert Channels
-  ├─ Services
-  └─ Groups
-
-AlertEvent
-  ├─ Alert Rule
-  ├─ Alert Channel
-  └─ Health Finding
-```
-
-Generic object references use Django ContentType and GenericForeignKey. Public ObjectLink endpoints are restricted to public NetBox/plugin models.
-
-Certificate `alert_trigger` defaults to `1`; `trigger_unit` defaults to `month`. They are a pair, can be cleared together, and control expiration alerts. The private `AlertSettings` singleton references the configured rule and email/webhook channels. `AlertRule.expiration_days` was removed in migration 0031. Groups support direct artifact and Service membership in both their editor and REST API.
-
-AlertSettings stores the five global certificate check fields introduced in 1.2.0. Migration 0031 removes the retired CertificatePolicy model and assignments, along with the legacy ExpiryAlertConfiguration and ExpiryAlertEvent models. Private Key has a scoped `use` action for CSR signing. Migration 0032 removes Service deployment metadata and its saved JSON values; other Service fields and relationships are preserved.
-
-## 1.3.0 derived fields and Preferences
-
-AlertSettings also stores seven operational preferences and two last-success timestamps; it remains private. Migration 0023 adds these fields and marks parsed formats/statuses and Certificate/Bundle cryptographic relationships non-editable. Names and organizational metadata stay editable. Certificate/CSR/key material is immutable after creation through UI/API; renewal imports create new inventory objects and infer Supersedes.
-
-Canonical serializers now cover all public models, so NetBox can serialize individual and cascaded deletes without an HTTP request. Deleting an artifact, Group, or Service removes its generic ObjectLinks. Certificate bulk deletion schedules one post-commit authority/renewal reconciliation per transaction.
-
-The legacy link adapter maps `relation`, `origin`, `active`, and `note` explicitly. Migration 0023 repairs existing mirrors and disables unverified historic manual cryptographic claims.
-
-## Operational history
-
-Private `ServiceCheckRecord` and `PrivateKeyAccessRecord` models record attempts and authenticated-request key decryptions. They use scalar identifiers and name snapshots, so deleting inventory does not cascade-delete history or invoke NetBox object serializers. Service history is pruned after 90 days during health scans; private-key access history has no automatic deletion. Neither model is exposed through generic CRUD or GraphQL.
+Private settings and history tables record service checks, revocation checks,
+sensitive accesses and administrative changes. Settings audit stores changed field
+names, not values. Service/revocation cleanup is bounded; zero retention days means
+retain indefinitely. Key-access/settings audit is retained independently.

@@ -3,7 +3,7 @@
 import django.db.models.deletion
 import django.utils.timezone
 import netbox.models.deletion
-import netbox_certificate_manager.models_v1
+import netbox_certificate_manager.operational_models
 import taggit.managers
 import utilities.json
 from django.db import migrations, models
@@ -152,7 +152,7 @@ class Migration(migrations.Migration):
                 ('finding_codes', models.JSONField(blank=True, default=list)),
                 ('categories', models.JSONField(blank=True, default=list)),
                 ('severities', models.JSONField(blank=True, default=list)),
-                ('statuses', models.JSONField(blank=True, default=netbox_certificate_manager.models_v1.default_alert_statuses)),
+                ('statuses', models.JSONField(blank=True, default=netbox_certificate_manager.operational_models.default_alert_statuses)),
                 ('object_types', models.JSONField(blank=True, default=list)),
                 ('tag_names', models.JSONField(blank=True, default=list)),
                 ('owner_ids', models.JSONField(blank=True, default=list)),

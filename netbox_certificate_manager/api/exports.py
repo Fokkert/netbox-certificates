@@ -6,7 +6,7 @@ from rest_framework.exceptions import MethodNotAllowed, ValidationError
 from rest_framework.permissions import IsAuthenticated
 
 from ..bulk_export import BulkMaterialExportView
-from ..export_v1 import MetadataArchiveExportView
+from ..metadata_export import MetadataArchiveExportView
 from ..services.pkcs12_export import PFXExportError
 from .views import _require_sensitive_token
 

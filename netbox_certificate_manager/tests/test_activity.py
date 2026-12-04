@@ -14,10 +14,10 @@ from netbox_certificate_manager.api.activity import ActivityAPIView
 from netbox_certificate_manager.dashboard_activity import activity_summary
 from netbox_certificate_manager.middleware import KeyAccessAuditMiddleware
 from netbox_certificate_manager.models import Certificate, PrivateKey, Service
-from netbox_certificate_manager.models_v1 import AlertSettings
+from netbox_certificate_manager.operational_models import AlertSettings
 from netbox_certificate_manager.services.activity import capture_checks, record_check
 from netbox_certificate_manager.services.encryption import decrypt_private_key, encrypt_private_key, PrivateKeyEncryptionError
-from netbox_certificate_manager.services.health_v1 import _live_service_findings
+from netbox_certificate_manager.services.health import _live_service_findings
 
 
 class ActivityTests(TestCase):

@@ -10,7 +10,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from netbox_certificate_manager.api.alert_settings import AlertSettingsAPIView
 from netbox_certificate_manager.api.preferences import PreferencesAPIView
-from netbox_certificate_manager.models_v1 import AlertSettings, AlertRule
+from netbox_certificate_manager.operational_models import AlertSettings, AlertRule
 
 
 class DashboardRevisionTests(TestCase):

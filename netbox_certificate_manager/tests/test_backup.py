@@ -12,13 +12,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from netbox_certificate_manager.export_v1 import serialize_object
+from netbox_certificate_manager.metadata_export import serialize_object
 from netbox_certificate_manager.models import ArtifactGroup, Certificate, PrivateKey, Bundle
-from netbox_certificate_manager.models_v1 import Service, AlertChannel, AlertRule, AlertSettings, AlertEvent, HealthFinding, ObjectLink
-from netbox_certificate_manager.services.health_v1 import _finding, _stable_fingerprint
+from netbox_certificate_manager.operational_models import Service, AlertChannel, AlertRule, AlertSettings, AlertEvent, HealthFinding, ObjectLink
+from netbox_certificate_manager.services.health import _finding, _stable_fingerprint
 from netbox_certificate_manager.services.encryption import decrypt_private_key
 from netbox_certificate_manager.services.metadata_import import import_metadata
-from netbox_certificate_manager.services.secret_v1 import encrypt_text, decrypt_text
+from netbox_certificate_manager.services.encryption import encrypt_text, decrypt_text
 from netbox_certificate_manager.services.unified_import import import_objects, UploadItem
 from . import test_revision_140
 

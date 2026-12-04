@@ -15,15 +15,15 @@ from django.utils import timezone
 
 from netbox_certificate_manager.alert_settings import AlertSettingsForm
 from netbox_certificate_manager.api.base_serializers import ArtifactGroupSerializer
-from netbox_certificate_manager.api.v1_serializers import ServiceSerializer
+from netbox_certificate_manager.api.inventory_serializers import ServiceSerializer
 from netbox_certificate_manager.models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
-from netbox_certificate_manager.models_v1 import AlertChannel, AlertEvent, AlertRule, Service
-from netbox_certificate_manager.services.alerts_v1 import dispatch_alerts
-from netbox_certificate_manager.services.health_v1 import _finding
+from netbox_certificate_manager.operational_models import AlertChannel, AlertEvent, AlertRule, Service
+from netbox_certificate_manager.services.alerts import dispatch_alerts
+from netbox_certificate_manager.services.health import _finding
 from netbox_certificate_manager.services.naming import identity_name
 from netbox_certificate_manager.services.unified_import import UploadItem, import_objects
 from netbox_certificate_manager.tables import BundleTable, CertificateTable, CSRTable, PrivateKeyTable
-from netbox_certificate_manager.tables_v1 import ServiceTable
+from netbox_certificate_manager.operational_tables import ServiceTable
 
 
 class Revision140Tests(TestCase):
@@ -177,20 +177,20 @@ class Revision140Tests(TestCase):
         channel = AlertChannel.objects.create(name="Test only", channel_type="email")
         rule.channels.add(channel)
         finding = _finding("TEST_REPEAT", "service", "warning", service, "Problem", evidence={"days": 20})
-        with patch("netbox_certificate_manager.services.alerts_v1._deliver") as deliver:
+        with patch("netbox_certificate_manager.services.alerts._deliver") as deliver:
             self.assertEqual(dispatch_alerts([rule.pk])["delivered"], 1)
             original = finding.first_detected
             for day in range(1, 7):
-                with patch("netbox_certificate_manager.services.alerts_v1.timezone.now", return_value=original + timedelta(days=day)):
+                with patch("netbox_certificate_manager.services.alerts.timezone.now", return_value=original + timedelta(days=day)):
                     updated = _finding("TEST_REPEAT", "service", "warning", service, "Problem", evidence={"days": 20 - day})
                     self.assertEqual(updated.pk, finding.pk)
                     self.assertEqual(updated.first_detected, original)
                     self.assertEqual(dispatch_alerts([rule.pk])["delivered"], 0)
-            with patch("netbox_certificate_manager.services.alerts_v1.timezone.now", return_value=original + timedelta(days=8)):
+            with patch("netbox_certificate_manager.services.alerts.timezone.now", return_value=original + timedelta(days=8)):
                 self.assertEqual(dispatch_alerts([rule.pk])["delivered"], 1)
             rule.repeat_minutes = 0
             rule.save()
-            with patch("netbox_certificate_manager.services.alerts_v1.timezone.now", return_value=original + timedelta(days=90)):
+            with patch("netbox_certificate_manager.services.alerts.timezone.now", return_value=original + timedelta(days=90)):
                 self.assertEqual(dispatch_alerts([rule.pk])["delivered"], 0)
             self.assertEqual(deliver.call_count, 2)
         self.assertEqual(AlertEvent.objects.filter(status="delivered").count(), 2)

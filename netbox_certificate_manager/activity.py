@@ -48,3 +48,15 @@ class RevocationCheckRecord(models.Model):
     class Meta:
         ordering = ("-created", "-pk")
         default_permissions = ()
+
+
+class SettingsAuditRecord(models.Model):
+    _netbox_private = True
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    actor = models.CharField(max_length=150, default="system")
+    changed_fields = models.JSONField(default=list)
+    result = models.CharField(max_length=16, default="success")
+
+    class Meta:
+        ordering = ("-created", "-pk")
+        default_permissions = ()

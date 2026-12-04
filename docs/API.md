@@ -216,7 +216,6 @@ Service create/update, detail, filtering, and export support `certificate_check_
 
 ## 1.8.0 changes
 
-`service_checks_enabled` moved from `preferences/` to `alert-settings/`. It retains its existing saved value and remains superuser-only. Preferences rejects writes to that moved field with HTTP 400. The managed alert settings category choices no longer include `security`; migration 0030 removes it from the managed rule without broadening security-only rules. Inventory endpoints remain available; retired full-backup endpoints were removed in 1.9.0. The standalone backup UI is removed; Dashboard's canonical UI URL is `/plugins/certificates/dashboard/`, and the retired `/vault/` redirect is removed in 1.9.0.
 
 ## Activity history (1.9.0)
 
@@ -225,3 +224,17 @@ Service create/update, detail, filtering, and export support `certificate_check_
 ## Service field removal (1.9.1)
 
 `deployment_metadata` is removed from Service responses, schema, table columns, exports, and filters. Remove this field from API clients. `deployment` remains available. Older Service metadata exports can still restore supported properties and relationships; their removed deployment metadata is not restored.
+
+## Independent plugin additions
+
+`certificate-authorities/` manages logical CAs; `certificate-templates/` manages CSR
+defaults. Neither endpoint stores private credentials. Certificate responses include
+`validity`, `lifecycle`, parsed metadata and revocation evidence. Requested contact
+references and monitoring/notification overrides are writable on applicable inventory.
+Use `POST certificates/{id}/check-revocation/` with a write-enabled token and the
+scoped check-revocation permission. Disabled checks return disabled without networking.
+
+Channel retry fields are `retry_attempts` and `retry_backoff_seconds`; alert history
+includes read-only `attempt_count` and `last_attempted_at`. Mattermost credentials
+are write-only. Native background API mutations are disabled to prevent material
+from being persisted in queued request bodies.

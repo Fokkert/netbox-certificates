@@ -10,11 +10,22 @@ from ..activity import ServiceCheckRecord, RevocationCheckRecord
 _checks = ContextVar("nbcert_check_records", default=None)
 
 
+def _emit_checks(records):
+    from ..operational_models import Service
+    from .events import emit
+    services = Service.objects.in_bulk({record.service_id for record in records})
+    for record in records:
+        service = services.get(record.service_id)
+        if service is not None:
+            emit("service_checked", service, outcome=record.result)
+
+
 def record_check(**values):
     record = ServiceCheckRecord(**values)
     pending = _checks.get()
     if pending is None:
         record.save()
+        _emit_checks([record])
     else:
         pending.append(record)
 
@@ -30,12 +41,13 @@ def capture_checks(function):
             _checks.reset(token)
             if records:
                 ServiceCheckRecord.objects.bulk_create(records)
+                _emit_checks(records)
     return wrapped
 
 
 def prune_history(batch_size=1000):
     """Bound each cleanup transaction; zero days explicitly retains all records."""
-    from ..models_v1 import AlertSettings
+    from ..operational_models import AlertSettings
     config = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
     deleted = {}
     for model, days in ((ServiceCheckRecord, config.service_retention_days),

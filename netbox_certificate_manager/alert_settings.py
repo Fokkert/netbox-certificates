@@ -13,10 +13,10 @@ from django.views import View
 from .labels import AcronymFormMixin
 from .constants import WEBHOOK_METHOD_CHOICES
 from .validation import OptionalObjectJSONField, validate_hostname, validate_endpoint_url, validate_headers
-from .choices_v1 import FindingSeverityChoices
-from .forms_v1 import LineListField
-from .models_v1 import AlertChannel, AlertEvent, AlertRule, AlertSettings
-from .services.secret_v1 import SecretConfigurationError, encrypt_text, encrypt_json
+from .operational_choices import FindingSeverityChoices
+from .operational_forms import LineListField
+from .operational_models import AlertChannel, AlertEvent, AlertRule, AlertSettings
+from .services.encryption import SecretConfigurationError, encrypt_text, encrypt_json
 
 
 class AlertSettingsForm(AcronymFormMixin, forms.Form):
@@ -215,7 +215,7 @@ class AlertSettingsView(LoginRequiredMixin, View):
             else:
                 messages.success(request, "Alert settings saved.")
                 if test_method:
-                    from .services.alerts_v1 import send_test_channel
+                    from .services.alerts import send_test_channel
                     channel = config.email_channel if test_method == "email" else config.webhook_channel
                     try:
                         send_test_channel(channel)

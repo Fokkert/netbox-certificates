@@ -7,7 +7,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.views import View
 
-from .models_v1 import AlertSettings
+from .operational_models import AlertSettings
 
 
 PREFERENCE_FIELDS = (

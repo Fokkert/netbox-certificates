@@ -36,7 +36,7 @@ class BulkOperationsContractTests(unittest.TestCase):
 
     def test_multi_file_exports_have_manifest_and_checksums(self):
         exporter = self.read("netbox_certificate_manager/bulk_export.py")
-        metadata = self.read("netbox_certificate_manager/export_v1.py")
+        metadata = self.read("netbox_certificate_manager/metadata_export.py")
         for text in (exporter, metadata):
             self.assertIn('"manifest.json"', text)
             self.assertIn("sha256", text.lower())
@@ -49,7 +49,7 @@ class BulkOperationsContractTests(unittest.TestCase):
         self.assertIn('response["X-Content-Type-Options"] = "nosniff"', exporter)
 
     def test_new_lists_use_native_bulk_capable_generic_views(self):
-        views = self.read("netbox_certificate_manager/views_v1.py")
+        views = self.read("netbox_certificate_manager/operational_views.py")
         for view_name in (
             "ServiceBulkEditView",
             "ServiceBulkDeleteView",

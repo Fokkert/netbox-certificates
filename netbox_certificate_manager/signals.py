@@ -5,7 +5,7 @@ from django.db.models.signals import m2m_changed, post_delete
 from django.dispatch import receiver
 from .choices import BundleStatusChoices
 from .models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CSR, PrivateKey
-from .models_v1 import ObjectLink, Service
+from .operational_models import ObjectLink, Service
 
 
 @receiver(post_delete, sender=Certificate)

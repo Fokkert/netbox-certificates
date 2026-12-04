@@ -1,5 +1,5 @@
 from .new_inventory import CertificateAuthorityViewSet, CertificateTemplateViewSet
-from .v1_views import (
+from .inventory_views import (
     ArtifactGroupViewSet,
     BundleViewSet,
     CertificateViewSet,

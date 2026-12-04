@@ -15,7 +15,7 @@ from netbox_certificate_manager.version import __version__
 from .bulk_export import EXPORT_CONFIG, _bundle_members, _material_for_object, _object_manifest, _secure_file_response, _write_member
 from .empty_exports import empty_export_response
 from .export_names import unique_bundle_directory
-from .export_v1 import CONFIG, serialize_object
+from .metadata_export import CONFIG, serialize_object
 from .permissions import action_queryset, require_action_permission
 
 

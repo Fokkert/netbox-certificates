@@ -25,6 +25,12 @@ def payload(channel, event):
         attachment["fields"].append({"title": "Object", "value": escape(obj["display"]), "short": True})
     if finding.get("status"):
         attachment["fields"].append({"title": "Status", "value": escape(finding["status"]), "short": True})
+    for name,value in event.get("notification_fields",[])[:8]:
+        if value not in (None,""):
+            attachment["fields"].append({"title":escape(name),"value":escape(value),"short":True})
+    url=obj.get("url","")
+    if urlsplit(url).scheme in {"http","https"}:
+        attachment["title_link"]=url
     return {"channel_id": channel.mattermost_channel_id, "message": channel.mattermost_mentions or "", "props": {"attachments": [attachment]}}
 
 

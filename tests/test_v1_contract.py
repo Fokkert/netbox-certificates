@@ -9,7 +9,7 @@ class VersionOneFeatureContracts(unittest.TestCase):
         return (ROOT / relative).read_text(encoding="utf-8")
 
     def test_service_is_first_class_and_many_to_many(self):
-        models = self.read("netbox_certificate_manager/models_v1.py")
+        models = self.read("netbox_certificate_manager/operational_models.py")
         self.assertIn("class Service(RequestedModel, MonitoringModel, PrimaryModel):", models)
         self.assertIn("deployment = models.CharField(", models)
         self.assertNotIn("class Deployment(", models)
@@ -17,8 +17,8 @@ class VersionOneFeatureContracts(unittest.TestCase):
             self.assertIn(f"{relation} = models.ManyToManyField(", models)
 
     def test_service_deployment_allows_presets_and_custom_values(self):
-        models = self.read("netbox_certificate_manager/models_v1.py")
-        forms = self.read("netbox_certificate_manager/forms_v1.py")
+        models = self.read("netbox_certificate_manager/operational_models.py")
+        forms = self.read("netbox_certificate_manager/operational_forms.py")
         self.assertIn('default="Generic TLS Endpoint"', models)
         self.assertIn("class DeploymentTextInput", forms)
         self.assertIn('"Nginx"', forms)
@@ -26,7 +26,7 @@ class VersionOneFeatureContracts(unittest.TestCase):
         self.assertIn("custom_deployment = forms.CharField", forms)
 
     def test_generic_object_links_are_many_object_capable(self):
-        models = self.read("netbox_certificate_manager/models_v1.py")
+        models = self.read("netbox_certificate_manager/operational_models.py")
         self.assertIn("class ObjectLink(PrimaryModel):", models)
         self.assertIn("GenericForeignKey", models)
         self.assertIn("source_type = models.ForeignKey(", models)
@@ -46,14 +46,14 @@ class VersionOneFeatureContracts(unittest.TestCase):
         self.assertIn("ObjectLinksExtension", extensions)
         self.assertIn("ServiceAssignmentsExtension", extensions)
 
-    def test_ca_page_and_api_use_actual_ca_certificates(self):
-        views = self.read("netbox_certificate_manager/views_v1.py")
-        api = self.read("netbox_certificate_manager/api/v1_views.py")
-        self.assertIn('reverse("plugins:netbox_certificate_manager:certificate_list") + "?is_ca=true"', views)
+    def test_logical_ca_inventory_is_separate_from_ca_certificates(self):
+        views = self.read("netbox_certificate_manager/operational_views.py")
+        api = self.read("netbox_certificate_manager/api/inventory_views.py")
+        self.assertIn('reverse("plugins:netbox_certificate_manager:certificateauthority_list")', views)
         self.assertIn("Certificate.objects.filter(is_ca=True)", api)
 
     def test_health_engine_covers_requested_problem_classes(self):
-        health = self.read("netbox_certificate_manager/services/health_v1.py")
+        health = self.read("netbox_certificate_manager/services/health.py")
         for code in (
             "CERT_EXPIRED",
             "AMBIGUOUS_ISSUER",
@@ -73,7 +73,7 @@ class VersionOneFeatureContracts(unittest.TestCase):
         self.assertIn("verify_directly_issued_by", health)
 
     def test_alerts_are_generic_and_secrets_are_encrypted(self):
-        models = (ROOT / "netbox_certificate_manager/models_v1.py").read_text()
+        models = (ROOT / "netbox_certificate_manager/operational_models.py").read_text()
         encryption = (ROOT / "netbox_certificate_manager/services/encryption.py").read_text()
         for name in ("AlertChannel", "AlertRule", "AlertEvent"):
             self.assertIn("class " + name, models)
@@ -116,11 +116,11 @@ class VersionOneFeatureContracts(unittest.TestCase):
 
     def test_plugin_registers_public_models_at_ready_time(self):
         config = self.read("netbox_certificate_manager/__init__.py")
-        self.assertIn("model_is_public", config)
-        self.assertIn("register_models", config)
+        self.assertIn("super().ready()", config)
+        self.assertNotIn("register_models(", config)
 
     def test_v1_wrappers_keep_legacy_filter_forms_and_add_relationship_filters(self):
-        views = self.read("netbox_certificate_manager/views_v1.py")
+        views = self.read("netbox_certificate_manager/operational_views.py")
         for name in (
             "CertificateListView",
             "PrivateKeyListView",
@@ -141,8 +141,8 @@ class VersionOneFeatureContracts(unittest.TestCase):
         self.assertIn('"manifest.json"', exporter)
 
     def test_object_links_require_public_netbox_models(self):
-        models = self.read("netbox_certificate_manager/models_v1.py")
-        api = self.read("netbox_certificate_manager/api/v1_serializers.py")
+        models = self.read("netbox_certificate_manager/operational_models.py")
+        api = self.read("netbox_certificate_manager/api/inventory_serializers.py")
         self.assertIn("model_is_public(model)", models)
         self.assertIn("model_is_public(model)", api)
 

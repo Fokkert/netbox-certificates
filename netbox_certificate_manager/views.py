@@ -51,7 +51,7 @@ ARTIFACT_MODELS = {"certificate": Certificate, "privatekey": PrivateKey, "csr": 
 
 
 class ArtifactObjectChangeLogView(ObjectChangeLogView):
-    pass
+    base_template = "generic/object.html"
 
 
 class CertificateStatusRefreshMixin:

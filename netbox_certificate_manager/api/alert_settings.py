@@ -9,9 +9,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..alert_settings import AlertSettingsForm
-from ..models_v1 import AlertSettings
-from ..services.alerts_v1 import send_test_channel
-from ..services.secret_v1 import SecretConfigurationError
+from ..operational_models import AlertSettings
+from ..services.alerts import send_test_channel
+from ..services.encryption import SecretConfigurationError
 from .views import _require_sensitive_token
 
 

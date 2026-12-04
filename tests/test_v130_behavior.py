@@ -25,7 +25,7 @@ class SerializerDiscovery(unittest.TestCase):
         api = types.ModuleType("discovery_test.api")
         api.__path__ = []
         modules = {"discovery_test": package, "discovery_test.api": api}
-        for name in ("base_serializers", "v1_serializers", "new_inventory"):
+        for name in ("base_serializers", "inventory_serializers", "new_inventory"):
             module = types.ModuleType(f"discovery_test.api.{name}")
             tree = ast.parse((ROOT / f"netbox_certificate_manager/api/{name}.py").read_text(encoding="utf-8"))
             for node in tree.body:
@@ -44,7 +44,7 @@ class SerializerDiscovery(unittest.TestCase):
                     self.assertEqual(resolved.__name__, name + "Serializer")
 
     def test_event_display_fields_accept_request_none_and_missing_context(self):
-        tree = ast.parse((ROOT / "netbox_certificate_manager/api/v1_serializers.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "netbox_certificate_manager/api/inventory_serializers.py").read_text(encoding="utf-8"))
         names = {"get_source_display", "get_target_display", "get_affected_display", "get_related_display"}
         scope = {"object_allowed": lambda user, obj: user is not None and obj is not None}
         methods = [node for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -62,7 +62,7 @@ class DerivedInformation(unittest.TestCase):
     def test_legacy_adapter_keeps_real_relationship_origin_and_enabled_state(self):
         names = ("source_type", "source_id", "target_type", "target_id", "relation", "origin", "active", "note")
         model = SimpleNamespace(_meta=SimpleNamespace(get_fields=lambda: [SimpleNamespace(name=name) for name in names]))
-        adapt = definitions("netbox_certificate_manager/signals_v1.py", ["_field_name", "_legacy_link_values"],
+        adapt = definitions("netbox_certificate_manager/relationship_signals.py", ["_field_name", "_legacy_link_values"],
                             LegacyArtifactLink=model, _legacy_content_type=lambda obj, name: getattr(obj, name))["_legacy_link_values"]
         link = SimpleNamespace(source_type=1, source_id=2, target_type=3, target_id=4,
                                relation="issuer", origin="automatic", active=False, note="Verified issuer")
@@ -105,24 +105,8 @@ class DerivedInformation(unittest.TestCase):
             with self.subTest(field=name), self.assertRaises(serializers.ValidationError):
                 instance.to_internal_value({name: "override"})
 
-    def test_supersedes_is_recomputed_and_import_order_independent(self):
-        def certificate(pk, days, supersedes=None):
-            return SimpleNamespace(pk=pk, is_ca=False, subject="CN=example.test", subject_alternative_names=["example.test"],
-                                   valid_to=datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=days),
-                                   supersedes_id=supersedes, supersedes=None, save=Mock())
-        old, middle, renewed = certificate(1, 1), certificate(2, 20), certificate(3, 40, 99)
-        peer = certificate(4, 40)
-        queryset = Mock()
-        queryset.iterator.return_value = iter([renewed, old, peer, middle])
-        model = SimpleNamespace(objects=Mock(all=Mock(return_value=queryset)))
-        scope = definitions("netbox_certificate_manager/services/renewal.py", ["renewal_identity", "reconcile_supersedes"],
-                            Certificate=model, defaultdict=defaultdict, groupby=groupby)
-        scope["reconcile_supersedes"]()
-        self.assertIsNone(old.supersedes)
-        self.assertIs(middle.supersedes, old)
-        self.assertIs(renewed.supersedes, middle)
-        self.assertIs(peer.supersedes, middle)
-        renewed.save.assert_called_once_with(update_fields=("supersedes",))
+    def test_renewal_inference_is_not_shipped(self):
+        self.assertFalse((ROOT / "netbox_certificate_manager/services/renewal.py").exists())
 
     def test_material_replacement_checks_cover_all_three_artifact_types(self):
         source = (ROOT / "netbox_certificate_manager/api/base_serializers.py").read_text(encoding="utf-8")
@@ -153,7 +137,7 @@ class BackgroundPreferences(unittest.TestCase):
                 self.assertIn(name, form.errors)
 
     def test_processing_schedule_boundaries(self):
-        due = definitions("netbox_certificate_manager/jobs_v1.py", ["processing_due"], timedelta=timedelta)["processing_due"]
+        due = definitions("netbox_certificate_manager/jobs.py", ["processing_due"], timedelta=timedelta)["processing_due"]
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.assertTrue(due(None, 15, now))
         self.assertFalse(due(now - timedelta(minutes=14, seconds=59), 15, now))
@@ -165,7 +149,7 @@ class BackgroundPreferences(unittest.TestCase):
         manager.get_or_create.return_value = (config, False)
         scan, delivery = health or Mock(return_value={"active": 2}), Mock(return_value={"delivered": 1})
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        scope = definitions("netbox_certificate_manager/jobs_v1.py", ["processing_due", "CertificateHealthAndAlertJob"],
+        scope = definitions("netbox_certificate_manager/jobs.py", ["processing_due", "CertificateHealthAndAlertJob"],
                             timedelta=timedelta, system_job=lambda **kwargs: lambda cls: cls, JobRunner=object,
                             timezone=SimpleNamespace(now=lambda: now), AlertSettings=SimpleNamespace(objects=manager),
                             call_command=Mock(), refresh_health_findings=scan, dispatch_alerts=delivery)

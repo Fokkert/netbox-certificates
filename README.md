@@ -51,6 +51,7 @@ PLUGINS_CONFIG = {
     'netbox_certificate_manager': {
         'encryption_key': os.environ['NETBOX_CERTIFICATES_KEY'],
         'previous_encryption_keys': [],
+        'netbox_url': 'https://netbox.example.com',
         'network_policy': {
             'enabled': True,
             # Add only the internal networks this worker may contact.

@@ -9,7 +9,7 @@ from .base_serializers import (
 
     PrivateKeySerializer, VisibleRelationshipsMixin,
 )
-from .v1_serializers import (
+from .inventory_serializers import (
     AlertChannelSerializer, AlertEventSerializer, AlertRuleSerializer,
     CACertificateSerializer, HealthFindingSerializer, ObjectLinkSerializer,
     ServiceSerializer,

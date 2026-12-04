@@ -6,7 +6,7 @@ from netbox.api.serializers import PrimaryModelSerializer
 from netbox.models import NetBoxModel
 from netbox.models.features import model_is_public
 
-from ..models_v1 import (
+from ..operational_models import (
     AlertChannel,
     AlertEvent,
     AlertRule,
@@ -14,7 +14,7 @@ from ..models_v1 import (
     ObjectLink,
     Service,
 )
-from ..services.secret_v1 import SecretConfigurationError, encrypt_json, encrypt_text
+from ..services.encryption import SecretConfigurationError, encrypt_json, encrypt_text
 from ..permissions import action_queryset, object_allowed
 from .base_serializers import CertificateSerializer, VisibleRelationshipsMixin
 
@@ -120,7 +120,7 @@ class HealthFindingSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer)
             "object_type", "object_id", "affected_display",
             "related_type", "related_object_id", "related_display",
             "summary", "details", "evidence", "fingerprint",
-            "first_detected", "last_detected", "resolved_at",
+            "first_detected", "last_detected", "occurrence_count", "resolved_at",
             "owner", "description", "comments", "tags", "custom_fields",
             "created", "last_updated",
         )
@@ -128,7 +128,7 @@ class HealthFindingSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer)
         read_only_fields = (
             "code", "category", "severity", "object_type", "object_id",
             "related_type", "related_object_id", "summary", "details", "evidence",
-            "fingerprint", "first_detected", "last_detected", "resolved_at",
+            "fingerprint", "first_detected", "last_detected", "occurrence_count", "resolved_at",
         )
 
     def get_affected_display(self, obj):

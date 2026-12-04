@@ -7,8 +7,8 @@ from django.core.paginator import Paginator
 from django.shortcuts import render, redirect
 from django.views import View
 from .models import Certificate, PrivateKey, Service
-from .models_v1 import AlertSettings
-from .activity import ServiceCheckRecord, PrivateKeyAccessRecord, RevocationCheckRecord
+from .operational_models import AlertSettings
+from .activity import ServiceCheckRecord, PrivateKeyAccessRecord, RevocationCheckRecord, SettingsAuditRecord
 from .permissions import action_queryset
 
 CATEGORIES = {
@@ -43,10 +43,6 @@ class SettingsView(LoginRequiredMixin, View):
         form = Form(request.POST if request.method == "POST" else None, instance=instance)
         if request.method == "POST" and form.is_valid():
             form.save()
-            from .services.events import emit
-            # Settings are private; use the configured public rule for safe native events where available.
-            if instance.rule_id:
-                emit("settings_changed",instance.rule,user=request.user)
             messages.success(request, "Settings saved.")
             return redirect("plugins:netbox_certificate_manager:settings_category", category=category)
         return render(request, "netbox_certificate_manager/settings_category.html", {"form": form, "title":title, "categories": CATEGORIES, "category":category})
@@ -55,6 +51,7 @@ class SettingsView(LoginRequiredMixin, View):
 class HistoryView(LoginRequiredMixin, View):
     def get(self, request, kind):
         kinds = {
+            "settings": (SettingsAuditRecord, None, None, ("created","actor","changed_fields","result")),
             "service": (ServiceCheckRecord, Service, "service_id", ("created","service_name","url","result","duration_ms")),
             "revocation": (RevocationCheckRecord, Certificate, "certificate_id", ("created","certificate_name","method","result","reason")),
             "key": (PrivateKeyAccessRecord, PrivateKey, "key_id", ("created","key_name","actor","operation","result")),
@@ -62,24 +59,26 @@ class HistoryView(LoginRequiredMixin, View):
         if kind not in kinds:
             raise PermissionDenied
         model, target, key, fields = kinds[kind]
-        visible = action_queryset(target, request.user)
+        if target is None and not request.user.is_superuser:
+            raise PermissionDenied
+        visible = action_queryset(target, request.user) if target is not None else None
         records = model.objects.all()
         if not request.user.is_superuser:
             records = records.filter(**{key+"__in": visible.values("pk")})
-        if request.GET.get("object_id", "").isdigit():
+        if key and request.GET.get("object_id", "").isdigit():
             records = records.filter(**{key: int(request.GET["object_id"])})
         if request.GET.get("result"):
             records = records.filter(result=request.GET["result"])
         page = Paginator(records, 50).get_page(request.GET.get("page"))
         rows = [[getattr(record, field) for field in fields] for record in page]
-        return render(request,"netbox_certificate_manager/history.html",{"title":{"service":"Service Checks","revocation":"Revocation Checks","key":"Private Key Access"}[kind],"fields":fields,"rows":rows,"page":page})
+        return render(request,"netbox_certificate_manager/history.html",{"title":{"settings":"Settings Audit","service":"Service Checks","revocation":"Revocation Checks","key":"Private Key Access"}[kind],"fields":fields,"rows":rows,"page":page})
 
 
 class CheckRevocationView(LoginRequiredMixin, View):
     def post(self, request, pk):
         from django.shortcuts import get_object_or_404
         from .services.revocation import check
-        certificate = get_object_or_404(action_queryset(Certificate,request.user,"check_revocation"),pk=pk)
+        certificate = get_object_or_404(action_queryset(Certificate,request.user,"check_revocation").filter(pk__in=action_queryset(Certificate,request.user).values("pk")),pk=pk)
         results = check(certificate,actor=request.user.get_username())
         messages.info(request, "; ".join(f"{v['method'].upper()}: {v['result']}" for v in results))
         return redirect(certificate.get_absolute_url())

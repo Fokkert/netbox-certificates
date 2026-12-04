@@ -5,7 +5,7 @@ from netbox.api.serializers import NetBoxModelSerializer
 
 from netbox_certificate_manager.choices import LinkOriginChoices
 from netbox_certificate_manager.models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CertificateAuthority, CSR, PrivateKey
-from netbox_certificate_manager.models_v1 import Service
+from netbox_certificate_manager.operational_models import Service
 from netbox_certificate_manager.permissions import object_allowed
 from netbox_certificate_manager.services.duplicates import find_duplicate
 from netbox_certificate_manager.services.encryption import encrypt_private_key, encrypt_secret
@@ -29,6 +29,16 @@ class VisibleRelationshipsMixin:
             if related is not None and hasattr(related.__class__.objects, "restrict"):
                 if not object_allowed(request.user, related, "view"):
                     data[field.name] = None
+        for field in instance._meta.get_fields():
+            if not field.many_to_many or field.name not in data or not isinstance(data[field.name], list):
+                continue
+            model = field.related_model
+            if not hasattr(model.objects, "restrict"):
+                continue
+            visible = set(model.objects.restrict(request.user, "view").filter(
+                pk__in=getattr(instance, field.name).values("pk")).values_list("pk", flat=True))
+            data[field.name] = [item for item in data[field.name]
+                if (item.get("id") if isinstance(item, dict) else item) in visible]
         return data
 
     def validate(self, attrs):
@@ -268,10 +278,10 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
         return data
     def create(self, validated_data):
         with transaction.atomic():
-            obj = super().create(self._prepare(validated_data)); after_artifact_save(obj); return obj
+            obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
     def update(self, instance, validated_data):
         with transaction.atomic():
-            obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj); return obj
+            obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
@@ -302,12 +312,12 @@ class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, 
     def _prepare(self, data):
         parsed = getattr(self, "_parsed", None)
         if parsed:
-            data["encrypted_material"] = encrypt_private_key(parsed.data); metadata = parsed.metadata.copy(); metadata.pop("curve", None); data.update(metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
+            data["encrypted_material"] = encrypt_private_key(parsed.data); data.update(parsed.metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
         return data
     def create(self, validated_data):
-        with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj); return obj
+        with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
     def update(self, instance, validated_data):
-        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj); return obj
+        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
@@ -339,9 +349,9 @@ class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxM
         if parsed: data["material"] = parsed.data.decode("ascii"); data.update(parsed.metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
         return data
     def create(self, validated_data):
-        with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj); return obj
+        with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
     def update(self, instance, validated_data):
-        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj); return obj
+        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class BundleSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
@@ -351,7 +361,7 @@ class BundleSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetB
     group_details = serializers.SerializerMethodField()
     class Meta:
         model = Bundle
-        fields = ("id", "url", "display", "name", "identity_fingerprint", "source_filename", "archive_format", "status", "certificate", "private_key", "csr", "chain_certificates", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
+        fields = ("monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "identity_fingerprint", "source_filename", "archive_format", "status", "certificate", "private_key", "csr", "chain_certificates", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
         brief_fields = ("id", "url", "display", "name", "status", "groups")
         read_only_fields = ("identity_fingerprint", "source_filename", "archive_format", "status", "certificate", "private_key", "csr", "chain_certificates", "group_details")
     def _visible(self, obj):

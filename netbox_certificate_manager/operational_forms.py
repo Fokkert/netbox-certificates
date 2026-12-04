@@ -15,7 +15,7 @@ from utilities.forms.fields import DynamicModelChoiceField, DynamicModelMultiple
 from .filter_fields import OptionalMultipleChoiceField
 from utilities.forms.rendering import FieldSet
 
-from .choices_v1 import (
+from .operational_choices import (
     AlertChannelTypeChoices,
     FindingSeverityChoices,
     FindingStatusChoices,
@@ -25,7 +25,7 @@ from .choices_v1 import (
     ServiceTypeChoices,
 )
 from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
-from .models_v1 import (
+from .operational_models import (
     AlertChannel,
     AlertEvent,
     AlertRule,
@@ -205,6 +205,8 @@ class ServiceBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
 
 
 class ServiceFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
+    requested_contact_id = DynamicModelMultipleChoiceField(queryset=Contact.objects.all(), required=False, label="Requested (Contact)")
+    requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requested (Contact Group)")
     certificate_check_enabled = forms.NullBooleanField(required=False, label="Check live certificate")
     model = Service
     q = forms.CharField(required=False, label="Search")
@@ -229,6 +231,7 @@ class ServiceFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
     bundle_id = DynamicModelMultipleChoiceField(queryset=Bundle.objects.all(), required=False)
 
     fieldsets = (
+        FieldSet("requested_contact_id", "requested_contact_group_id", name="Requested"),
         FieldSet("q"),
         FieldSet("status", "service_type", "deployment", "environment", "criticality", "enabled", "certificate_check_enabled"),
         FieldSet("protocol", "primary_url", "additional_url", "hostname", "port", "sni_name", name="Endpoints"),
@@ -391,7 +394,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
-            from .services.secret_v1 import decrypt_json, decrypt_text
+            from .services.encryption import decrypt_json, decrypt_text
             self.fields["webhook_url"].initial = decrypt_text(self.instance.webhook_url_encrypted, default="")
             self.fields["webhook_headers"].initial = decrypt_json(self.instance.webhook_headers_encrypted)
 
@@ -416,7 +419,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
         return cleaned
 
     def save(self, commit=True):
-        from .services.secret_v1 import encrypt_json, encrypt_text
+        from .services.encryption import encrypt_json, encrypt_text
         instance = super().save(commit=False)
         if self.cleaned_data.get("mattermost_token"):
             instance.mattermost_token_encrypted = encrypt_text(self.cleaned_data["mattermost_token"])

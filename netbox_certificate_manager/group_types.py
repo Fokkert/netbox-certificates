@@ -50,7 +50,7 @@ def validate_group_save(sender, instance, raw=False, **kwargs):
 
 def register_group_validation():
     from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
-    from .models_v1 import Service
+    from .operational_models import Service
     for model in (Certificate, PrivateKey, CSR, Bundle, Service):
         m2m_changed.connect(validate_memberships, sender=model.groups.through,
                             dispatch_uid=f"nbcert_group_type_{model._meta.model_name}")

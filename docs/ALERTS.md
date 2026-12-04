@@ -52,11 +52,11 @@ Records delivery attempts and their result.
 
 ## Per-certificate expiration timing
 
-Set **Alert Trigger = 1** and **Trigger Unit = Month** for a one-calendar-month lead time. New certificates default to this pair. Migration 0020 also initializes existing certificates when both fields were unset, preserving custom timing. Both columns are visible by default and can be selected in the certificate table configuration.
+Set **Alert Trigger = 1** and **Trigger Unit = Month** for a one-calendar-month lead time. New certificates default to this pair. Both timing columns can be selected in the certificate table configuration.
 
 For an alert 120 days before expiry, set that certificate's trigger to `120` and unit to `day`. For seven days, use `7` and `day`. Clear both fields to disable expiration and expired-certificate alerts for that certificate; other health problems can still alert. One month uses calendar arithmetic with month-end clamping, not a fixed 30-day approximation.
 
-Health continues to show the normal 90-day expiration overview and creates earlier findings when a certificate's own trigger is due. Delivery checks the current certificate fields at the exact timestamp, independently of the rule's category/severity filters and repeat timing. The unused `AlertRule.expiration_days` column was removed in migration 0031.
+Health continues to show the normal 90-day expiration overview and creates earlier findings when a certificate's own trigger is due. Delivery checks the current certificate fields at the exact timestamp, independently of the rule's category/severity filters and repeat timing.
 
 ## Security
 
@@ -100,4 +100,21 @@ Choose **Webhook HTTP method** in Alerts Configuration or the Alert Channel edit
 
 Under **When and what to send**, enable **Check live Service certificates for mismatches**. Also enable Check live certificate on each Service and select the Service alert category if notifications are wanted. The global off switch prevents all endpoint connections. Schedules remain in Preferences. Existing values survive the move from Preferences in 1.8.0.
 
-The **Weak or reused keys and outdated signatures** category is no longer offered by this page. Migration 0030 removes it from the managed rule; a rule that selected only that category is disabled to avoid enabling unrelated alerts. Local health findings and separate advanced rules remain available. Explicit certificate requirements (including minimum RSA size) still report under the configuration category.
+The **Weak or reused keys and outdated signatures** category is no longer offered by this page. Local health findings and separate advanced rules remain available. Explicit certificate requirements (including minimum RSA size) still report under the configuration category.
+
+## Delivery controls and operational events
+
+Channels allow 1-3 delivery attempts with bounded exponential backoff. Only temporary
+HTTP/network/SMTP failures are retried; authorization, TLS-verification and blocked
+destinations are permanent failures. PostgreSQL locks prevent concurrent dispatches
+for the same rule/channel/finding. Transport delivery remains at-least-once: a process
+crash after remote acceptance but before the database commit can cause a repeat.
+
+Mattermost uses the REST post API and `props.attachments`; its token is encrypted and
+write-only. Configure `netbox_url` in PLUGINS_CONFIG for direct links from notifications.
+Email and Mattermost receive concise event fields, without raw evidence dumps.
+
+Native Event Rules can consume registered certificate operational events using
+built-in host actions. NetBox 4.7 also exposes the Certificate notification channel
+action through its plugin-action registry; older supported hosts lack that registry.
+Queued event payloads exclude submitted forms, files and secrets.

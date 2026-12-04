@@ -7,10 +7,10 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
-from netbox_certificate_manager.export_v1 import serialize_object
+from netbox_certificate_manager.metadata_export import serialize_object
 from netbox_certificate_manager.models import Certificate
-from netbox_certificate_manager.models_v1 import AlertSettings, HealthFinding, Service
-from netbox_certificate_manager.services.health_v1 import _live_service_findings
+from netbox_certificate_manager.operational_models import AlertSettings, HealthFinding, Service
+from netbox_certificate_manager.services.health import _live_service_findings
 from netbox_certificate_manager.services.metadata_import import import_metadata
 from netbox_certificate_manager.services.backup import BackupError
 

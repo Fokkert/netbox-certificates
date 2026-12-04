@@ -11,8 +11,8 @@ from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from netbox_certificate_manager.version import __version__
 
-from .artifact_filtersets_v1 import ArtifactGroupV1FilterSet
-from .filtersets_v1 import (
+from .inventory_filtersets import ArtifactGroupV1FilterSet
+from .operational_filtersets import (
     AlertChannelFilterSet,
     AlertEventFilterSet,
     AlertRuleFilterSet,
@@ -21,7 +21,7 @@ from .filtersets_v1 import (
     ServiceFilterSet,
 )
 from .models import ArtifactGroup
-from .models_v1 import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
+from .operational_models import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
 from .permissions import action_queryset, require_action_permission, object_allowed
 
 

@@ -41,7 +41,7 @@ class HealthFilterTests(unittest.TestCase):
         ])
         # Execute the production field declarations, replacing only the NetBox
         # model/base with a small Django model and django-filter's real base.
-        source = ast.parse((ROOT / "netbox_certificate_manager/filtersets_v1.py").read_text(encoding="utf-8"))
+        source = ast.parse((ROOT / "netbox_certificate_manager/operational_filtersets.py").read_text(encoding="utf-8"))
         health = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "HealthFindingFilterSet")
         nodes = [n for n in health.body if isinstance(n, ast.Assign)
                  and any(isinstance(t, ast.Name) and t.id in {"severity", "status"} for t in n.targets)]
@@ -51,7 +51,7 @@ class HealthFilterTests(unittest.TestCase):
             **{name: scope[name] for name in ("severity", "status")},
             "Meta": type("Meta", (), {"model": cls.model, "fields": ["severity", "status"]}),
         })
-        cls.form = definitions("netbox_certificate_manager/forms_v1.py", ["HealthFindingFilterForm"],
+        cls.form = definitions("netbox_certificate_manager/operational_forms.py", ["HealthFindingFilterForm"],
             forms=forms, HealthFinding=cls.model,
             FindingSeverityChoices=cls.model._meta.get_field("severity").choices,
             FindingStatusChoices=cls.model._meta.get_field("status").choices,
@@ -108,7 +108,7 @@ class FindingWorkflowTests(unittest.TestCase):
             def save(self, commit=True):
                 return instance
 
-        form = definitions("netbox_certificate_manager/forms_v1.py", ["HealthFindingForm"],
+        form = definitions("netbox_certificate_manager/operational_forms.py", ["HealthFindingForm"],
                            PrimaryModelForm=BaseForm, HealthFinding=object)["HealthFindingForm"]()
         form.save_m2m = Mock()
         return form, instance

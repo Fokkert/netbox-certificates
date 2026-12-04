@@ -264,7 +264,7 @@ class CertificateTemplate(PrimaryModel):
         validate_defaults(self.defaults)
 
 
-class Bundle(SecretSafeModel, PrimaryModel):
+class Bundle(SecretSafeModel, MonitoringModel, PrimaryModel):
     name = models.CharField(max_length=200)
     identity_fingerprint = models.CharField(
         max_length=64, blank=True, null=True, unique=True, editable=False, db_index=True
@@ -361,7 +361,7 @@ from .activity import PrivateKeyAccessRecord, ServiceCheckRecord, RevocationChec
 
 # Public 1.0 management models. Imported after the established cryptographic
 # model classes to preserve their implementation and avoid circular initialization.
-from .models_v1 import (
+from .operational_models import (
     AlertChannel,
     AlertEvent,
     AlertRule,

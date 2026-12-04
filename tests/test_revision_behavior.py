@@ -57,8 +57,8 @@ def definitions(path, names, **scope):
     spec.loader.exec_module(naming)
     scope.setdefault("identity_name", naming.identity_name)
     source = (ROOT / path).read_text(encoding="utf-8")
-    if path.endswith("services/alerts_v1.py"):
-        source = source.replace("    from .health_v1 import check_name\n", "").replace("    from .monitoring_settings import enabled\n", "")
+    if path.endswith("services/alerts.py"):
+        source = source.replace("    from .health import check_name\n", "").replace("    from .monitoring_settings import enabled\n", "")
         scope.setdefault("check_name", lambda code, category: category)
         scope.setdefault("enabled", lambda *a, **k: True)
         start = source.find('    from netbox.plugins import get_plugin_config', source.find('def send_test_channel'))
@@ -153,7 +153,7 @@ class ExportBehavior(unittest.TestCase):
 class ServiceBehavior(unittest.TestCase):
     def form(self, data):
         from urllib.parse import urlsplit
-        source = ast.parse((ROOT / "netbox_certificate_manager/forms_v1.py").read_text())
+        source = ast.parse((ROOT / "netbox_certificate_manager/operational_forms.py").read_text())
         service = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "ServiceForm")
         clean = next(n for n in service.body if isinstance(n, ast.FunctionDef) and n.name == "clean")
         base = type("EndpointForm", (forms.Form,), {
@@ -192,15 +192,15 @@ class ServiceBehavior(unittest.TestCase):
 
 class HealthBehavior(unittest.TestCase):
     def test_real_model_validity_and_san_fields_are_used(self):
-        scope = definitions("netbox_certificate_manager/services/health_v1.py", ["_value", "_validity", "_certificate_sans"])
+        scope = definitions("netbox_certificate_manager/services/health.py", ["_value", "_validity", "_certificate_sans"])
         start, end = datetime.now(dt_timezone.utc), datetime.now(dt_timezone.utc) + timedelta(days=3)
         cert = SimpleNamespace(valid_from=start, valid_to=end, subject_alternative_names=["DNS:example.test"])
         self.assertEqual(scope["_validity"](cert), (start, end))
         self.assertEqual(scope["_certificate_sans"](cert), ["DNS:example.test"])
 
     def test_expired_and_expiring_findings_are_generated(self):
-        scope = definitions("netbox_certificate_manager/services/health_v1.py", ["_value", "_validity", "_certificate_findings"],
-                            timedelta=timedelta, certificate_alert_due=lambda cert, now=None: False, FindingSeverityChoices=SimpleNamespace(CRITICAL="critical", HIGH="high", WARNING="warning", MEDIUM="medium", INFO="info"),
+        scope = definitions("netbox_certificate_manager/services/health.py", ["_value", "_validity", "_certificate_findings"],
+                            timedelta=timedelta, enabled=lambda obj, name: True, certificate_alert_due=lambda cert, now=None: False, FindingSeverityChoices=SimpleNamespace(CRITICAL="critical", HIGH="high", WARNING="warning", MEDIUM="medium", INFO="info"),
                             _key_type=lambda o: "RSA", _key_bits=lambda o: 2048, _key_curve=lambda o: "", _weak_curve=lambda c: False,
                             _finding=Mock(), _verify_parent_signature=lambda o: None)
         now = datetime.now(dt_timezone.utc)
@@ -231,7 +231,7 @@ class AlertBehavior(unittest.TestCase):
         events.order_by.return_value = events
         events.first.return_value = SimpleNamespace(created=timezone.now()-timedelta(days=10))
         events.exists.return_value = True
-        scope = definitions("netbox_certificate_manager/services/alerts_v1.py", ["_recent_event"],
+        scope = definitions("netbox_certificate_manager/services/alerts.py", ["_recent_event"],
                             AlertEvent=SimpleNamespace(objects=events), AlertEventStatusChoices=SimpleNamespace(DELIVERED="delivered"),
                             FindingStatusChoices=SimpleNamespace(RESOLVED="resolved"), timezone=timezone, timedelta=timedelta)
         rule = SimpleNamespace(repeat_minutes=0, cooldown_minutes=60)
@@ -244,7 +244,7 @@ class AlertBehavior(unittest.TestCase):
         events.filter.assert_any_call(payload_summary__finding_status="resolved")
 
     def test_settings_validate_destinations_and_preserve_stored_webhook(self):
-        line_field = definitions("netbox_certificate_manager/forms_v1.py", ["LineListField"], forms=forms)["LineListField"]
+        line_field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
         scope = definitions("netbox_certificate_manager/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                             LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")], transaction=transaction, validate_email=validate_email)
         form_type = scope["AlertSettingsForm"]
@@ -268,7 +268,7 @@ class AlertBehavior(unittest.TestCase):
         self.assertFalse(invalid.is_valid())
 
     def test_url_lines_round_trip_without_json(self):
-        field = definitions("netbox_certificate_manager/forms_v1.py", ["LineListField"], forms=forms)["LineListField"](required=False)
+        field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"](required=False)
         self.assertEqual(field.clean("https://one.test\n\n https://two.test "), ["https://one.test", "https://two.test"])
         self.assertEqual(field.prepare_value(["a", "b"]), "a\nb")
 
@@ -276,7 +276,7 @@ class AlertBehavior(unittest.TestCase):
 class RoutesAndMigrations(unittest.TestCase):
     def test_every_configured_row_action_has_a_route(self):
         routes = (ROOT / "netbox_certificate_manager/urls.py").read_text()
-        tree = ast.parse((ROOT / "netbox_certificate_manager/tables_v1.py").read_text())
+        tree = ast.parse((ROOT / "netbox_certificate_manager/operational_tables.py").read_text())
         for table in (n for n in tree.body if isinstance(n, ast.ClassDef)):
             action = next(n for n in table.body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "actions" for t in n.targets))
             names = ast.literal_eval(next(k.value for k in action.value.keywords if k.arg == "actions"))

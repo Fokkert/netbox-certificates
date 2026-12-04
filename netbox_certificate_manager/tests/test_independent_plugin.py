@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, SimpleTestCase
 from django.urls import reverse
 from ..models import Certificate, CertificateAuthority, CertificateTemplate, PrivateKey, Bundle, CSR
-from ..models_v1 import AlertChannel, AlertSettings, Service
+from ..operational_models import AlertChannel, AlertSettings, Service
 from ..services.unified_import import UploadItem, import_objects
 from ..services.monitoring_settings import effective
 from ..services.revocation import verify_crl, VerificationError
@@ -94,6 +94,31 @@ class IndependentPluginTests(TestCase):
         key=PrivateKey.objects.get()
         self.assertNotIn("encrypted_material",key.serialize_object())
 
+    def test_settings_audit_records_field_names_without_values(self):
+        from ..activity import SettingsAuditRecord
+        config=AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+        config.notifications_enabled=False
+        config.save()
+        record=SettingsAuditRecord.objects.first()
+        self.assertIn("notifications_enabled",record.changed_fields)
+        self.assertEqual(record.result,"success")
+        response=self.client.get(reverse("plugins:netbox_certificate_manager:settings_history"))
+        self.assertEqual(response.status_code,200)
+
+    def test_native_channel_action_queues_only_allowed_scalars(self):
+        from ..event_rules import EventRuleAction
+        if EventRuleAction is None:
+            self.skipTest("Host supports built-in event actions; plugin action registry is unavailable")
+        from ..event_rules import CertificateChannelAction
+        channel=AlertChannel.objects.create(name="native",channel_type="webhook",enabled=False)
+        with patch("django_rq.get_queue") as queue:
+            CertificateChannelAction().enqueue(event_rule=None,action_object=channel,
+                event_context={"event_type":"ncm_csr_generated","object_type":"csr","object_id":3},
+                action_data={"display":"Example","material":"PRIVATE KEY","password":"DO-NOT-QUEUE"})
+            args=queue.return_value.enqueue.call_args.args
+        self.assertNotIn("PRIVATE KEY",str(args))
+        self.assertNotIn("DO-NOT-QUEUE",str(args))
+
     def test_inventory_tabs_and_selectors_render(self):
         self.imports(self.key_pem(),self.certs[0].public_bytes(serialization.Encoding.PEM))
         cert=Certificate.objects.get()
@@ -113,6 +138,12 @@ class IndependentPluginTests(TestCase):
             self.assertEqual(response.status_code,200)
         self.assertContains(response,"Requested (Contact)")
         self.assertEqual(self.client.get(reverse("plugins:netbox_certificate_manager:csr_generate")).status_code,200)
+        url=reverse("plugins:netbox_certificate_manager:certificate_monitoring",args=[cert.pk])
+        response=self.client.post(url,{"reset":"inherit"})
+        self.assertEqual(response.status_code,302)
+        cert.refresh_from_db()
+        self.assertEqual(cert.monitoring_overrides,{})
+        self.assertEqual(cert.notification_overrides,{})
 
     def test_operational_event_is_committed_and_contains_no_material(self):
         from ..services.events import emit
@@ -175,7 +206,7 @@ class IndependentPluginTests(TestCase):
         cert.refresh_from_db()
         self.assertEqual((cert.lifecycle,cert.revocation_status),("revoked","revoked"))
         self.assertEqual(cert.revocation_evidence["result"],"revoked")
-        from ..models_v1 import HealthFinding
+        from ..operational_models import HealthFinding
         self.assertTrue(HealthFinding.objects.filter(code="CERT_REVOCATION_REVOKED",status="active").exists())
 
     def test_disabled_revocation_never_contacts_network(self):
@@ -202,7 +233,7 @@ class IndependentPluginTests(TestCase):
         AlertSettings.objects.create(service_checks_enabled=True,monitoring_defaults={"service":True})
         service=Service.objects.create(name="Web",hostname="first.example.test",port=443,protocol="https",primary_url="https://first.example.test",additional_urls=["https://second.example.test"],certificate_check_enabled=True,check_additional_urls=True)
         service.certificates.add(Certificate.objects.get())
-        from ..services.health_v1 import _live_service_findings
+        from ..services.health import _live_service_findings
         with patch("netbox_certificate_manager.services.endpoint_check.certificate_fingerprint",side_effect=[OSError(),Certificate.objects.get().fingerprint_sha256]) as fetch:
             _live_service_findings(service,AlertSettings.objects.get())
             self.assertEqual(fetch.call_count,2)
@@ -211,6 +242,29 @@ class IndependentPluginTests(TestCase):
 
 
 class EvidenceTests(SimpleTestCase):
+    def test_ocsp_delegated_signer_requires_authorization_and_current_validity(self):
+        from cryptography.x509 import ocsp
+        from ..services.revocation import verify_ocsp
+        now, issuer_key, issuer, _, certs = fixtures()
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        for authorized, expired in ((True, False), (False, False), (True, True)):
+            builder = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Responder")]))
+                .issuer_name(issuer.subject).public_key(key.public_key()).serial_number(300)
+                .not_valid_before(now-timedelta(days=2)).not_valid_after(now+timedelta(days=-1 if expired else 1)))
+            if authorized:
+                builder = builder.add_extension(x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.OCSP_SIGNING]), critical=True)
+            signer = builder.sign(issuer_key, hashes.SHA256())
+            response = (ocsp.OCSPResponseBuilder().add_response(cert=certs[0], issuer=issuer, algorithm=hashes.SHA256(),
+                cert_status=ocsp.OCSPCertStatus.GOOD, this_update=now-timedelta(minutes=1), next_update=now+timedelta(hours=1),
+                revocation_time=None, revocation_reason=None).responder_id(ocsp.OCSPResponderEncoding.HASH, signer)
+                .certificates([signer]).sign(key, hashes.SHA256()).public_bytes(serialization.Encoding.DER))
+            with self.subTest(authorized=authorized, expired=expired):
+                if authorized and not expired:
+                    self.assertEqual(verify_ocsp(response, certs[0], issuer, now=now)[0], "good")
+                else:
+                    with self.assertRaises(VerificationError):
+                        verify_ocsp(response, certs[0], issuer, now=now)
+
     def test_delivery_retry_classifies_temporary_and_permanent_failures(self):
         from unittest.mock import Mock
         from ..services.delivery import deliver_with_retries

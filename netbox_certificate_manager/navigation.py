@@ -13,5 +13,5 @@ menu = PluginMenu(label="Certificates", icon_class="mdi mdi-certificate-outline"
         ("certificatetemplate_list","Certificate Templates","certificatetemplate"), ("bundle_list","Bundles","bundle"),
         ("artifactgroup_list","Groups","artifactgroup"), ("service_list","Services","service")))),
     ("Activity", (item("service_history","Service Checks","service"), item("revocation_history","Revocation Checks","certificate"), item("alertevent_list","Alert History","alertevent"), item("key_history","Private Key Access","privatekey"))),
-    ("Administration", (item("alertrule_list","Alert Rules","alertrule"),item("alertchannel_list","Alert Channels","alertchannel"),item("settings","Settings"))),
+    ("Administration", (item("alertrule_list","Alert Rules","alertrule"),item("alertchannel_list","Alert Channels","alertchannel"),item("settings","Settings"),item("settings_history","Settings Audit"))),
 ))

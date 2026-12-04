@@ -11,7 +11,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import render
 from netbox_certificate_manager.version import __version__
 
-from .artifact_filtersets_v1 import (
+from .inventory_filtersets import (
     BundleV1FilterSet,
     CertificateV1FilterSet,
     CSRV1FilterSet,

@@ -33,6 +33,8 @@ class Command(BaseCommand):
                             if options["apply"]:
                                 obj.save(update_fields=updates)
                                 PrivateKeyAccessRecord.objects.create(key_id=pk, key_name=model.__name__, actor="system", operation="encryption_rotation", result="success")
+                                from ...services.events import emit
+                                emit("rotation_completed",obj)
                 except PrivateKeyEncryptionError as exc:
                     raise CommandError("Rotation stopped: protected data could not be verified. Retain all configured keys; rerun after correcting configuration.") from exc
         self.stdout.write(f"{'Rotated' if options['apply'] else 'Verified'} {count} protected objects.")

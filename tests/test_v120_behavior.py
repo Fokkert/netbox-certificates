@@ -110,7 +110,7 @@ class ValidationAndSigning(unittest.TestCase):
         decrypt.assert_not_called()
 
     def test_alert_form_rejects_invalid_disabled_destinations_and_check_values(self):
-        line_field = definitions("netbox_certificate_manager/forms_v1.py", ["LineListField"], forms=forms)["LineListField"]
+        line_field = definitions("netbox_certificate_manager/operational_forms.py", ["LineListField"], forms=forms)["LineListField"]
         form = definitions("netbox_certificate_manager/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                            LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")],
                            transaction=transaction, validate_email=validate_email)["AlertSettingsForm"]
@@ -260,7 +260,7 @@ class MixedImportParsing(unittest.TestCase):
 
 class NewReleaseContracts(unittest.TestCase):
     def test_retired_policy_endpoints_and_private_key_permission(self):
-        routes = (ROOT / "netbox_certificate_manager/api/v1_urls.py").read_text(encoding="utf-8")
+        routes = (ROOT / "netbox_certificate_manager/api/inventory_urls.py").read_text(encoding="utf-8")
         self.assertNotIn('router.register("certificate-policies"', routes)
         models = (ROOT / "netbox_certificate_manager/models.py").read_text(encoding="utf-8")
         self.assertIn('"use_privatekey"', models)

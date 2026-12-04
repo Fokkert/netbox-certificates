@@ -3,6 +3,7 @@ import ipaddress
 import json
 import socket
 import ssl
+import time
 from urllib.parse import urlsplit, urlencode
 import urllib3
 
@@ -86,14 +87,22 @@ def request(method, url, *, headers=None, json_body=None, body=None, params=None
     else:
         pool = urllib3.HTTPConnectionPool(ip, port, **options)
     try:
+        deadline = time.monotonic() + min(timeout,60)
         response = pool.urlopen(method, path, body=body, headers=headers, redirect=False, preload_content=False)
         try:
             if not 200 <= response.status < 300:
                 raise DestinationResponseError(response.status)
-            result = response.read(max_bytes + 1, decode_content=False)
-            if len(result) > max_bytes:
-                raise DestinationDenied("Response exceeds the size limit.")
-            return result
+            chunks, length = [], 0
+            while True:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Response exceeded its time limit.")
+                chunk = response.read1(min(65536,max_bytes-length+1),decode_content=False)
+                if not chunk:
+                    return b"".join(chunks)
+                length += len(chunk)
+                if length > max_bytes:
+                    raise DestinationDenied("Response exceeds the size limit.")
+                chunks.append(chunk)
         finally:
             response.close()
     finally:

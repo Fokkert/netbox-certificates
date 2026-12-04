@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .exports import MaterialExportMixin, MetadataExportMixin
 
-from ..filtersets_v1 import (
+from ..operational_filtersets import (
     AlertChannelFilterSet,
     AlertEventFilterSet,
     AlertRuleFilterSet,
@@ -12,7 +12,7 @@ from ..filtersets_v1 import (
     ObjectLinkFilterSet,
     ServiceFilterSet,
 )
-from ..artifact_filtersets_v1 import (
+from ..inventory_filtersets import (
     ArtifactGroupV1FilterSet,
     BundleV1FilterSet,
     CertificateV1FilterSet,
@@ -20,7 +20,7 @@ from ..artifact_filtersets_v1 import (
     PrivateKeyV1FilterSet,
 )
 from ..models import Certificate
-from ..models_v1 import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
+from ..operational_models import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
 from ..permissions import action_queryset
 from .views import (
     _require_sensitive_token,
@@ -31,7 +31,7 @@ from .views import (
     CSRViewSet as LegacyCSRViewSet,
     PrivateKeyViewSet as LegacyPrivateKeyViewSet,
 )
-from .v1_serializers import (
+from .inventory_serializers import (
     CACertificateSerializer,
     AlertChannelSerializer,
     AlertEventSerializer,
@@ -136,7 +136,7 @@ class HealthFindingViewSet(MetadataExportMixin, NetBoxModelViewSet):
             or request.user.has_perm("netbox_certificate_manager.run_healthscan_healthfinding")
         ):
             return Response({"detail": "Health-scan permission is required."}, status=403)
-        from ..services.health_v1 import refresh_health_findings
+        from ..services.health import refresh_health_findings
         return Response(refresh_health_findings())
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
@@ -186,7 +186,7 @@ class AlertChannelViewSet(MetadataExportMixin, NetBoxModelViewSet):
         channel = action_queryset(AlertChannel, request.user, "test").filter(pk=pk).first()
         if channel is None:
             return Response({"detail": "Alert-channel test permission is required for this channel."}, status=403)
-        from ..services.alerts_v1 import send_test_channel
+        from ..services.alerts import send_test_channel
         try:
             sample = send_test_channel(channel)
         except Exception as exc:
@@ -206,7 +206,7 @@ class AlertRuleViewSet(MetadataExportMixin, NetBoxModelViewSet):
         rule = action_queryset(AlertRule, request.user, "test").filter(pk=pk).first()
         if rule is None:
             return Response({"detail": "Alert-rule test permission is required for this rule."}, status=403)
-        from ..services.alerts_v1 import dispatch_alerts
+        from ..services.alerts import dispatch_alerts
         return Response(dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True))
 
 

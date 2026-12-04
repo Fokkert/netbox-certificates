@@ -20,14 +20,14 @@ from utilities.forms.fields import DynamicModelMultipleChoiceField
 from utilities.forms.rendering import FieldSet
 
 from . import views as legacy_views
-from .artifact_filtersets_v1 import (
+from .inventory_filtersets import (
     ArtifactGroupV1FilterSet,
     BundleV1FilterSet,
     CertificateV1FilterSet,
     CSRV1FilterSet,
     PrivateKeyV1FilterSet,
 )
-from .filtersets_v1 import (
+from .operational_filtersets import (
     AlertChannelFilterSet,
     AlertEventFilterSet,
     AlertRuleFilterSet,
@@ -35,7 +35,7 @@ from .filtersets_v1 import (
     ObjectLinkFilterSet,
     ServiceFilterSet,
 )
-from .forms_v1 import (
+from .operational_forms import (
     AlertChannelBulkEditForm,
     AlertChannelFilterForm,
     AlertChannelForm,
@@ -53,9 +53,9 @@ from .forms_v1 import (
     ServiceFilterForm,
     ServiceForm,
 )
-from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
+from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey, CertificateAuthority, CertificateTemplate
 from .permissions import action_queryset, object_allowed
-from .models_v1 import (
+from .operational_models import (
     AlertChannel,
     AlertEvent,
     AlertRule,
@@ -63,7 +63,7 @@ from .models_v1 import (
     ObjectLink,
     Service,
 )
-from .tables_v1 import (
+from .operational_tables import (
     AlertChannelTable,
     AlertEventTable,
     AlertRuleTable,
@@ -176,14 +176,19 @@ class VaultInventoryMixin:
 
         cards = (
             ("Certificates", certificates.count(), reverse("plugins:netbox_certificate_manager:certificate_list")),
-            ("Certificate Authorities", certificates.filter(is_ca=True).count(), reverse("plugins:netbox_certificate_manager:certificate_list") + "?is_ca=true"),
+            ("Certificate Authorities", self._visible(CertificateAuthority.objects.all(),request.user).count(), reverse("plugins:netbox_certificate_manager:certificateauthority_list")),
             ("Private Keys", private_keys.count(), reverse("plugins:netbox_certificate_manager:privatekey_list")),
             ("CSRs", csrs.count(), reverse("plugins:netbox_certificate_manager:csr_list")),
             ("Bundles", bundles.count(), reverse("plugins:netbox_certificate_manager:bundle_list")),
             ("Services", services.count(), reverse("plugins:netbox_certificate_manager:service_list")),
+            ("Certificate Templates", self._visible(CertificateTemplate.objects.all(),request.user).count(), reverse("plugins:netbox_certificate_manager:certificatetemplate_list")),
+            ("Groups", self._visible(ArtifactGroup.objects.all(),request.user).count(), reverse("plugins:netbox_certificate_manager:artifactgroup_list")),
         )
         return {
             "vault_cards": cards,
+            "lifecycle_counts": list(certificates.values("lifecycle").annotate(total=Count("pk")).order_by("lifecycle")),
+            "revocation_counts": list(certificates.values("revocation_status").annotate(total=Count("pk")).order_by("revocation_status")),
+            "delivery_counts": list(self._visible(AlertEvent.objects.all(),request.user).values("status").annotate(total=Count("pk")).order_by("status")),
             "unassigned_certificates": certificates.filter(services__isnull=True).distinct().count(),
             "unassigned_private_keys": private_keys.filter(services__isnull=True).distinct().count(),
             "unassigned_csrs": csrs.filter(services__isnull=True).distinct().count(),
@@ -255,7 +260,7 @@ class ArtifactGroupTreeListView(LoginRequiredMixin, View):
 
 
 class V1ObjectView(generic.ObjectView):
-    template_name = "netbox_certificate_manager/v1_object.html"
+    template_name = "netbox_certificate_manager/inventory_object.html"
     detail_fields = ()
 
     def get_extra_context(self, request, instance):
@@ -362,7 +367,7 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         query.pop("page", None)
         context["filter_query"] = query.urlencode()
         from .services.expiry import expiry_state
-        certificates = action_queryset(Certificate, request.user, "view").order_by("valid_to")
+        certificates = action_queryset(Certificate, request.user, "view").only("pk","name","valid_from","valid_to","status","trigger_unit","alert_trigger").order_by("valid_to")
         counts = dict.fromkeys(("healthy", "warning", "critical", "expired", "unknown"), 0)
         upcoming = []
         for cert in certificates.iterator() if preferences.vault_show_expiration else ():
@@ -375,6 +380,8 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         from .dashboard_activity import activity_summary
         context.update(activity_summary(request.user))
         context.update(counts=counts, upcoming=upcoming)
+        health=context["health_counts"]
+        context["health_buckets"]={"Critical":health["critical"]+health["high"],"Warning":health["medium"]+health["warning"],"Information":health["info"]}
         total = sum(counts.values()) or 1
         context["expiration_chart"] = [
             {"state": state, "count": count, "width": round(count * 100 / total, 2)}
@@ -409,7 +416,7 @@ class HealthFindingView(V1ObjectView):
     detail_fields = (
         "severity", "status", "category", "code", "summary", "affected_object",
         "related_object", "details", "evidence", "fingerprint",
-        "first_detected", "last_detected", "resolved_at", "owner", "description", "comments",
+        "first_detected", "last_detected", "occurrence_count", "resolved_at", "owner", "description", "comments",
     )
 
     def get_extra_context(self, request, instance):
@@ -438,7 +445,7 @@ class FindingWorkflowPermissionMixin:
 
 class HealthFindingEditView(FindingWorkflowPermissionMixin, generic.ObjectEditView):
     queryset = HealthFinding.objects.all()
-    from .forms_v1 import HealthFindingForm as form
+    from .operational_forms import HealthFindingForm as form
 
 
 class HealthFindingDeleteView(generic.ObjectDeleteView):
@@ -465,7 +472,7 @@ class HealthRefreshView(LoginRequiredMixin, View):
             or request.user.has_perm("netbox_certificate_manager.run_healthscan_healthfinding")
         ):
             raise Http404
-        from .services.health_v1 import refresh_health_findings
+        from .services.health import refresh_health_findings
         result = refresh_health_findings()
         messages.success(request, f"Health scan complete: {result['active']} active findings.")
         return redirect("plugins:netbox_certificate_manager:dashboard")
@@ -661,7 +668,7 @@ class AlertChannelTestView(LoginRequiredMixin, View):
             channel = AlertChannel.objects.filter(pk=pk).first()
         if channel is None:
             raise Http404
-        from .services.alerts_v1 import send_test_channel
+        from .services.alerts import send_test_channel
         try:
             send_test_channel(channel)
         except Exception as exc:
@@ -682,7 +689,7 @@ class AlertRuleTestView(LoginRequiredMixin, View):
             rule = AlertRule.objects.filter(pk=pk).first()
         if rule is None:
             raise Http404
-        from .services.alerts_v1 import dispatch_alerts
+        from .services.alerts import dispatch_alerts
         result = dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True)
         messages.success(
             request,

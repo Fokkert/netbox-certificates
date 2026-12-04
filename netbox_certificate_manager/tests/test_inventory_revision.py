@@ -44,7 +44,7 @@ class InventoryRevisionTests(TestCase):
     def test_mixed_import_reuses_objects_and_preserves_relationships(self):
         result = self.import_batch()
         self.assertEqual(len(result["created"]), 3)
-        from netbox_certificate_manager.models_v1 import ObjectLink
+        from netbox_certificate_manager.operational_models import ObjectLink
         self.assertTrue(ObjectLink.objects.filter(automatic=True, relationship="key_match").exists())
         self.assertFalse(ObjectLink.objects.filter(automatic=False).exists())
         bundle = Bundle.objects.get()
@@ -97,14 +97,14 @@ class InventoryRevisionTests(TestCase):
 
     def test_delete_event_serialization_accepts_no_request(self):
         from extras.events import serialize_for_event
-        from netbox_certificate_manager.models_v1 import ObjectLink
+        from netbox_certificate_manager.operational_models import ObjectLink
         self.import_batch()
         for obj in list(ObjectLink.objects.all()) + [Certificate.objects.get(), PrivateKey.objects.get(), CSR.objects.get(), Bundle.objects.get()]:
             with self.subTest(model=type(obj).__name__):
                 self.assertEqual(serialize_for_event(obj)["id"], obj.pk)
 
     def test_single_and_bulk_deletion_with_generated_links(self):
-        from netbox_certificate_manager.models_v1 import ObjectLink
+        from netbox_certificate_manager.operational_models import ObjectLink
         self.import_batch()
         certificate = Certificate.objects.get()
         with self.captureOnCommitCallbacks(execute=True):

@@ -27,7 +27,7 @@ class SourceQuality(unittest.TestCase):
     def test_url_view_references_exist(self):
         root = Path(__file__).resolve().parents[1] / "netbox_certificate_manager"
         modules = {}
-        for name in ("views", "views_v1", "models", "bulk_export", "export_v1"):
+        for name in ("views", "operational_views", "models", "bulk_export", "metadata_export"):
             tree = ast.parse((root / f"{name}.py").read_text(encoding="utf-8"))
             modules[name] = {node.name for node in tree.body if isinstance(node, (ast.ClassDef, ast.FunctionDef))}
             for node in tree.body:

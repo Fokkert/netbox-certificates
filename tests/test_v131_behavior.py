@@ -53,7 +53,7 @@ class NotificationTests(unittest.TestCase):
     def test_email_is_multipart_with_html_and_readable_fallback(self):
         import django.core.mail as mail
         connection = EmailBackend()
-        send = definitions("netbox_certificate_manager/services/alerts_v1.py", ["_send_email"],
+        send = definitions("netbox_certificate_manager/services/alerts.py", ["_send_email"],
             render_notification=self.renderer(), _email_connection=lambda channel: connection,
             EmailMultiAlternatives=EmailMultiAlternatives, settings=SimpleNamespace(DEFAULT_FROM_EMAIL="netbox@example.test"),
         )["_send_email"]
@@ -66,11 +66,11 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("NETBOX CERTIFICATES", message.alternatives[0].content)
 
     def webhook(self):
-        secrets = types.ModuleType("isolated.secret_v1")
+        secrets = types.ModuleType("isolated.encryption")
         secrets.decrypt_text = lambda value: "https://example.test/hook"
         secrets.decrypt_json = lambda value: {"X-Test": "retained"}
         request = Mock(return_value=SimpleNamespace(status_code=204, raise_for_status=Mock()))
-        send = definitions("netbox_certificate_manager/services/alerts_v1.py", ["_send_webhook"],
+        send = definitions("netbox_certificate_manager/services/alerts.py", ["_send_webhook"],
                            __package__="isolated", json=json, network_request=request)["_send_webhook"]
         channel = SimpleNamespace(webhook_method="POST", webhook_url_encrypted="cipher", webhook_headers_encrypted="cipher", webhook_verify_tls=False)
         return send, request, secrets, channel
@@ -125,7 +125,7 @@ class SharedVersionTests(unittest.TestCase):
         self.assertEqual(form.clean()["members"], [])
 
     def test_all_manifest_and_alert_versions_use_the_runtime_constant(self):
-        for relative in ("bulk_export.py", "export_v1.py", "inventory_export.py", "services/alerts_v1.py"):
+        for relative in ("bulk_export.py", "metadata_export.py", "inventory_export.py", "services/alerts.py"):
             tree = ast.parse((ROOT / "netbox_certificate_manager" / relative).read_text(encoding="utf-8"))
             values = [value for node in ast.walk(tree) if isinstance(node, ast.Dict)
                       for key, value in zip(node.keys, node.values)

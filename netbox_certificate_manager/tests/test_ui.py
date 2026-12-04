@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from netbox_certificate_manager.models import ArtifactGroup
-from netbox_certificate_manager.models_v1 import HealthFinding, Service
+from netbox_certificate_manager.operational_models import HealthFinding, Service
 
 
 class RevisionUIIntegrationTests(TestCase):

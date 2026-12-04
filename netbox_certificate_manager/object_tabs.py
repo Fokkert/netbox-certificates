@@ -1,11 +1,15 @@
 """Native, paginated related inventory and permission-scoped metadata tabs."""
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
+from django import forms
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
 from django.urls import path
 from netbox.views import generic
 from utilities.views import ViewTab, register_model_view
 from . import models, tables
-from . import tables_v1
+from . import operational_tables
 from .permissions import object_allowed
 
 INVENTORY = {
@@ -14,9 +18,21 @@ INVENTORY = {
     "csr": (models.CSR, tables.CSRTable, "csrs"),
     "bundle": (models.Bundle, tables.BundleTable, "bundles"),
     "artifactgroup": (models.ArtifactGroup, tables.ArtifactGroupTable, "groups"),
-    "service": (models.Service, tables_v1.ServiceTable, "services"),
+    "service": (models.Service, operational_tables.ServiceTable, "services"),
 }
 ROUTES = {"certificate":"certificates", "privatekey":"private-keys", "csr":"csrs", "bundle":"bundles", "artifactgroup":"groups", "service":"services"}
+
+
+def visible_count(parent, child, relation):
+    from netbox.context import current_request
+    request=current_request.get()
+    if request is None:
+        return 0
+    counts=getattr(parent,"_ncm_related_counts",{})
+    if relation not in counts:
+        counts[relation]=children(parent,child,relation).restrict(request.user,"view").count()
+        parent._ncm_related_counts=counts
+    return counts[relation]
 
 
 def children(parent, child, relation):
@@ -62,10 +78,54 @@ class MetadataView(generic.ObjectView):
     template_name = "netbox_certificate_manager/metadata_tab.html"
     section = "advanced"
 
+    def monitoring_form(self, instance, data=None):
+        from .model_mixins import OVERRIDES
+        applicable={"certificate":("expiration","chain","cryptography","compliance","key_reuse","crl","ocsp"),
+                    "privatekey":("cryptography","key_reuse"),"csr":("cryptography","compliance","key_reuse"),
+                    "service":("service",),"bundle":("bundle","chain",)}.get(instance._meta.model_name,())
+        fields={}
+        for check in applicable:
+            for kind,values in (("monitor",instance.monitoring_overrides),("notify",instance.notification_overrides)):
+                fields[f"{kind}_{check}"]=forms.ChoiceField(choices=OVERRIDES,
+                    initial=values.get(check,"inherit"),label=f"{check.title()} {kind}")
+        return type("MonitoringForm",(forms.Form,),fields)(data), applicable
+
+    def post(self, request, **kwargs):
+        instance=self.get_object(**kwargs)
+        if self.section != "monitoring" or not object_allowed(request.user,instance,"change"):
+            raise PermissionDenied
+        form,checks=self.monitoring_form(instance,request.POST)
+        if request.POST.get("reset") == "inherit" or form.is_valid():
+            instance.snapshot()
+            for kind,field in (("monitor","monitoring_overrides"),("notify","notification_overrides")):
+                values=dict(getattr(instance,field))
+                for check in checks:
+                    value="inherit" if request.POST.get("reset") == "inherit" else form.cleaned_data[f"{kind}_{check}"]
+                    if value == "inherit":
+                        values.pop(check,None)
+                    else:
+                        values[check]=value
+                setattr(instance,field,values)
+            instance.full_clean()
+            instance.save()
+            messages.success(request,"Monitoring preferences saved.")
+        else:
+            messages.error(request,"Select Inherit, Enabled, or Disabled for each check.")
+        return redirect(request.path)
+
     def get_extra_context(self,request,instance):
         if self.section == "monitoring":
-            from .services.monitoring_settings import enabled, CHECKS
-            data={name:{"monitoring":enabled(instance,name),"notifications":enabled(instance,name,notifications=True),"override":instance.monitoring_overrides.get(name,"inherit")} for name in sorted(CHECKS)}
+            from .services.monitoring_settings import enabled
+            from .operational_models import AlertSettings
+            form,checks=self.monitoring_form(instance)
+            config=AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+            rows=[{"name":name.upper() if name in ("crl","ocsp") else name.replace("_"," ").title(),
+                   "global_monitor":config.monitoring_defaults.get(name,name not in ("crl","ocsp")),
+                   "global_notify":config.monitoring_defaults.get("notify_"+name,name not in ("crl","ocsp")),
+                   "monitor_field":form[f"monitor_{name}"],"notify_field":form[f"notify_{name}"],
+                   "monitoring":enabled(instance,name),"notifications":enabled(instance,name,notifications=True)} for name in checks]
+            return {"section":self.section,"monitoring_rows":rows,
+                    "can_change":object_allowed(request.user,instance,"change")}
         else:
             data=getattr(instance,"parsed_metadata",{})
         return {"data":data,"section":self.section}
@@ -73,7 +133,7 @@ class MetadataView(generic.ObjectView):
 
 class LinksView(generic.ObjectChildrenView):
     child_model = models.ObjectLink
-    table = tables_v1.ObjectLinkTable
+    table = operational_tables.ObjectLinkTable
     actions = ()
 
     def get_extra_context(self, request, instance):
@@ -88,7 +148,7 @@ class LinksView(generic.ObjectChildrenView):
 
 class HealthView(RelatedView):
     child_model = models.HealthFinding
-    table = tables_v1.HealthFindingTable
+    table = operational_tables.HealthFindingTable
 
     def get_children(self, request, parent):
         return self.child_model.objects.restrict(request.user,"view").filter(
@@ -97,6 +157,13 @@ class HealthView(RelatedView):
 
 urlpatterns=[]
 for parent_name,(parent,_,_) in INVENTORY.items():
+    urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/journal/",
+        generic.ObjectJournalView.as_view(base_template="generic/object.html"),
+        {"model":parent},name=f"{parent_name}_journal"))
+    if parent is models.Service:
+        urlpatterns.append(path("services/<int:pk>/changelog/",
+            generic.ObjectChangeLogView.as_view(base_template="generic/object.html"),
+            {"model":parent},name="service_changelog"))
     if parent is not models.ArtifactGroup:
         view=type(f"{parent.__name__}HealthView",(HealthView,),{"__module__":__name__,"queryset":parent.objects.all(),
             "tab":ViewTab(label="Health",permission="netbox_certificate_manager.view_healthfinding")})
@@ -107,7 +174,8 @@ for parent_name,(parent,_,_) in INVENTORY.items():
             continue
         name=f"{parent.__name__}{child.__name__}RelatedView"
         view=type(name,(RelatedView,),{"__module__":__name__,"queryset":parent.objects.all(),"child_model":child,"table":table,"relation":relation,
-            "tab":ViewTab(label=str(child._meta.verbose_name_plural).title(),permission=f"netbox_certificate_manager.view_{child_name}")})
+            "tab":ViewTab(label="CSRs" if child is models.CSR else str(child._meta.verbose_name_plural).title(),permission=f"netbox_certificate_manager.view_{child_name}",
+                          badge=lambda obj,c=child,r=relation:visible_count(obj,c,r),hide_if_empty=True)})
         register_model_view(parent,relation)(view)
         urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/{relation}/",view.as_view(),name=f"{parent_name}_{relation}"))
     view=type(f"{parent.__name__}LinksView",(LinksView,),{"__module__":__name__,"queryset":parent.objects.all(),"tab":ViewTab(label="Object Links",permission="netbox_certificate_manager.view_objectlink")})

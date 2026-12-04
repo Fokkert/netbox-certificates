@@ -10,7 +10,7 @@ from netbox.filtersets import PrimaryModelFilterSet
 from utilities.filtersets import register_filterset
 
 from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
-from .models_v1 import (
+from .operational_models import (
     AlertChannel,
     AlertEvent,
     AlertRule,

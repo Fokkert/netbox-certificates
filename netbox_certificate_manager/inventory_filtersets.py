@@ -7,7 +7,7 @@ from .filtersets import (
     CSRFilterSet,
     PrivateKeyFilterSet,
 )
-from .models_v1 import Service
+from .operational_models import Service
 
 
 class ArtifactGroupV1FilterSet(ArtifactGroupFilterSet):

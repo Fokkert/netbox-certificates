@@ -17,7 +17,7 @@ Open **SSL Certificates → Overview → Preferences**. Only NetBox superusers c
 | Show service assignment summary | Enabled | Show counts of artifacts without a direct Service assignment |
 | Show finding evidence | Enabled | Show the Evidence column in Dashboard; finding detail pages remain available |
 
-Dashboard now combines inventory, expiration, and health findings. The warning-days setting applies to both scanning and the Dashboard expiration overview. Hiding a dashboard section does not disable scanning or alerts. All preferences are global. Migration **0028_vault_preferences** is required for the new dashboard options.
+Dashboard now combines inventory, expiration, and health findings. The warning-days setting applies to both scanning and the Dashboard expiration overview. Hiding a dashboard section does not disable scanning or alerts. All preferences are global.
 
 The corresponding REST fields are `vault_findings_per_page`, `vault_expiration_limit`, `vault_show_expiration`, `vault_show_assignments`, and `vault_show_evidence`. Existing clients can omit these fields when updating other preferences; omitted values are preserved.
 

@@ -23,6 +23,8 @@ def record_key_access(key, result):
     if context is None:
         PrivateKeyAccessRecord.objects.create(key_id=key.pk, key_name=key.name[:160], actor="system",
             operation="material_use", result=result, response_status=200 if result == "success" else 500)
+        from .services.events import emit
+        emit("material_accessed", key, outcome=result)
         return
     request, records = context
     user = getattr(request, "user", None)
@@ -67,3 +69,10 @@ class KeyAccessAuditMiddleware:
                 PrivateKeyAccessRecord.objects.bulk_create([
                     PrivateKeyAccessRecord(**values, response_status=status) for values in records.values()
                 ])
+                from .models import PrivateKey
+                from .services.events import emit
+                keys = PrivateKey.objects.in_bulk({values["key_id"] for values in records.values()})
+                for values in records.values():
+                    key = keys.get(values["key_id"])
+                    if key is not None:
+                        emit("material_accessed", key, user=user, outcome=values["result"])

@@ -7,7 +7,7 @@ from django.utils.html import format_html_join
 from .permissions import object_allowed
 from .finding_display import finding_object_link
 
-from .models_v1 import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
+from .operational_models import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
 
 
 class ServiceTable(AcronymTableMixin, PrimaryModelTable):

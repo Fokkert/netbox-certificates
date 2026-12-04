@@ -19,7 +19,10 @@ def render_notification(subject, payload):
                      ("Category", finding.get("category", "")), ("Code", finding.get("code", ""))],
             "details": "",
             "evidence": "",
+            "url": payload.get("object",{}).get("url",""),
         })
+        entries[-1]["rows"].extend(payload.get("notification_fields",[])[:8])
+        entries[-1]["rows"]=[(key,value) for key,value in entries[-1]["rows"] if value not in (None,"")]
     # Only fixed colors enter inline styles; notification content remains escaped.
     blue = {"accent": "#1d4ed8", "tint": "#eff6ff", "border": "#bfdbfe"}
     amber = {"accent": "#92400e", "tint": "#fffbeb", "border": "#fcd34d"}
@@ -42,6 +45,8 @@ def render_notification(subject, payload):
     for entry in entries:
         lines.extend(["", str(entry["title"]), str(entry.get("badge", ""))])
         lines.extend(f"{label}: {value}" for label, value in entry.get("rows", []))
+        if entry.get("url"):
+            lines.append(entry["url"])
         lines.extend(str(entry.get(field, "")) for field in ("details", "evidence"))
     lines.extend(["", f"NetBox Certificates {__version__}", str(context["generated_at"])])
     return "\n".join(lines), render_to_string("netbox_certificate_manager/notification_email.html", context)

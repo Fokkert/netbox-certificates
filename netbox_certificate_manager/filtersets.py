@@ -54,6 +54,7 @@ class GroupedPrimaryModelFilterSet(PrimaryModelFieldFilterSet):
 
 
 class CertificateFilterSet(GroupedPrimaryModelFilterSet):
+    lifecycle = django_filters.MultipleChoiceFilter(choices=Certificate._meta.get_field("lifecycle").choices)
     requested_contact_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact", queryset=Contact.objects.all())
     requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")

@@ -1,7 +1,7 @@
 from netbox.search import SearchIndex, register_search
 
 from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
-from .models_v1 import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
+from .operational_models import AlertChannel, AlertEvent, AlertRule, HealthFinding, ObjectLink, Service
 
 
 def _existing(model, candidates):

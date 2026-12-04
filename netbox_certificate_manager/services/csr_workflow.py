@@ -69,8 +69,8 @@ def save_generated_csr(data, user):
     if new_key:
         _check_created_permission(user, key)
     if new_key:
-        after_artifact_save(key)
-    after_artifact_save(csr)
+        after_artifact_save(key,user=user)
+    after_artifact_save(csr,user=user)
     if bundle is None:
         bundle = find_matching_bundle(fingerprint, [csr])
         if bundle is not None:

@@ -5,6 +5,11 @@
 {% block content %}
 <div class="nbcert-dashboard">
 {% include "netbox_certificate_manager/inc/vault_inventory.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card h-100"><h2 class="card-header h5">Lifecycle</h2><div class="card-body">{% for row in lifecycle_counts %}<div class="d-flex justify-content-between"><span>{{ row.lifecycle|title }}</span><strong>{{ row.total }}</strong></div>{% empty %}<span class="text-muted">No certificates</span>{% endfor %}</div></div></div>
+  <div class="col-md-4"><div class="card h-100"><h2 class="card-header h5">Revocation</h2><div class="card-body">{% for row in revocation_counts %}<div class="d-flex justify-content-between"><span>{{ row.revocation_status|title }}</span><strong>{{ row.total }}</strong></div>{% empty %}<span class="text-muted">No certificates</span>{% endfor %}</div><div class="card-footer"><a href="{% url 'plugins:netbox_certificate_manager:revocation_history' %}">Check history</a></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><h2 class="card-header h5">Notification delivery</h2><div class="card-body">{% for row in delivery_counts %}<div class="d-flex justify-content-between"><span>{{ row.status|title }}</span><strong>{{ row.total }}</strong></div>{% empty %}<span class="text-muted">No visible deliveries</span>{% endfor %}</div><div class="card-footer"><a href="{% url 'plugins:netbox_certificate_manager:alertevent_list' %}">Alert history</a></div></div></div>
+</div>
 {% include "netbox_certificate_manager/inc/dashboard_activity.html" %}
 {% if vault_preferences.vault_show_expiration %}
 <div class="expiration-chart mb-3" role="img" aria-label="Certificate expiration distribution; counts are listed below.">{% for segment in expiration_chart %}{% if segment.count %}<span class="expiration-{{ segment.state }}" style="width: {{ segment.width|floatformat:'2u' }}%" title="{{ segment.state|title }}: {{ segment.count }}"></span>{% endif %}{% endfor %}</div>
@@ -18,7 +23,7 @@
 {% if perms.netbox_certificate_manager.archive_export_healthfinding %}<a class="btn btn-outline-secondary" href="{% url 'plugins:netbox_certificate_manager:healthfinding_archive_export' %}?{{ filter_query }}">Export findings</a>{% endif %}
 </div>
 </div>
-<div class="d-flex flex-wrap gap-2 mb-3">{% for severity,count in health_counts.items %}<span class="badge {% if severity == 'critical' or severity == 'high' %}text-bg-danger{% elif severity == 'warning' or severity == 'medium' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ severity|title }}: {{ count }}</span>{% endfor %}</div>
+<div class="d-flex flex-wrap gap-2 mb-3">{% for severity,count in health_buckets.items %}<span class="badge {% if severity == 'Critical' %}text-bg-danger{% elif severity == 'Warning' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ severity }}: {{ count }}</span>{% endfor %}</div>
 
 <details class="card mb-3" open>
   <summary class="card-header">Filter findings</summary>

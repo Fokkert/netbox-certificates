@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from netbox_certificate_manager.services.health_v1 import refresh_health_findings
+from netbox_certificate_manager.services.health import refresh_health_findings
 
 
 class Command(BaseCommand):

@@ -1,7 +1,7 @@
 from django.contrib.contenttypes.models import ContentType
 from netbox.plugins import PluginTemplateExtension
 
-from .models_v1 import ObjectLink
+from .operational_models import ObjectLink
 from .permissions import action_queryset, object_allowed
 
 

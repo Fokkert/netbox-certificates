@@ -9,17 +9,17 @@ from .email_templates import render_notification
 from django.utils import timezone
 from netbox_certificate_manager.version import __version__
 
-from ..choices_v1 import (
+from ..operational_choices import (
     AlertChannelTypeChoices,
     AlertEventStatusChoices,
     FindingStatusChoices,
 )
-from ..models_v1 import AlertEvent, AlertRule, HealthFinding
+from ..operational_models import AlertEvent, AlertRule, HealthFinding
 from .expiry import certificate_alert_due
 
 
 def _matches(rule, finding):
-    from .health_v1 import check_name
+    from .health import check_name
     from .monitoring_settings import enabled
     obj = finding.affected_object
     check = finding.evidence.get("method", "crl") if finding.category == "revocation" else check_name(finding.code, finding.category)
@@ -120,6 +120,7 @@ def _recent_event(rule, channel, finding):
 
 def _payload(rule, finding):
     obj = finding.affected_object
+    from .notification_context import object_url, fields
     return {
         "plugin_version": __version__,
         "rule": rule.name,
@@ -137,14 +138,16 @@ def _payload(rule, finding):
             "type": finding.object_type.model,
             "id": finding.object_id,
             "display": str(obj) if obj is not None else None,
+            "url": object_url(obj) if obj is not None else "",
         },
+        "notification_fields": fields(obj,finding),
     }
 
 
 
 
 def _email_connection(channel):
-    from .secret_v1 import decrypt_text
+    from .encryption import decrypt_text
     password = decrypt_text(channel.smtp_password_encrypted, default="")
     from .smtp import ConfigurableTLSBackend
     return ConfigurableTLSBackend(
@@ -178,7 +181,7 @@ def _send_email(channel, subject, payload):
 
 
 def _send_webhook(channel, payload):
-    from .secret_v1 import decrypt_json, decrypt_text
+    from .encryption import decrypt_json, decrypt_text
     method = channel.webhook_method
     if method not in WEBHOOK_METHODS:
         raise ValueError("Unsupported webhook HTTP method.")
@@ -193,7 +196,7 @@ def _send_webhook(channel, payload):
 
 def send_test_channel(channel):
     from netbox.plugins import get_plugin_config
-    from ..models_v1 import AlertSettings
+    from ..operational_models import AlertSettings
     config = get_plugin_config("netbox_certificate_manager", "monitoring") or {}
     settings = AlertSettings.objects.filter(pk=1).first()
     if not config.get("notifications_enabled", True) or not getattr(settings,"notifications_enabled",True):
@@ -236,6 +239,23 @@ def _deliver(channel, rule, finding):
     return payload
 
 
+def _failed_event_blocked(rule, channel, finding):
+    """Stop repeated failing deliveries until configuration or finding state changes."""
+    since = max(value for value in (finding.first_detected, rule.last_updated, channel.last_updated) if value)
+    failures = AlertEvent.objects.filter(rule=rule, channel=channel, finding=finding,
+        status=AlertEventStatusChoices.FAILED, created__gte=since,
+        payload_summary__finding_status=finding.status)
+    last = failures.order_by("-created").first()
+    if last is None:
+        return False
+    # A configuration/TLS/policy failure must be corrected before an automatic retry.
+    if last.error.split(":", 1)[0] in {"ValueError", "ValidationError", "DestinationDenied", "SSLError", "SMTPAuthenticationError"}:
+        return True
+    if failures.count() >= 3:
+        return True
+    return last.created >= timezone.now() - timedelta(minutes=max(15, rule.cooldown_minutes))
+
+
 def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
     from .delivery import delivery_claim, deliver_with_retries
     from .events import emit
@@ -256,7 +276,7 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
                 continue
             for channel in rule.channels.filter(enabled=True):
                 with delivery_claim(rule, channel, finding) as acquired:
-                    if not acquired or (not bypass_cooldown and _recent_event(rule, channel, finding)):
+                    if not acquired or (not bypass_cooldown and (_failed_event_blocked(rule, channel, finding) or _recent_event(rule, channel, finding))):
                         skipped += 1
                         continue
                     event = AlertEvent(rule=rule, channel=channel, finding=finding,

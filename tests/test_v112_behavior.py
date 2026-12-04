@@ -62,13 +62,13 @@ class GroupFormRegression(unittest.TestCase):
         for label in ("ArtifactGroup", "Certificate", "PrivateKey", "CSR", "Bundle"):
             scope[label], _ = inventory(1, label)
         service, service_qs = inventory(42, "Web service")
-        module = ModuleType("isolated.models_v1")
+        module = ModuleType("isolated.operational_models")
         module.Service = service
         exec(compile(ast.fix_missing_locations(ast.Module(body=[cls], type_ignores=[])), "forms.py", "exec"), scope)
         for pk in (None, 2):
             instance = SimpleNamespace(group_type="mixed", pk=pk, descendant_ids=lambda: [3], ancestor_ids=lambda: [1])
             user = object()
-            with patch.dict(sys.modules, {"isolated.models_v1": module}):
+            with patch.dict(sys.modules, {"isolated.operational_models": module}):
                 form = scope["ArtifactGroupForm"](instance=instance, user=user)
             choices = dict(form.fields["members"].choices)
             self.assertEqual(choices["Services"], [("service:42", "Web service")])
@@ -222,7 +222,7 @@ class FindingDisplayRegression(unittest.TestCase):
     def test_detail_context_uses_links_and_readable_evidence(self):
         helpers = self.scope()
         view_base = type("ObjectView", (), {"actions": ()})
-        scope = definitions("netbox_certificate_manager/views_v1.py", ["V1ObjectView", "HealthFindingView"],
+        scope = definitions("netbox_certificate_manager/operational_views.py", ["V1ObjectView", "HealthFindingView"],
                             generic=SimpleNamespace(ObjectView=view_base), HealthFinding=SimpleNamespace(objects=Mock()),
                             display_label=lambda label: label, object_allowed=helpers["object_allowed"],
                             finding_object_link=helpers["finding_object_link"], finding_data_display=helpers["finding_data_display"])
@@ -245,6 +245,8 @@ class FindingDisplayRegression(unittest.TestCase):
         routes.urlpatterns = [path("plugins/", include(([path("ssl/", include(([
             path("certificates/", lambda request: None, name="certificate_list"),
             path("health/", lambda request: None, name="health"),
+            path("revocation/", lambda request: None, name="revocation_history"),
+            path("events/", lambda request: None, name="alertevent_list"),
             path("vault/", lambda request: None, name="dashboard"),
         ], "netbox_certificate_manager")))], "plugins")))]
         engine = Engine(loaders=[("django.template.loaders.locmem.Loader", {

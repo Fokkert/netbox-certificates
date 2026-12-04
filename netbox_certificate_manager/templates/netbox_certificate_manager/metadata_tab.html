@@ -1,7 +1,22 @@
 {% extends 'generic/object.html' %}
 {% block content %}
-{% if section == 'monitoring' %}<div class="card"><div class="card-header">Effective monitoring and notifications</div><table class="table"><thead><tr><th>Check</th><th>Override</th><th>Monitoring</th><th>Notifications</th></tr></thead><tbody>
-{% for name,value in data.items %}<tr><th>{{ name|title }}</th><td>{{ value.override|title }}</td><td>{{ value.monitoring|yesno:"Enabled,Disabled" }}</td><td>{{ value.notifications|yesno:"Enabled,Disabled" }}</td></tr>{% endfor %}
-</tbody></table></div>
-{% else %}{% if data %}<div class="card"><div class="card-header">Parsed X.509 metadata</div><div class="card-body"><dl>{% for name,value in data.items %}<dt>{{ name }}</dt><dd><pre class="text-wrap">{{ value }}</pre></dd>{% endfor %}</dl></div></div>{% else %}<p class="text-muted">No optional extension metadata is present.</p>{% endif %}{% endif %}
+{% if section == 'monitoring' %}
+<form method="post">{% csrf_token %}
+  <div class="card mb-3">
+    <h2 class="card-header">Monitoring &amp; Alerts</h2>
+    <div class="card-body"><p>Inherit uses the global default. Administrative master switches and destination restrictions always apply.</p></div>
+    <div class="table-responsive"><table class="table">
+      <thead><tr><th>Check</th><th>Global monitoring</th><th>Local monitoring</th><th>Effective monitoring</th><th>Global alerts</th><th>Local alerts</th><th>Effective alerts</th></tr></thead>
+      <tbody>{% for row in monitoring_rows %}<tr>
+        <th>{{ row.name }}</th><td>{{ row.global_monitor|yesno:"Enabled,Disabled" }}</td>
+        <td>{% if can_change %}{{ row.monitor_field }}{% else %}{{ row.monitor_field.value|title }}{% endif %}</td><td>{{ row.monitoring|yesno:"Enabled,Disabled" }}</td>
+        <td>{{ row.global_notify|yesno:"Enabled,Disabled" }}</td><td>{% if can_change %}{{ row.notify_field }}{% else %}{{ row.notify_field.value|title }}{% endif %}</td><td>{{ row.notifications|yesno:"Enabled,Disabled" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% if can_change %}<button class="btn btn-primary" type="submit">Save preferences</button> <button class="btn btn-outline-secondary" type="submit" name="reset" value="inherit">Reset to inherit</button>{% endif %}
+</form>
+{% else %}
+  {% if data %}<div class="card"><h2 class="card-header">Parsed X.509 metadata</h2><div class="card-body">{% include 'netbox_certificate_manager/inc/metadata_value.html' with value=data %}</div></div>{% else %}<p class="text-muted">No optional extension metadata is present.</p>{% endif %}
+{% endif %}
 {% endblock %}
