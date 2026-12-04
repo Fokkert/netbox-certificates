@@ -242,6 +242,40 @@ class IndependentPluginTests(TestCase):
 
 
 class EvidenceTests(SimpleTestCase):
+    def test_outbound_deadline_stops_a_trickling_http_response(self):
+        import socketserver
+        import threading
+        import time
+        import urllib3
+        from ..services.network import request
+        class Trickle(socketserver.BaseRequestHandler):
+            def handle(self):
+                received = self.request.recv(4096)
+                if b" /fast " in received:
+                    self.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                    return
+                try:
+                    for byte in b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n" + b"x"*100:
+                        self.request.sendall(bytes([byte]))
+                        time.sleep(0.03)
+                except OSError:
+                    pass
+        class Server(socketserver.ThreadingTCPServer):
+            daemon_threads = True
+        with Server(("127.0.0.1", 0), Trickle) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                with patch("netbox_certificate_manager.services.network.policy", return_value={"allowed_cidrs":["127.0.0.1/32"]}):
+                    self.assertEqual(request("GET", f"http://127.0.0.1:{server.server_address[1]}/fast", timeout=2), b"ok")
+                    start = time.monotonic()
+                    with self.assertRaises((OSError, urllib3.exceptions.HTTPError)):
+                        request("GET", f"http://127.0.0.1:{server.server_address[1]}/", timeout=0.25)
+                    self.assertGreaterEqual(time.monotonic()-start, 0.15)
+                    self.assertLess(time.monotonic()-start, 2)
+            finally:
+                server.shutdown()
+
     def test_ocsp_delegated_signer_requires_authorization_and_current_validity(self):
         from cryptography.x509 import ocsp
         from ..services.revocation import verify_ocsp

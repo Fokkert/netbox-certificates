@@ -24,7 +24,7 @@ class MonitoringAcceptanceTests(TestCase):
         from ..operational_models import HealthFinding, ObjectLink
         from ..services.health import _finding
         user = get_user_model().objects.create_user(username="scoped-finding-reader")
-        visible, hidden = [Certificate.objects.create(name=name) for name in ("Visible", "Hidden")]
+        visible, hidden = [Certificate.objects.create(name=name, fingerprint_sha256=name[0]*64) for name in ("Visible", "Hidden")]
         certificate_type = ContentType.objects.get_for_model(Certificate)
         visible_finding = _finding("CERT_EXPIRED", "validity", "critical", visible, "Visible expiry")
         _finding("CERT_EXPIRED", "validity", "critical", hidden, "Hidden expiry")

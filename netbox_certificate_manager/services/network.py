@@ -4,8 +4,41 @@ import json
 import socket
 import ssl
 import time
+import threading
 from urllib.parse import urlsplit, urlencode
 import urllib3
+
+
+class _DeadlineConnection:
+    def __init__(self, *args, deadline, **kwargs):
+        self._deadline = deadline
+        self._timer = None
+        super().__init__(*args, **kwargs)
+
+    def connect(self):
+        super().connect()
+        connection = self.sock
+        def expire():
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        self._timer = threading.Timer(max(0, self._deadline-time.monotonic()), expire)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def close(self):
+        if self._timer is not None:
+            self._timer.cancel()
+        super().close()
+
+
+class DeadlineHTTPConnection(_DeadlineConnection, urllib3.connection.HTTPConnection):
+    pass
+
+
+class DeadlineHTTPSConnection(_DeadlineConnection, urllib3.connection.HTTPSConnection):
+    pass
 
 
 class DestinationDenied(ValueError):
@@ -57,6 +90,7 @@ def connect(host, port, timeout=5):
 
 
 def request(method, url, *, headers=None, json_body=None, body=None, params=None, verify=True, timeout=15, max_bytes=8*1024*1024):
+    deadline = time.monotonic() + min(timeout, 60)
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password or parsed.fragment:
         raise DestinationDenied("Use an HTTP(S) destination without credentials or fragments.")
@@ -78,16 +112,17 @@ def request(method, url, *, headers=None, json_body=None, body=None, params=None
     if json_body is not None:
         body = json.dumps(json_body, default=str).encode()
         headers["Content-Type"] = "application/json"
-    options = dict(timeout=urllib3.Timeout(total=min(timeout,60), connect=min(timeout,10)), retries=False, maxsize=1)
+    options = dict(timeout=urllib3.Timeout(total=min(timeout,60), connect=min(timeout,10)), retries=False, maxsize=1, deadline=deadline)
     if parsed.scheme == "https":
         pool = urllib3.HTTPSConnectionPool(ip, port, server_hostname=parsed.hostname,
             assert_hostname=parsed.hostname if verify else False,
             cert_reqs=ssl.CERT_REQUIRED if verify else ssl.CERT_NONE,
             ca_certs=verify if isinstance(verify,str) else None, **options)
+        pool.ConnectionCls = DeadlineHTTPSConnection
     else:
         pool = urllib3.HTTPConnectionPool(ip, port, **options)
+        pool.ConnectionCls = DeadlineHTTPConnection
     try:
-        deadline = time.monotonic() + min(timeout,60)
         response = pool.urlopen(method, path, body=body, headers=headers, redirect=False, preload_content=False)
         try:
             if not 200 <= response.status < 300:
@@ -98,6 +133,8 @@ def request(method, url, *, headers=None, json_body=None, body=None, params=None
                     raise TimeoutError("Response exceeded its time limit.")
                 chunk = response.read1(min(65536,max_bytes-length+1),decode_content=False)
                 if not chunk:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Response exceeded its time limit.")
                     return b"".join(chunks)
                 length += len(chunk)
                 if length > max_bytes:

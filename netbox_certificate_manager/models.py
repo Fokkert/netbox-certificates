@@ -8,7 +8,7 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from netbox.models import NetBoxModel
-from .model_mixins import PrimaryModel
+from .model_mixins import PrimaryModel, isolated_tags
 
 from .group_types import GROUP_TYPES, validate_group
 
@@ -301,6 +301,7 @@ class Bundle(SecretSafeModel, MonitoringModel, PrimaryModel):
 
 
 class ArtifactLink(NetBoxModel):
+    tags = isolated_tags()
     source_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name="ncm_certificate_source_links")
     source_id = models.PositiveBigIntegerField()
     source_object = GenericForeignKey("source_type", "source_id")

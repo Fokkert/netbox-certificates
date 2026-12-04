@@ -18,13 +18,17 @@ class IsolatedTaggableManager(TaggableManager):
         return name, "taggit.managers.TaggableManager", args, kwargs
 
 
+def isolated_tags():
+    return IsolatedTaggableManager(through="extras.TaggedItem", to="extras.Tag",
+        ordering=("weight", "name"), manager=NetBoxTaggableManager)
+
+
 class PrimaryModel(NetBoxPrimaryModel):
     """Keep the plugin's owner relationship stable across supported NetBox versions."""
     owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
                               related_name="+", blank=True, null=True)
     # Avoid Tag.<model>_set collisions with identically named legacy models.
-    tags = IsolatedTaggableManager(through="extras.TaggedItem", to="extras.Tag",
-        ordering=("weight", "name"), manager=NetBoxTaggableManager)
+    tags = isolated_tags()
 
     class Meta:
         abstract = True
