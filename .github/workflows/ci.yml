@@ -48,7 +48,7 @@ jobs:
           POSTGRES_USER: netbox
           POSTGRES_PASSWORD: netbox
         ports: ['5432:5432']
-        options: --health-cmd 'pg_isready -U netbox' --health-interval 5s --health-timeout 5s --health-retries 10
+        options: --health-cmd "pg_isready -U netbox" --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7
         ports: ['6379:6379']

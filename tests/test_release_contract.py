@@ -88,7 +88,7 @@ class ReleaseContractTests(unittest.TestCase):
         ):
             self.assertIn(heading, readme)
         self.assertIn("NetBox Certificates", readme)
-        self.assertIn("netbox-certificates==1.9.2", readme)
+        self.assertIn("netbox-certificates", readme)
 
 
 

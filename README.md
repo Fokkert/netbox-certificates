@@ -11,7 +11,7 @@ This project derives from [Fokkert/netbox-certificates-plugin](https://github.co
 v1.9.2 under Apache-2.0. Its package, tables, permissions, URLs, background jobs,
 templates and assets use a separate namespace. No legacy data transfer is included.
 
-## Inventory and operations
+## Features
 
 - Certificates, encrypted private keys, CSRs, bundles, typed groups and services.
 - Logical certificate authorities and optional CSR generation templates.
@@ -89,3 +89,23 @@ Normal schema migrations belong to this independent application. Moving legacy
 production data or retiring the old installation is a separate operational task.
 See [SECURITY.md](SECURITY.md), [docs/PERMISSIONS.md](docs/PERMISSIONS.md) and the
 retained [import](docs/IMPORTS.md)/[export](docs/EXPORTS.md) behavior documentation.
+
+## Services
+
+Services retain explicit certificate, key, CSR and bundle assignments. Live checks
+compare the presented SHA-256 leaf fingerprint with configured certificates;
+this is separate from trust and hostname validation. Additional URLs are checked
+only when the service explicitly enables expanded coverage.
+
+## Health findings
+
+Persistent findings retain acknowledgements, ignored state, detection times and
+recovery history. Revocation checks distinguish unknown, unavailable and revoked
+results. A failed check is not proof of recovery.
+
+## Security
+
+Private keys and notification credentials are encrypted with Fernet. Network
+connections validate every DNS answer and connect to a validated IP. Internal
+ranges need an administrator allowlist; link-local metadata endpoints are blocked.
+Sensitive operations retain native permission, token and audit controls. See SECURITY.md.

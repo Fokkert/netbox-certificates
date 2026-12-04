@@ -94,7 +94,7 @@ def verify_ocsp(data, cert, issuer, *, now=None):
     fresh(single.this_update_utc, single.next_update_utc, now)
     if response.produced_at_utc > now + timedelta(minutes=5) or response.produced_at_utc < single.this_update_utc - timedelta(minutes=5):
         raise VerificationError("invalid_produced_at")
-    if any(e.critical for e in response.extensions) or any(e.critical for e in single.extensions):
+    if any(e.critical for e in response.extensions) or any(e.critical for e in response.single_extensions):
         raise VerificationError("unsupported_critical_extension")
     signers = []
     for signer in [issuer, *response.certificates]:
