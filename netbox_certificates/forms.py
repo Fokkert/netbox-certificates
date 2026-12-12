@@ -91,8 +91,9 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
             setattr(self.instance, field, value)
         return cleaned
     def save(self, commit=True):
+        creating = self.instance._state.adding
         obj = super().save(commit=commit)
-        if commit:
+        if commit and creating:
             chain_objects = []
             if getattr(self, "_chain", None):
                 chain_objects, _, _ = create_or_reuse_chain(
@@ -152,8 +153,9 @@ class CSRForm(AcronymFormMixin, PrimaryModelForm):
         return cleaned
     def save(self, commit=True):
         with transaction.atomic():
+            creating = self.instance._state.adding
             obj = super().save(commit=commit)
-            if commit:
+            if commit and creating:
                 after_artifact_save(obj)
             return obj
 
@@ -196,8 +198,9 @@ class PrivateKeyForm(AcronymFormMixin, PrimaryModelForm):
         return cleaned
     def save(self, commit=True):
         with transaction.atomic():
+            creating = self.instance._state.adding
             obj = super().save(commit=commit)
-            if commit:
+            if commit and creating:
                 after_artifact_save(obj)
             return obj
 

@@ -1,6 +1,6 @@
 # API reference
 
-The REST base path is `/api/plugins/certificates/`. Use NetBox authentication and an account with object permissions for the requested operation. Use a write-enabled token for mutations, test sends and sensitive material operations. Consult the API schema on the target NetBox instance for request fields and available filters.
+The REST base path is `/api/plugins/certificates/`. Use NetBox authentication and an account with object permissions for the requested operation. Use a write-enabled token for mutations and sensitive material operations. Consult the API schema on the target NetBox instance for request fields and available filters.
 
 ## Resources
 
@@ -33,8 +33,6 @@ curl --fail --silent --show-error \
 | `health-findings/refresh/` | Run a health scan |
 | `health-findings/{id}/acknowledge/`, `ignore/`, `resolve/` | Update finding status using the corresponding action |
 | `certificates/{id}/check-revocation/` | Request a revocation check |
-| `alert-channels/{id}/test/`, `alert-rules/{id}/test/` | Test a destination or evaluate a rule with real delivery |
-| `alert-settings/test-email/`, `alert-settings/test-webhook/` | Test the default destination |
 
 Set `finding_codes` to an array of exact conditions on an alert rule. For example, `["CERT_EXPIRING", "CERT_EXPIRED"]` selects the two expiry conditions. Additional filters narrow the matching findings. See [alert configuration](ALERTS.md) and [access controls](PERMISSIONS.md).
 

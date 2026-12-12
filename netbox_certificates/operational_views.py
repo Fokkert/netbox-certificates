@@ -718,7 +718,7 @@ class AlertRuleTestView(LoginRequiredMixin, View):
         if rule is None:
             raise Http404
         from .services.alerts import dispatch_alerts
-        result = dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True)
+        result = dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True, user=request.user)
         messages.success(
             request,
             f"Rule test finished: {result['delivered']} delivered, {result['failed']} failed, {result['skipped']} skipped.",

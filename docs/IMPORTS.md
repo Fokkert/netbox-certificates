@@ -18,7 +18,7 @@ The Import Objects form omits Owner, Groups, Description, and Comments. Set thes
 
 Certificates and CSRs are deduplicated by fingerprint; private keys by public-key fingerprint. Existing visible objects are reused without replacing their names or metadata. Requested Group additions to an existing object require change permission. Matching objects hidden by permissions cause rejection rather than exposing them.
 
-After all objects are saved, the importer links matching certificates/keys/CSRs by public-key fingerprint, resolves issuer chains, and reconciles bundles. Bundle selection favors an end-entity certificate over a CA and then the latest expiry; all distinct certificates remain in inventory. Changing an existing bundle requires its change permission; creating a bundle requires add permission. Groups selected on the import apply to imported/reused objects and their reconciled bundles.
+After all objects are saved, the importer links matching certificates/keys/CSRs by public-key fingerprint, resolves issuer chains, and reconciles bundles. Bundle selection favors an end-entity certificate over a CA and then the longest remaining validity period; all distinct certificates remain in inventory. Changing an existing bundle requires its change permission; creating a bundle requires add permission. Groups selected on the import apply to imported/reused objects and their reconciled bundles.
 
 `import_chain=true` includes CA certificates embedded alongside leaf material. The UI enables this by default. Turn it off to omit those accompanying certificates; a standalone CA file is still imported. The CA-only action always validates the full input.
 

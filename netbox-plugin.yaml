@@ -1,7 +1,7 @@
 name: netbox-certificates
 package_name: netbox-certificates
 module_name: netbox_certificates
-version: 2.5.0
+version: 2.5.1
 description: SSL/TLS certificate inventory and expiry monitoring for NetBox
 repository: https://github.com/Fokkert/netbox-certificates
 license: Apache-2.0

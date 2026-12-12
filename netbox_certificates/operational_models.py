@@ -14,7 +14,7 @@ from .model_mixins import PrimaryModel
 from netbox.models.features import model_is_public, EventRulesMixin
 
 from .validation import validate_hostname, validate_endpoint_url, validate_port
-from .querysets import EndpointRestrictedQuerySet
+from .querysets import AlertEventQuerySet, EndpointRestrictedQuerySet
 
 from .operational_choices import (
     AlertChannelTypeChoices,
@@ -522,6 +522,7 @@ class AlertSettings(EventRulesMixin):
 
 
 class AlertEvent(PrimaryModel):
+    objects = AlertEventQuerySet.as_manager()
     attempt_count = models.PositiveSmallIntegerField(default=0, editable=False)
     last_attempted_at = models.DateTimeField(blank=True, null=True, editable=False)
     rule = models.ForeignKey(AlertRule, on_delete=models.SET_NULL, related_name="events", blank=True, null=True)

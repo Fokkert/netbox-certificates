@@ -279,9 +279,6 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
     def create(self, validated_data):
         with transaction.atomic():
             obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
-    def update(self, instance, validated_data):
-        with transaction.atomic():
-            obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
@@ -316,8 +313,6 @@ class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, 
         return data
     def create(self, validated_data):
         with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
-    def update(self, instance, validated_data):
-        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):
@@ -350,8 +345,6 @@ class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxM
         return data
     def create(self, validated_data):
         with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
-    def update(self, instance, validated_data):
-        with transaction.atomic(): obj = super().update(instance, self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
 
 
 class BundleSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxModelSerializer):

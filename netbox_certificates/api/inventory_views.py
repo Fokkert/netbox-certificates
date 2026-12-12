@@ -208,7 +208,7 @@ class AlertRuleViewSet(MetadataExportMixin, NetBoxModelViewSet):
         if rule is None:
             return Response({"detail": "Alert-rule test permission is required for this rule."}, status=403)
         from ..services.alerts import dispatch_alerts
-        return Response(dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True))
+        return Response(dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True, user=request.user))
 
 
 class AlertEventViewSet(MetadataExportMixin, NetBoxModelViewSet):

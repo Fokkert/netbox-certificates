@@ -6,12 +6,11 @@ SSL/TLS certificate lifecycle management, deployment monitoring and expiration a
 
 ## Compatibility matrix
 
-| Plugin | NetBox | Python | Validation |
-| --- | --- | --- | --- |
-| 2.5.0 | 4.7.6 | 3.12, 3.13 | Integration test matrix |
-| 2.5.0 | 4.5.9 through 4.7.5 | ≥3.12, subject to NetBox requirements | Within declared bounds, unverified |
+| Plugin | NetBox version range | Python |
+| --- | --- | --- |
+| 2.5.1 | 4.5.9 through 4.7.6 | 3.12 or 3.13, subject to the installed NetBox version |
 
-NetBox versions outside the declared range are unsupported. The plugin uses the NetBox database and RQ worker. See [compatibility](COMPATIBILITY.md) and [validation](VALIDATION.md).
+The plugin uses the NetBox database and RQ worker. See [compatibility](COMPATIBILITY.md) for installation limits and data interchange requirements.
 
 ## Features
 
@@ -31,11 +30,11 @@ The following procedure assumes a systemd installation under `/opt/netbox` with 
 Add the following line to `/opt/netbox/local_requirements.txt` so NetBox includes the package when rebuilding the virtual environment.
 
 ```text
-netbox-certificates==2.5.0
+netbox-certificates==2.5.1
 ```
 
 ```bash
-sudo /opt/netbox/venv/bin/python -m pip install netbox-certificates==2.5.0
+sudo /opt/netbox/venv/bin/python -m pip install netbox-certificates==2.5.1
 ```
 
 ### 2. Create the encryption key
@@ -95,7 +94,7 @@ Verify that both services report `active` and **SSL Certificates** appears in th
 
 ## Administration
 
-Import certificate material under **General → Import Objects**. Assign certificates or bundles to services to establish deployment coverage. Configure a channel, verify delivery to a controlled destination and select the relevant findings on an alert rule. A test can send real notifications.
+Import certificate material under **General → Import Objects**. Assign certificates or bundles to services to establish deployment coverage. Configure a notification channel and assign it to an alert rule for the relevant findings.
 
 | Reference | Documentation |
 | --- | --- |
@@ -110,6 +109,6 @@ Restrict private key use, material downloads and outbound connections to authori
 
 ## AI Disclosure
 
-This plugin was created using AI under the maintainer’s direction. It is provided **as is, without warranty**. To the extent permitted by law and the [Apache-2.0 license](LICENSE), the maintainer and contributors accept no responsibility for losses or damage arising from its use. You are responsible for evaluating the code, testing it in your environment and protecting your data.
+This plugin was created using AI under the maintainer’s direction. It is provided **as is, without warranty**. To the extent permitted by law and the [Apache-2.0 license](LICENSE), the maintainer and contributors accept no responsibility for losses or damage arising from its use. You are responsible for evaluating the code, managing deployment and protecting your data.
 
 See the [full disclosure](AI_ASSISTANCE.md) and [attribution notices](NOTICE).

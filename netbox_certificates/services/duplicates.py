@@ -11,10 +11,8 @@ class DuplicateArtifact:
 
     def message(self):
         labels = {"certificate": "certificate", "csr": "CSR", "private_key": "private key"}
-        return (
-            f"This {labels[self.kind]} already exists in NetBox Certificates "
-            f"(ID {self.existing_id}, name {self.existing_name!r})."
-        )
+        # Duplicate detection runs across the entire inventory, including restricted records.
+        return f"This {labels[self.kind]} already exists in NetBox Certificates."
 
 
 def find_duplicate(kind, metadata, *, exclude_pk=None):

@@ -1,5 +1,0 @@
-{
-  "ready": true,
-  "version": "2.5.0",
-  "reason": "137 standalone tests, 139 NetBox 4.7.6 integration tests and 88 browser checks passed. CI validates Python 3.12 and 3.13 before publication."
-}

@@ -1,37 +1,17 @@
-# Automated PyPI publishing
+# Package publication
 
-GitHub repository: `Fokkert/netbox-certificates`.
-PyPI project: `netbox-certificates`.
-Workflow: **publish.yml**. GitHub environment: **pypi**.
+A published [GitHub release](https://github.com/Fokkert/netbox-certificates/releases) triggers the [publishing workflow](../.github/workflows/publish.yml). PyPI Trusted Publishing uses the following binding.
 
-## Publisher configuration
-
-The published project uses GitHub Trusted Publishing. For routine releases, skip to [Release](#release). To review the binding, open the project’s publishing settings on PyPI and compare the GitHub values below.
-
-### Initial setup for a new project
-
-Sign in to [PyPI publishing settings](https://pypi.org/manage/account/publishing/)
-with the account that should own the new package. Add a **pending GitHub publisher**:
-
-| Field | Exact value |
-|---|---|
-| PyPI project name | `netbox-certificates` |
-| Owner | `Fokkert` |
+| Field | Value |
+| --- | --- |
+| PyPI project | `netbox-certificates` |
+| GitHub owner | `Fokkert` |
 | Repository | `netbox-certificates` |
-| Workflow filename | `publish.yml` |
-| Environment | `pypi` |
+| Workflow | `publish.yml` |
+| GitHub environment | `pypi` |
 
-The account needs PyPI two-factor authentication. No PyPI API token is needed in
-GitHub secrets or chat. A pending publisher does not reserve the project name.
-Official instructions: https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/
+1. Set the same version in `pyproject.toml`, `netbox_certificates/version.py` and `netbox-plugin.yaml`. Update the version references in the installation and upgrade guides.
+2. Push the release commit to `main`. Publish a GitHub release for that commit with the tag `v<version>`.
+3. The workflow checks the tag against the distribution version, builds the wheel and source archive and publishes them to [PyPI](https://pypi.org/project/netbox-certificates/) using GitHub’s OIDC identity.
 
-## Release
-
-Finish the acceptance checklist and all CI jobs; update `release-readiness.json`
-only when its criteria are met. Set the same version in `pyproject.toml`,
-`netbox_certificates/version.py`, and `netbox-plugin.yaml`. Commit and push.
-Create a GitHub release for `v<version>`.
-The publishing workflow reruns the matrix, verifies the version/readiness gate,
-builds and checks wheel/sdist, and authenticates to PyPI using GitHub OIDC.
-The `pypi` environment limits the identity accepted by the publisher.
-Do not add an ordinary long-lived PyPI token as a workaround for OIDC failures.
+Keep the environment name and workflow filename aligned with the PyPI publisher configuration. Each release requires a unique version.

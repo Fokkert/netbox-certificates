@@ -1,7 +1,7 @@
 from tenancy.models import Contact, ContactGroup
 from .constants import WEBHOOK_METHOD_CHOICES
 from .labels import AcronymFormMixin
-from .validation import OptionalObjectJSONField, validate_endpoint_url, validate_headers
+from .validation import OptionalObjectJSONField, validate_endpoint_url, validate_headers, mattermost_errors
 from django import forms
 from urllib.parse import urlsplit
 from django.utils.html import format_html_join
@@ -451,6 +451,8 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
                     validator(cleaned[field])
                 except forms.ValidationError as exc:
                     self.add_error(field, exc)
+        for field, error in mattermost_errors(cleaned, self.instance).items():
+            self.add_error(field, error)
         if cleaned.get("channel_type") == AlertChannelTypeChoices.WEBHOOK and not (cleaned.get("webhook_url") or self.instance.webhook_url_encrypted):
             self.add_error("webhook_url", "Webhook URL is required for a webhook channel.")
         if cleaned.get("channel_type") == AlertChannelTypeChoices.EMAIL:

@@ -1,6 +1,6 @@
 # Compatibility
 
-The [compatibility matrix](README.md#compatibility-matrix) defines the installation bounds and test target. Use the same plugin build on all web and worker nodes.
+The [compatibility matrix](README.md#compatibility-matrix) defines the NetBox and Python version requirements. Use the same plugin build on all web and worker nodes.
 
 ## Data interchange
 

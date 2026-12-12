@@ -66,3 +66,28 @@ def validate_headers(value):
 def validate_port(value):
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 65535:
         raise ValidationError("Port must be an integer between 1 and 65535.")
+
+
+def mattermost_errors(data, instance=None):
+    """Use the same destination constraints during editing and delivery."""
+    def value(name, default=""):
+        return data.get(name, getattr(instance, name, default))
+
+    if value("channel_type") != "mattermost":
+        return {}
+    errors = {}
+    url = value("mattermost_url")
+    try:
+        validate_endpoint_url(url, http_only=True)
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
+            raise ValueError
+    except (ValueError, ValidationError):
+        errors["mattermost_url"] = "Enter an HTTPS base URL without credentials, query or fragment."
+    if not re.fullmatch(r"[a-z0-9]{26}", value("mattermost_channel_id")):
+        errors["mattermost_channel_id"] = "Enter the 26-character Mattermost channel ID."
+    if not value("mattermost_token") and not value("mattermost_token_encrypted"):
+        errors["mattermost_token"] = "Enter a Mattermost access token."
+    if not 1 <= value("mattermost_timeout", 15) <= 60:
+        errors["mattermost_timeout"] = "Enter a timeout between 1 and 60 seconds."
+    return errors

@@ -1,12 +1,12 @@
 # Upgrade NetBox Certificates
 
-Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Test the upgrade on a copy of the deployment. Keep the same application name and key on every node.
+Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Keep the same application name and key on every node.
 
-Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.5.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
+Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.5.1`. Schedule a maintenance window and stop both services before updating the virtual environment.
 
 ```bash
 sudo systemctl stop netbox netbox-rq
-sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.5.0
+sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.5.1
 ```
 
 Run the following commands in order. Stop on any error and correct it before starting the services.

@@ -23,3 +23,19 @@ class EndpointRestrictedQuerySet(RestrictedQuerySet):
                 allowed |= Q(**{type_field: content_type.pk, id_field + "__in": objects.values("pk")})
             queryset = queryset.filter(allowed)
         return queryset
+
+
+class AlertEventQuerySet(RestrictedQuerySet):
+    """Delivery records contain snapshots of their related objects."""
+
+    def restrict(self, user, action="view"):
+        queryset = super().restrict(user, action)
+        if getattr(user, "is_superuser", False):
+            return queryset
+        for field in ("rule", "channel", "finding"):
+            model = self.model._meta.get_field(field).related_model
+            visible = model.objects.restrict(user, "view").values("pk")
+            queryset = queryset.filter(
+                Q(**{field + "_id__isnull": True}) | Q(**{field + "_id__in": visible})
+            )
+        return queryset

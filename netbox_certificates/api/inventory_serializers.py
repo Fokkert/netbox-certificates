@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 from django.core.exceptions import ValidationError as DjangoValidationError
-from ..validation import validate_endpoint_url, validate_headers
+from ..validation import validate_endpoint_url, validate_headers, mattermost_errors
 from netbox.api.serializers import PrimaryModelSerializer
 from netbox.models import NetBoxModel
 from netbox.models.features import model_is_public
@@ -168,9 +168,10 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     def validate(self, attrs):
         # NetBox runs model.full_clean() here, so write-only transport inputs
         # must become real encrypted model fields before delegating to it.
+        errors = mattermost_errors(attrs, self.instance)
+        if errors:
+            raise serializers.ValidationError(errors)
         mattermost_token = attrs.pop("mattermost_token", None)
-        if mattermost_token:
-            attrs["mattermost_token_encrypted"] = encrypt_text(mattermost_token)
         smtp_password = attrs.pop("smtp_password", None)
         webhook_url = attrs.pop("webhook_url", None)
         webhook_headers = attrs.pop("webhook_headers", None)
@@ -192,6 +193,8 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
         )):
             raise serializers.ValidationError({"webhook_headers": "Enter an object of header names and string values without newlines."})
         try:
+            if mattermost_token:
+                attrs["mattermost_token_encrypted"] = encrypt_text(mattermost_token)
             if smtp_password:
                 attrs["smtp_password_encrypted"] = encrypt_text(smtp_password)
             if webhook_url:
@@ -223,6 +226,13 @@ class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
             raise serializers.ValidationError({"finding_codes": "Select at least one alert condition."})
         if categories and any(not any(code in CONDITIONS[group] for group in categories) for code in codes):
             raise serializers.ValidationError({"categories": "The selected categories exclude a requested condition."})
+        if attrs.get("enabled", getattr(self.instance, "enabled", True)):
+            if "channels" in attrs:
+                has_channel = bool(attrs["channels"])
+            else:
+                has_channel = self.instance is not None and self.instance.channels.exists()
+            if not has_channel:
+                raise serializers.ValidationError({"channels": "Select a channel or disable the rule."})
         return super().validate(attrs)
 
     class Meta:

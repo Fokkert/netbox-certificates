@@ -290,7 +290,7 @@ def _failed_event_blocked(rule, channel, finding):
     return last.created >= timezone.now() - timedelta(minutes=max(15, rule.cooldown_minutes))
 
 
-def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
+def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
     from .delivery import delivery_claim, deliver_with_retries
     from .events import emit
     delivered = failed = skipped = 0
@@ -304,11 +304,20 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False):
     rules = AlertRule.objects.filter(enabled=True)
     if rule_ids is not None:
         rules = rules.filter(pk__in=list(rule_ids))
+    if user is not None:
+        # Manual delivery must respect the initiating user's object constraints.
+        from ..permissions import action_queryset
+        rules = rules.filter(pk__in=action_queryset(AlertRule, user, "test").values("pk"))
+        findings = findings.restrict(user, "view")
     for rule in rules.prefetch_related("channels", "services", "groups"):
+        channels = rule.channels.filter(enabled=True)
+        if user is not None:
+            channels = channels.restrict(user, "view")
+        channels = list(channels)
         for finding in findings:
             if not _matches(rule, finding):
                 continue
-            for channel in rule.channels.filter(enabled=True):
+            for channel in channels:
                 with delivery_claim(rule, channel, finding) as acquired:
                     if not acquired or (not bypass_cooldown and (_failed_event_blocked(rule, channel, finding) or _recent_event(rule, channel, finding))):
                         skipped += 1

@@ -1,5 +1,5 @@
-from django.db.models import Q
-from netbox_certificates.models import Bundle, Certificate, CSR, PrivateKey
+from django.db.models import Prefetch
+from netbox_certificates.models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey
 from netbox_certificates.permissions import action_queryset
 
 
@@ -19,7 +19,7 @@ def _item(obj, *, item_id: str, role: str):
         "label": str(obj),
         "subtitle": subtitle,
         "url": obj.get_absolute_url(),
-        "groups": [{"id": g.pk, "name": g.name, "url": g.get_absolute_url()} for g in obj.groups.all().order_by("name")],
+        "groups": [{"id": g.pk, "name": g.name, "url": g.get_absolute_url()} for g in obj.visible_groups],
     }
 
 
@@ -44,13 +44,12 @@ def _bundle_chain(bundle, leaf, visible_certificates):
     return result
 
 
-def _unbundled_objects(visible_certificates, visible_keys, visible_csrs):
-    bundled_certificate_ids = set(
-        Certificate.objects.filter(Q(primary_in_bundles__isnull=False) | Q(chain_in_bundles__isnull=False))
-        .values_list("pk", flat=True).distinct()
-    )
-    bundled_key_ids = set(PrivateKey.objects.filter(bundles__isnull=False).values_list("pk", flat=True).distinct())
-    bundled_csr_ids = set(CSR.objects.filter(bundles__isnull=False).values_list("pk", flat=True).distinct())
+def _unbundled_objects(visible_certificates, visible_keys, visible_csrs, visible_bundles):
+    bundled_certificate_ids = {bundle.certificate_id for bundle in visible_bundles}
+    for bundle in visible_bundles:
+        bundled_certificate_ids.update(cert.pk for cert in bundle.chain_certificates.all())
+    bundled_key_ids = {bundle.private_key_id for bundle in visible_bundles}
+    bundled_csr_ids = {bundle.csr_id for bundle in visible_bundles}
     return {
         "certificates": [_item(obj, item_id=f"unbundled-certificate-{obj.pk}", role="CA Certificate" if obj.is_ca else "Certificate") for obj in visible_certificates.values() if obj.pk not in bundled_certificate_ids],
         "private_keys": [_item(obj, item_id=f"unbundled-privatekey-{obj.pk}", role="Private Key") for obj in visible_keys.values() if obj.pk not in bundled_key_ids],
@@ -59,10 +58,13 @@ def _unbundled_objects(visible_certificates, visible_keys, visible_csrs):
 
 
 def build_inventory(user):
-    visible_bundles = list(action_queryset(Bundle, user, "view").select_related("certificate", "private_key", "csr").prefetch_related("chain_certificates", "groups").order_by("name", "pk"))
-    visible_certificates = {obj.pk: obj for obj in action_queryset(Certificate, user, "view").select_related("parent_certificate").prefetch_related("groups").order_by("name", "pk")}
-    visible_keys = {obj.pk: obj for obj in action_queryset(PrivateKey, user, "view").prefetch_related("groups").order_by("name", "pk")}
-    visible_csrs = {obj.pk: obj for obj in action_queryset(CSR, user, "view").prefetch_related("groups").order_by("name", "pk")}
+    groups_prefetch = Prefetch(
+        "groups", queryset=action_queryset(ArtifactGroup, user, "view").order_by("name"), to_attr="visible_groups"
+    )
+    visible_bundles = list(action_queryset(Bundle, user, "view").select_related("certificate", "private_key", "csr").prefetch_related("chain_certificates", groups_prefetch).order_by("name", "pk"))
+    visible_certificates = {obj.pk: obj for obj in action_queryset(Certificate, user, "view").select_related("parent_certificate").prefetch_related(groups_prefetch).order_by("name", "pk")}
+    visible_keys = {obj.pk: obj for obj in action_queryset(PrivateKey, user, "view").prefetch_related(groups_prefetch).order_by("name", "pk")}
+    visible_csrs = {obj.pk: obj for obj in action_queryset(CSR, user, "view").prefetch_related(groups_prefetch).order_by("name", "pk")}
     groups = []
     for bundle in visible_bundles:
         group_id = f"bundle-{bundle.pk}"
@@ -86,11 +88,11 @@ def build_inventory(user):
             "label": bundle.name,
             "subtitle": bundle.get_status_display(),
             "url": bundle.get_absolute_url(),
-            "groups": [{"id": g.pk, "name": g.name, "url": g.get_absolute_url()} for g in bundle.groups.all().order_by("name")],
+            "groups": [{"id": g.pk, "name": g.name, "url": g.get_absolute_url()} for g in bundle.visible_groups],
             "members": members,
         })
     return {
         "groups": groups,
-        "unbundled": _unbundled_objects(visible_certificates, visible_keys, visible_csrs),
+        "unbundled": _unbundled_objects(visible_certificates, visible_keys, visible_csrs, visible_bundles),
         "counts": {"bundles": len(visible_bundles), "certificates": len(visible_certificates), "keys": len(visible_keys), "csrs": len(visible_csrs)},
     }
