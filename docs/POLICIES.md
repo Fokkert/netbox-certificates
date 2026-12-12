@@ -1,10 +1,5 @@
-# Certificate checks
+# Certificate requirements
 
-This independent plugin has no Certificate Policy or Compliance Profile model.
-Global checks live in Settings under Health & Compliance and Cryptography & Security:
-minimum RSA size, optional maximum validity, required SAN (with a CA exemption),
-wildcards and key reuse. Normal cryptographic and local-chain findings remain separate.
-Monitoring and notification overrides are available on inventory objects.
+Configure minimum RSA size, maximum validity, subject alternative names, wildcard handling and key reuse under **Administration → Settings → Monitoring & expiration**. A requirement violation produces a finding. Review the evidence before renewing a certificate or changing an exception.
 
-Generation templates supply optional CSR defaults; they do not enforce issuance
-policy or validate trust. The schema contains no legacy policy-transfer migrations.
+Certificate templates supply CSR defaults. Issuance and trust decisions remain with the certificate authority and the relying application. See [monitoring preferences](PREFERENCES.md) for per-object controls.

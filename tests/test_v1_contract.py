@@ -119,7 +119,7 @@ class VersionOneFeatureContracts(unittest.TestCase):
         self.assertIn("super().ready()", config)
         self.assertNotIn("register_models(", config)
 
-    def test_v1_wrappers_keep_legacy_filter_forms_and_add_relationship_filters(self):
+    def test_filter_forms_include_relationship_filters(self):
         views = self.read("netbox_certificates/operational_views.py")
         for name in (
             "CertificateListView",

@@ -30,8 +30,10 @@ class SettingsView(LoginRequiredMixin, View):
             raise PermissionDenied
         if category is None:
             return render(request, "netbox_certificates/settings_home.html", {"cards": settings_cards()})
-        if category in {"security", "retention"}:
-            return redirect("plugins:netbox_certificates:settings_category", category="health" if category == "security" else "background")
+        sections = {"certificates": "health", "services": "health", "csr": "general",
+                    "background": "notifications", "retention": "notifications", "security": "health"}
+        if category in sections:
+            return redirect("plugins:netbox_certificates:settings_category", category=sections[category])
         if category not in CATEGORIES:
             raise PermissionDenied
         title, fields = CATEGORIES[category]

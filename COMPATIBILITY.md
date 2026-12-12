@@ -1,15 +1,9 @@
 # Compatibility
 
-Version 2.4.0 uses **NetBox 4.7.6 with Python 3.12 and 3.13** as its test target, including
-installation, upgrades, schema checks, integration tests and browser review.
-See [VALIDATION.md](VALIDATION.md) for results and limits.
+The [compatibility matrix](README.md#compatibility-matrix) defines the installation bounds and test target. Use the same plugin build on all web and worker nodes.
 
-NetBox 4.5.9/4.5.10 and 4.6.10 were verified for version 2.1.0. They are no longer
-part of the test matrix for new releases. No new compatibility claim is made for
-those versions by this release.
+## Data interchange
 
-Existing 2.x installations upgrade in place. The unrelated legacy
-`netbox-certificates-plugin` distribution still requires the replacement procedure.
+Plugin archives and service or group metadata require an exact match between the export's `plugin_version` and the installed version. Versionless plugin metadata and incompatible manifests are rejected. A manifest includes the file index and SHA-256 checksums for integrity checking.
 
-Background bulk API writes are disabled to prevent sensitive request bodies being
-persisted in asynchronous jobs. GraphQL query names use `ncm_`; type names use `NCM`.
+Standard PEM, DER, PKCS#7 and PKCS#12 files do not identify an exporting application. They are validated as cryptographic material. Only import files from trusted sources. Use database backups and the encryption key for disaster recovery.

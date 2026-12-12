@@ -25,11 +25,11 @@ from ..permissions import action_queryset
 from .views import (
     _require_sensitive_token,
     UnifiedImportAPIView,
-    ArtifactGroupViewSet as LegacyArtifactGroupViewSet,
-    BundleViewSet as LegacyBundleViewSet,
-    CertificateViewSet as LegacyCertificateViewSet,
-    CSRViewSet as LegacyCSRViewSet,
-    PrivateKeyViewSet as LegacyPrivateKeyViewSet,
+    ArtifactGroupViewSet as BaseArtifactGroupViewSet,
+    BundleViewSet as BaseBundleViewSet,
+    CertificateViewSet as BaseCertificateViewSet,
+    CSRViewSet as BaseCSRViewSet,
+    PrivateKeyViewSet as BasePrivateKeyViewSet,
 )
 from .inventory_serializers import (
     CACertificateSerializer,
@@ -42,11 +42,11 @@ from .inventory_serializers import (
 )
 
 
-class ArtifactGroupViewSet(MetadataExportMixin, LegacyArtifactGroupViewSet):
+class ArtifactGroupViewSet(MetadataExportMixin, BaseArtifactGroupViewSet):
     filterset_class = ArtifactGroupV1FilterSet
 
 
-class CertificateViewSet(MaterialExportMixin, LegacyCertificateViewSet):
+class CertificateViewSet(MaterialExportMixin, BaseCertificateViewSet):
     filterset_class = CertificateV1FilterSet
 
     @action(detail=True, methods=["post"], url_path="check-revocation", permission_classes=[IsAuthenticated])
@@ -60,15 +60,15 @@ class CertificateViewSet(MaterialExportMixin, LegacyCertificateViewSet):
         return Response({"results": check(certificate, actor=request.user.get_username())})
 
 
-class PrivateKeyViewSet(MaterialExportMixin, LegacyPrivateKeyViewSet):
+class PrivateKeyViewSet(MaterialExportMixin, BasePrivateKeyViewSet):
     filterset_class = PrivateKeyV1FilterSet
 
 
-class CSRViewSet(MaterialExportMixin, LegacyCSRViewSet):
+class CSRViewSet(MaterialExportMixin, BaseCSRViewSet):
     filterset_class = CSRV1FilterSet
 
 
-class BundleViewSet(MaterialExportMixin, LegacyBundleViewSet):
+class BundleViewSet(MaterialExportMixin, BaseBundleViewSet):
     filterset_class = BundleV1FilterSet
 
 

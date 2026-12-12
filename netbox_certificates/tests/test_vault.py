@@ -29,7 +29,7 @@ class VaultTests(TestCase):
         self.client.force_login(self.user)
         self.url = reverse("plugins:netbox_certificates:dashboard")
 
-    def test_combined_dashboard_and_legacy_filters(self):
+    def test_combined_dashboard_and_filters(self):
         response = self.client.get(self.url)
         for text in ("Overview", "Inventory", "Expiration schedule", "Needs attention", "Vault finding"):
             self.assertContains(response, text)

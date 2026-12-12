@@ -160,7 +160,7 @@ def _email_connection(channel):
     if bool(channel.smtp_username) != bool(password):
         raise DeliveryConfigurationError("Set both SMTP username and password, or clear both for an anonymous relay.")
     # Django 6.1 uses MAILERS in NetBox 4.7. An explicit alias prevents fallback
-    # to legacy EMAIL_* settings, including EMAIL_SSL_KEYFILE, during construction.
+    # to EMAIL_* settings, including EMAIL_SSL_KEYFILE, during construction.
     return ConfigurableTLSBackend(
         alias="netbox_certificates",
         verify_tls=channel.smtp_verify_tls,

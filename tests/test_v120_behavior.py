@@ -114,12 +114,12 @@ class ValidationAndSigning(unittest.TestCase):
         form = definitions("netbox_certificates/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                            LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")],
                            transaction=transaction, validate_email=validate_email)["AlertSettingsForm"]
-        base = dict(categories=["validity"], cooldown_minutes=60, repeat_minutes=0, smtp_security="starttls", subject_prefix="Test")
-        self.assertTrue(form(base).is_valid())
+        base = dict(finding_codes=["CERT_EXPIRING"], cooldown_minutes=60, repeat_minutes=0, smtp_security="starttls", subject_prefix="Test")
+        self.assertTrue(form(base, policy_fields=True).is_valid())
         for field, value in (("smtp_port", 65536), ("recipients", "not-an-email"), ("from_email", "not-an-email"),
                              ("webhook_url", "ftp://example.com"), ("smtp_host", "host:587"),
                              ("minimum_rsa_bits", 1024), ("max_validity_days", 0), ("webhook_headers", '{"Bad Header": "x"}')):
-            instance = form({**base, field: value})
+            instance = form({**base, field: value}, policy_fields=True)
             with self.subTest(field=field):
                 self.assertFalse(instance.is_valid())
                 self.assertIn(field, instance.errors)
@@ -159,11 +159,11 @@ class MixedImportParsing(unittest.TestCase):
     def test_mixed_nested_archives_and_content_detection(self):
         nested = self.archive([("key.unusual", self.pem), ("request.csr", self.csr.public_bytes(serialization.Encoding.PEM))])
         content = self.archive([("certificate.bin", self.cert.public_bytes(serialization.Encoding.DER)),
-                                ("bundle.zip", nested), ("manifest.json", b"{}")])
+                                ("bundle.zip", nested), ("readme.txt", b"Archive")])
         records, ignored = self.scope()["parse_uploads"]([SimpleNamespace(name="inventory.zip", data=content)])
         self.assertEqual({parsed.kind for _, parsed in records}, {"certificate", "private_key", "csr"})
         self.assertEqual(len({obj.metadata["public_key_fingerprint"] for _, obj in records}), 1)
-        self.assertEqual(ignored, ["manifest.json"])
+        self.assertEqual(ignored, ["readme.txt"])
 
     def test_more_than_thousand_archive_members(self):
         content = self.archive([(f"{index}.crt", self.cert.public_bytes(serialization.Encoding.PEM)) for index in range(1001)])

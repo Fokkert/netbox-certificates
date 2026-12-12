@@ -29,7 +29,7 @@ are never written to audit records or supplied as command-line argument values.
 ## Access and audit
 
 Private material, ciphertext and channel credentials are excluded from ordinary
-REST/GraphQL metadata, search, changelog snapshots and operational event payloads.
+REST/GraphQL metadata, search, object history snapshots and operational event payloads.
 Sensitive operations require explicit NetBox permissions; API operations also enforce
 writable-token rules. Authenticated denied requests and failed key reads are audited.
 Request audit writes occur after view transactions, so a failed export cannot roll

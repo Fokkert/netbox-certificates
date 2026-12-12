@@ -279,7 +279,7 @@ def _verify_parent_signature(cert):
         return False
 
 
-def _certificate_findings(cert, now, warning_days=90):
+def _certificate_findings(cert, now, warning_days=30):
     if enabled(cert, "expiration"):
         not_before, not_after = _validity(cert)
         if not_before and now < not_before:
@@ -289,16 +289,15 @@ def _certificate_findings(cert, now, warning_days=90):
                 _finding("CERT_EXPIRED", "validity", FindingSeverityChoices.CRITICAL, cert, "Certificate has expired.")
             else:
                 remaining = not_after - now
-                if remaining <= timedelta(days=7):
+                if remaining > timedelta(days=warning_days):
+                    # A certificate can request notification before the global warning window.
+                    sev = FindingSeverityChoices.INFO if certificate_alert_due(cert, now=now) else None
+                elif remaining <= timedelta(days=7):
                     sev = FindingSeverityChoices.HIGH
                 elif remaining <= timedelta(days=30):
                     sev = FindingSeverityChoices.MEDIUM
-                elif remaining <= timedelta(days=warning_days):
-                    sev = FindingSeverityChoices.WARNING
-                elif certificate_alert_due(cert, now=now):
-                    sev = FindingSeverityChoices.INFO
                 else:
-                    sev = None
+                    sev = FindingSeverityChoices.WARNING
                 if sev:
                     _finding(
                         "CERT_EXPIRING",

@@ -54,7 +54,9 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
         if archive_input:
             try:
                 _, members = extract_archive(item.data, item.name, archive_password=archive_password)
-            except (BundleImportError, OSError, ValueError, zipfile.BadZipFile, tarfile.TarError, EOFError, NotImplementedError) as exc:
+            except BundleImportError as exc:
+                raise UnifiedImportError(f"{item.name}: {exc}") from exc
+            except (OSError, ValueError, zipfile.BadZipFile, tarfile.TarError, EOFError, NotImplementedError) as exc:
                 raise UnifiedImportError(f"{item.name}: invalid or unreadable archive.") from exc
             for member in members:
                 path = PurePosixPath(member.name.replace("\\", "/"))

@@ -12,7 +12,7 @@ from ..operational_tables import AlertChannelTable
 class UIRevisionTests(TestCase):
     def test_scopes_are_selectors_and_collections_are_entry_rows(self):
         rule = AlertRuleForm()
-        for name in ("finding_codes", "categories", "severities", "statuses", "object_types", "tag_names", "owner_ids"):
+        for name in ("finding_codes", "severities", "statuses", "object_types", "tag_names", "owner_ids"):
             self.assertIsInstance(rule.fields[name], forms.MultipleChoiceField)
         self.assertIsInstance(AlertChannelForm().fields["recipients"], EntriesField)
         self.assertNotIn("monitoring_overrides", ServiceForm().fields)

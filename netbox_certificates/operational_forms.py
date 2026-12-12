@@ -393,8 +393,10 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
         widget=forms.PasswordInput(render_value=False),
         help_text="Leave blank while editing to preserve the existing encrypted password.",
     )
-    webhook_url = forms.URLField(required=False)
+    webhook_url = forms.URLField(required=False, widget=forms.PasswordInput(render_value=False),
+                                 help_text="Leave blank to keep the saved URL.")
     webhook_headers = OptionalObjectJSONField(required=False)
+    clear_webhook_headers = forms.BooleanField(required=False, label="Remove saved headers")
 
     fieldsets = (
         FieldSet("name", "enabled", "channel_type", "retry_attempts", "retry_backoff_seconds"),
@@ -403,7 +405,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email",
             name="SMTP",
         ),
-        FieldSet("webhook_method", "webhook_url", "webhook_headers", "webhook_verify_tls", name="Webhook"),
+        FieldSet("webhook_method", "webhook_url", "webhook_headers", "clear_webhook_headers", "webhook_verify_tls", name="Webhook"),
         FieldSet("mattermost_url", "mattermost_channel_id", "mattermost_token", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions", name="Mattermost"),
         FieldSet("owner", "description", "comments", "tags", name="NetBox"),
     )
@@ -421,16 +423,12 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
 
     DESTINATION_FIELDS = {
         "email": ("recipients", "subject_prefix", "smtp_host", "smtp_port", "smtp_username", "smtp_password", "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "from_email"),
-        "webhook": ("webhook_method", "webhook_url", "webhook_headers", "webhook_verify_tls"),
+        "webhook": ("webhook_method", "webhook_url", "webhook_headers", "clear_webhook_headers", "webhook_verify_tls"),
         "mattermost": ("mattermost_url", "mattermost_channel_id", "mattermost_token", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions"),
     }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
-            from .services.encryption import decrypt_json, decrypt_text
-            self.fields["webhook_url"].initial = decrypt_text(self.instance.webhook_url_encrypted, default="")
-            self.fields["webhook_headers"].initial = decrypt_json(self.instance.webhook_headers_encrypted)
         self.fields["smtp_use_tls"].label = "Use STARTTLS (usually port 587)"
         self.fields["smtp_use_ssl"].label = "Use implicit TLS (usually port 465)"
         self.fields["smtp_host"].help_text = "Mail server hostname or IP address, without a URL scheme."
@@ -453,7 +451,7 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
                     validator(cleaned[field])
                 except forms.ValidationError as exc:
                     self.add_error(field, exc)
-        if cleaned.get("channel_type") == AlertChannelTypeChoices.WEBHOOK and not cleaned.get("webhook_url"):
+        if cleaned.get("channel_type") == AlertChannelTypeChoices.WEBHOOK and not (cleaned.get("webhook_url") or self.instance.webhook_url_encrypted):
             self.add_error("webhook_url", "Webhook URL is required for a webhook channel.")
         if cleaned.get("channel_type") == AlertChannelTypeChoices.EMAIL:
             if not cleaned.get("recipients"):
@@ -473,8 +471,12 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
         if instance.channel_type == "email" and submitted_password:
             instance.smtp_password_encrypted = encrypt_text(submitted_password)
         if instance.channel_type == "webhook":
-            instance.webhook_url_encrypted = encrypt_text(self.cleaned_data.get("webhook_url", ""))
-            instance.webhook_headers_encrypted = encrypt_json(self.cleaned_data.get("webhook_headers") or {})
+            if self.cleaned_data.get("webhook_url"):
+                instance.webhook_url_encrypted = encrypt_text(self.cleaned_data["webhook_url"])
+            if self.cleaned_data.get("clear_webhook_headers"):
+                instance.webhook_headers_encrypted = ""
+            elif self.cleaned_data.get("webhook_headers") is not None:
+                instance.webhook_headers_encrypted = encrypt_json(self.cleaned_data["webhook_headers"])
         if commit:
             instance.save()
             self.save_m2m()
@@ -521,7 +523,6 @@ class AlertChannelFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
 
 class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
     finding_codes = JSONListField(required=False)
-    categories = JSONListField(required=False)
     severities = JSONListField(required=False)
     statuses = JSONListField(required=False)
     object_types = JSONListField(required=False, help_text='Optional object labels, e.g. ["netbox_certificates.certificate"].')
@@ -531,10 +532,44 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
     services = DynamicModelMultipleChoiceField(queryset=Service.objects.all(), required=False)
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False)
 
+    fieldsets = (
+        FieldSet("finding_codes", "name", "enabled", "channels", name="Alert conditions and destinations"),
+        FieldSet("cooldown_minutes", "repeat_minutes", "notify_on_recovery", name="Delivery timing"),
+        FieldSet("severities", "statuses", "object_types", "tag_names", "owner_ids", "services", "groups", name="Optional filters"),
+        FieldSet("owner", "description", "comments", "tags", name="NetBox"),
+    )
+
+    def __init__(self, *args, **kwargs):
+        from .finding_catalog import DEFAULT_CONDITIONS, selected_codes
+        super().__init__(*args, **kwargs)
+        self.initial["finding_codes"] = selected_codes(self.instance) if self.instance.pk else DEFAULT_CONDITIONS
+        self.fields["finding_codes"].required = True
+        self.fields["finding_codes"].label = "Send an alert for"
+        self.fields["finding_codes"].help_text = "Any selected condition can trigger this rule. Additional filters narrow the matches."
+        self.fields["name"].required = False
+        self.fields["name"].help_text = "Leave blank to use the selected condition names."
+        self.fields["channels"].help_text = "Select one or more enabled destinations."
+        self.fields["object_types"].help_text = "Leave blank to include every applicable object type."
+        self.fields["repeat_minutes"].help_text = "Set to 0 to send once per occurrence."
+
+    def clean(self):
+        from .finding_catalog import rule_title, selected_codes
+        super().clean()
+        data = self.cleaned_data
+        codes = data.get("finding_codes")
+        if codes:
+            previous = selected_codes(self.instance)
+            if not data.get("name") or (previous and data["name"] == rule_title(previous)):
+                data["name"] = rule_title(codes)
+            self.instance.categories = []
+        if data.get("enabled") and not data.get("channels"):
+            self.add_error("channels", "Select a channel or disable the rule.")
+        return data
+
     class Meta:
         model = AlertRule
         fields = (
-            "name", "enabled", "finding_codes", "categories", "severities", "statuses",
+            "name", "enabled", "finding_codes", "severities", "statuses",
             "object_types", "tag_names", "owner_ids",
             "cooldown_minutes", "repeat_minutes", "notify_on_recovery",
             "channels", "services", "groups", "owner", "description", "comments", "tags",
@@ -544,7 +579,6 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
 class AlertRuleBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     enabled = forms.NullBooleanField(required=False)
     finding_codes = forms.JSONField(required=False)
-    categories = forms.JSONField(required=False)
     severities = forms.JSONField(required=False)
     statuses = forms.JSONField(required=False)
     object_types = forms.JSONField(required=False)
@@ -559,7 +593,7 @@ class AlertRuleBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
 
     model = AlertRule
     fieldsets = (
-        FieldSet("enabled", "finding_codes", "categories", "severities", "statuses", "object_types", "tag_names", "owner_ids", name="Finding Scope"),
+        FieldSet("enabled", "finding_codes", "severities", "statuses", "object_types", "tag_names", "owner_ids", name="Finding Scope"),
         FieldSet("cooldown_minutes", "repeat_minutes", "notify_on_recovery", name="Timing"),
         FieldSet("channels", "services", "groups", name="Scope"),
         FieldSet("description"),

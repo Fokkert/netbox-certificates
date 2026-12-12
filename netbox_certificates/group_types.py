@@ -5,7 +5,7 @@ from django.db.models.signals import m2m_changed, pre_save
 
 GROUP_TYPES = (
     ("group", "Groups"), ("certificate", "Certificates"), ("privatekey", "Private Keys"),
-    ("csr", "CSRs"), ("bundle", "Bundles"), ("service", "Services"), ("mixed", "Mixed (legacy)"),
+    ("csr", "CSRs"), ("bundle", "Bundles"), ("service", "Services"), ("mixed", "Mixed"),
 )
 MEMBER_RELATIONS = {"group": "children", "certificate": "certificates", "privatekey": "private_keys",
                     "csr": "csrs", "bundle": "bundles", "service": "services"}

@@ -1,7 +1,7 @@
-"""NetBox 4.5 Strawberry GraphQL schema for the public 1.0 object model.
+"""Strawberry GraphQL schema for public certificate inventory.
 
 The GraphQL surface is metadata-oriented. Raw cryptographic material, encrypted
-private-key/archive material, alert transport secrets, and pre-1.0 internal
+private-key/archive material, alert transport secrets, and internal
 models are intentionally excluded.
 """
 
@@ -34,7 +34,7 @@ _SENSITIVE_FIELD_NAMES = {
     "webhook_headers_encrypted",
 }
 
-# The pre-1.0 root identity is deliberately internal in 1.0. Certificate.authority
+# The root identity is internal. Certificate.authority
 # remains an implementation relationship used by chain resolution, but it is not
 # a public GraphQL relation.
 _INTERNAL_RELATION_FIELDS = {"policy", "policies", "certificate_policies"}

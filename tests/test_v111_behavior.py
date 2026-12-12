@@ -165,7 +165,7 @@ class CertificateTiming(unittest.TestCase):
             trigger = self.scope()["alert_trigger_at"](expiry, unit, 2147483647)
             self.assertLess(trigger, expiry)
 
-    def test_expiration_alerts_use_certificate_timing_even_with_legacy_rule_threshold(self):
+    def test_expiration_alerts_use_certificate_timing_even_with_rule_threshold(self):
         manager = SimpleNamespace(exists=lambda: False)
         rule = SimpleNamespace(finding_codes=[], categories=[], severities=[], statuses=[], object_types=[], owner_ids=[],
                                tag_names=[], expiration_days=1, services=manager, groups=manager, policies=manager)
@@ -336,7 +336,7 @@ class PermissionsAndSettings(unittest.TestCase):
 
     def test_disabled_email_can_be_tested_but_requires_destination(self):
         cls = self.form_class()
-        base = dict(categories=["validity"], cooldown_minutes=60, repeat_minutes=0, smtp_security="starttls", subject_prefix="Test")
+        base = dict(finding_codes=["CERT_EXPIRING"], cooldown_minutes=60, repeat_minutes=0, smtp_security="starttls", subject_prefix="Test")
         self.assertTrue(cls(base).is_valid())
         self.assertFalse(cls(base, test_method="email").is_valid())
         base.update(recipients="test@example.com", smtp_host="smtp.example.com", smtp_port=587, from_email="netbox@example.com")

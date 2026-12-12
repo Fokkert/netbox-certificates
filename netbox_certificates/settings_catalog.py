@@ -1,31 +1,42 @@
-"""Labels, descriptions and groups for the operator-facing settings pages."""
+"""Settings grouped by operational purpose."""
+GROUPS = {
+    "general": (
+        ("Overview", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence")),
+        ("Import defaults", ("import_chain_default", "preserve_archive_default")),
+        ("CSR generation", ("csr_rsa_bits",)),
+    ),
+    "health": (
+        ("Monitoring", ("monitoring_enabled", "service_checks_enabled", "expiration_warning_days")),
+        ("Certificate requirements", ("minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
+    ),
+    "revocation": (
+        ("Enable revocation checks", ("revocation_enabled",)),
+        ("Scope and methods", ("revocation_scope", "revocation_strategy", "revocation_interval_hours")),
+    ),
+    "notifications": (
+        ("Delivery", ("notifications_enabled", "alert_interval_minutes")),
+        ("Scheduled health scans", ("health_scan_enabled", "health_scan_interval_minutes")),
+        ("History retention", ("service_retention_days", "revocation_retention_days")),
+    ),
+}
+TITLES = {
+    "general": "Overview, imports & CSRs",
+    "health": "Monitoring & expiration",
+    "revocation": "Revocation checks",
+    "notifications": "Notifications & schedules",
+}
 CATEGORIES = {
-    "general": ("Display & imports", ("import_chain_default", "preserve_archive_default", "vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence")),
-    "certificates": ("Certificate expiration", ("expiration_warning_days",)),
-    "csr": ("CSR generation", ("csr_rsa_bits",)),
-    "services": ("Service checks", ("service_checks_enabled",)),
-    "revocation": ("Revocation checks", ("revocation_enabled", "revocation_interval_hours", "revocation_scope", "revocation_strategy")),
-    "health": ("Certificate health", ("monitoring_enabled", "minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
-    "notifications": ("Notifications", ("notifications_enabled",)),
-    "background": ("Schedules & history", ("health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes", "service_retention_days", "revocation_retention_days")),
+    key: (TITLES[key], tuple(field for _, fields in sections for field in fields))
+    for key, sections in GROUPS.items()
 }
 DESCRIPTIONS = {
-    "general": "Choose what Overview shows and the defaults used when importing files.",
-    "certificates": "Choose how far ahead certificates appear in expiration findings.",
-    "csr": "Choose the default key size for newly generated certificate signing requests.",
-    "services": "Compare certificates served by your endpoints with the certificates in NetBox.",
-    "revocation": "Check whether issuing authorities have revoked your certificates using CRL or OCSP.",
-    "health": "Enable certificate checks and set the requirements they should evaluate.",
-    "notifications": "Control alert delivery and configure email, webhooks, channels and rules.",
-    "background": "Choose how often jobs run and how long check history is kept.",
-}
-GROUPS = {
-    "general": (("Overview", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence")), ("Import defaults", ("import_chain_default", "preserve_archive_default"))),
-    "health": (("Enable checks", ("monitoring_enabled",)), ("Certificate requirements", ("minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days"))),
-    "revocation": (("Enable revocation checks", ("revocation_enabled",)), ("Scope and methods", ("revocation_scope", "revocation_strategy", "revocation_interval_hours"))),
-    "background": (("Scheduled jobs", ("health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes")), ("History retention", ("service_retention_days", "revocation_retention_days"))),
+    "general": "Configure the overview, file imports and default key size for new CSRs.",
+    "health": "Set the expiration window, certificate requirements and live service checks.",
+    "revocation": "Select CRL and OCSP methods, scope and verification intervals.",
+    "notifications": "Configure delivery, alert rules, scan intervals and history retention.",
 }
 FIELD_TEXT = {
+    "expiration_warning_days": ("Expiration warning window (days)", "Show upcoming expirations this many days in advance. Each certificate has a separate notification trigger. New certificates default to 30 days."),
     "monitoring_enabled": ("Enable certificate health checks", "Master switch for all certificate checks. When off, per-object overrides cannot enable a check."),
     "notifications_enabled": ("Enable notification delivery", "Master switch for automated alert delivery. Configure recipients and delivery methods below."),
     "minimum_rsa_bits": ("Minimum acceptable RSA key size", "Smaller RSA keys generate a health finding. This does not change existing keys."),

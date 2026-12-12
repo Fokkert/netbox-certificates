@@ -50,7 +50,7 @@ class Revision140Tests(TestCase):
     def import_pfx(self, groups=None):
         data = pkcs12.serialize_key_and_certificates(b"ignored-friendly-name", self.key, self.cert, None,
                                                    serialization.BestAvailableEncryption(b"test"))
-        return import_objects(uploads=[UploadItem("legacy.pfx", data)],
+        return import_objects(uploads=[UploadItem("sample.pfx", data)],
                               allowed_kinds={"certificate", "private_key", "csr"}, user=self.user,
                               password="test", groups=groups)
 
@@ -162,7 +162,7 @@ class Revision140Tests(TestCase):
         self.assertNotIn(certificate.name, str(table.rows[0].get_cell("certificates")))
 
     def test_repeat_days_validation(self):
-        values = {"categories": ["validity"], "cooldown_minutes": 60, "repeat_days": 7,
+        values = {"finding_codes": ["CERT_EXPIRING"], "cooldown_minutes": 60, "repeat_days": 7,
                   "smtp_security": "starttls", "subject_prefix": "Test"}
         for days, minutes in ((7, 10080), (0, 0), (2.5, 3600)):
             form = AlertSettingsForm({**values, "repeat_days": days})

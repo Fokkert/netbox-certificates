@@ -17,7 +17,9 @@ class CertificateExpirationWidget(DashboardWidget):
             return '<div class="text-muted p-2">Permission denied.</div>'
         refresh_certificate_statuses()
         qs = Certificate.objects.all().order_by("valid_to") if request.user.is_superuser else Certificate.objects.restrict(request.user, "view").order_by("valid_to")
-        states = [(cert, expiry_state(cert)) for cert in qs]
+        from .preferences import get_preferences
+        window = get_preferences().expiration_warning_days
+        states = [(cert, expiry_state(cert, warning_days=window)) for cert in qs]
         counts = {key: sum(1 for _, state in states if state["level"] == key) for key in ("warning", "critical", "expired")}
         upcoming = [(cert, state) for cert, state in states if state["level"] in {"warning", "critical"}]
         return render_to_string("netbox_certificates/dashboard_widget.html", {"counts": counts, "upcoming": upcoming})

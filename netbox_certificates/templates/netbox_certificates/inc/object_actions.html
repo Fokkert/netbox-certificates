@@ -1,0 +1,24 @@
+{% if test_url %}
+  <form method="post" action="{{ test_url }}" class="d-inline-flex">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-warning nbcert-action">
+      <i class="mdi mdi-send-check" aria-hidden="true"></i>
+      {% if kind == 'alertchannel' %}Test channel{% else %}Test rule{% endif %}
+    </button>
+  </form>
+{% endif %}
+{% if download %}
+  <a class="btn btn-primary nbcert-action" href="{% url 'plugins:netbox_certificates:download' kind=kind pk=object.pk %}"><i class="mdi mdi-download"></i> Download</a>
+{% endif %}
+{% if export %}
+  <a class="btn btn-primary nbcert-action" href="{% url 'plugins:netbox_certificates:bundle_export' pk=object.pk %}"><i class="mdi mdi-export"></i> Export Bundle</a>
+{% endif %}
+{% if revocation %}
+  <form method="post" action="{% url 'plugins:netbox_certificates:certificate_check_revocation' pk=object.pk %}" class="d-inline-flex">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-primary nbcert-action">Check Revocation</button>
+  </form>
+{% endif %}
+{% if link_type %}
+  <a class="btn btn-outline-primary nbcert-action" href="{% url 'plugins:netbox_certificates:objectlink_add' %}?source_type={{ link_type }}&amp;source_object_id={{ object.pk }}&amp;return_url={{ request.path|urlencode }}"><i class="mdi mdi-link-plus"></i> Link object</a>
+{% endif %}

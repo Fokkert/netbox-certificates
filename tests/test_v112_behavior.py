@@ -38,7 +38,7 @@ class GroupFormRegression(unittest.TestCase):
         cls.bases = [ast.Name(id="BaseForm", ctx=ast.Load())]
 
         class BaseForm(forms.Form):
-            group_type = forms.ChoiceField(choices=[("group", "Groups"), ("mixed", "Mixed (legacy)")])
+            group_type = forms.ChoiceField(choices=[("group", "Groups"), ("mixed", "Mixed")])
             parent = forms.ChoiceField(required=False)
             members = forms.MultipleChoiceField(required=False)
 

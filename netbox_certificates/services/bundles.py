@@ -12,6 +12,7 @@ from netbox_certificates.choices import BundleStatusChoices, LinkOriginChoices
 from netbox_certificates.constants import ALLOW_RAR, MAX_ARCHIVE_FILES, MAX_ARCHIVE_UNCOMPRESSED_BYTES
 from netbox_certificates.models import Bundle, Certificate, CSR, PrivateKey
 from .certificate_authorities import sync_all_certificate_authorities
+from .export_format import validate_archive, ExportError
 from .duplicates import artifact_identity, find_duplicate
 from .encryption import encrypt_private_key
 from .importing import _check_created_permission, _assign_groups
@@ -38,6 +39,14 @@ class ArchiveMember:
 def extract_archive(data: bytes, filename: str, archive_password: str | None = None):
     max_files, max_bytes = MAX_ARCHIVE_FILES, MAX_ARCHIVE_UNCOMPRESSED_BYTES
     members, total = [], 0
+
+    def validated(fmt):
+        try:
+            validate_archive((member.name, member.data) for member in members)
+        except ExportError as exc:
+            raise BundleImportError(str(exc)) from exc
+        return fmt, members
+
     if zipfile.is_zipfile(io.BytesIO(data)):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             infos = [i for i in archive.infolist() if not i.is_dir()]
@@ -53,7 +62,7 @@ def extract_archive(data: bytes, filename: str, archive_password: str | None = N
                     raise BundleImportError(f"Unable to read ZIP member {info.filename}: {exc}") from exc
                 total += len(payload)
                 members.append(ArchiveMember(info.filename, payload))
-        return "zip", members
+        return validated("zip")
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as archive:
             infos = [m for m in archive.getmembers() if m.isfile()]
@@ -68,7 +77,7 @@ def extract_archive(data: bytes, filename: str, archive_password: str | None = N
                 payload = fh.read()
                 total += len(payload)
                 members.append(ArchiveMember(info.name, payload))
-            return "tar", members
+            return validated("tar")
     except tarfile.ReadError:
         pass
     if data.startswith(b"Rar!\x1a\x07"):
@@ -89,7 +98,7 @@ def extract_archive(data: bytes, filename: str, archive_password: str | None = N
                     payload = archive.read(info, pwd=archive_password)
                     total += len(payload)
                     members.append(ArchiveMember(info.filename, payload))
-            return "rar", members
+            return validated("rar")
         except Exception as exc:
             raise BundleImportError(f"Unable to read RAR archive: {exc}") from exc
     raise BundleImportError("Unsupported archive. Use ZIP, TAR/TAR.GZ/TGZ/TBZ/TXZ, or RAR.")

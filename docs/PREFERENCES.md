@@ -1,19 +1,18 @@
 # Settings and per-object preferences
 
-Superusers manage global defaults in **SSL Certificates → Administration → Settings**. The NetBox configuration file only needs the encryption key.
+Superusers configure global settings under **SSL Certificates → Administration → Settings**. Only the encryption key is supplied in NetBox configuration.
 
-| Settings area | Use it to |
+| Page | Controls |
 | --- | --- |
-| Display & imports | Set import defaults, display options and list sizes. |
-| Certificate expiration | Choose how far ahead scans flag certificates for renewal. Each certificate has a separate alert trigger. |
-| CSR generation | Choose the default RSA key size for newly generated requests. |
-| Certificate health | Turn monitoring on or off, set policy thresholds and choose the default checks and notifications. |
-| Service checks | Allow [live endpoint comparisons](SERVICES.md) for opted-in services. |
-| Revocation checks | Choose CRL or OCSP checks, their scope and how often they run. |
-| Notifications | Enable delivery, configure the default destinations or manage [channels and rules](ALERTS.md). |
-| Schedules & history | Set scan and alert intervals and retention for service and revocation results. |
+| Overview, imports & CSRs | List sizes, display options, chain import, archive preservation and default RSA size |
+| Monitoring & expiration | Global monitoring, service checks, warning window, minimum RSA strength, SAN and key reuse requirements |
+| Revocation checks | Enablement, certificate scope, CRL and OCSP strategy, and check interval |
+| Notifications & schedules | Delivery, default alert rule, channels, rules, scheduled scans and history retention |
+
+The warning window applies to the Overview, dashboard widget, expiration summary and health scans. The individual certificate trigger also controls when delivery is due. The starting value for both is 30 days. A saved value takes precedence.
 
 ## Override a default
+
 
 Save a certificate, private key, CSR, bundle or service first. Open **Monitoring** to control which checks run. Open **Notifications** to control which findings are eligible for delivery. Only applicable checks appear. Viewing these settings requires access to the object. Editing also requires change permission.
 
@@ -32,4 +31,4 @@ Keep `netbox-rq` running. The worker checks which operations are due every five 
 
 `GET`, `PATCH`, and `PUT` use `/api/plugins/certificates/preferences/`. PATCH and PUT update supplied fields, preserving omitted settings, and require a superuser with a write-enabled NetBox API token. Invalid intervals/key sizes/ranges return HTTP 400. Timestamps are read-only. See [API](API.md).
 
-Use `alert-settings/` for the global `service_checks_enabled` switch. The corresponding UI control is under **Settings → Service checks**.
+Use `alert-settings/` for the global `service_checks_enabled` switch. The corresponding UI control is under **Settings → Monitoring & expiration**.

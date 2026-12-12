@@ -9,6 +9,7 @@ from django.db import DatabaseError, transaction
 from ..constants import MAX_UPLOAD_BYTES, MAX_ARCHIVE_FILES, MAX_ARCHIVE_UNCOMPRESSED_BYTES
 from ..models import ArtifactGroup
 from ..operational_models import Service
+from .export_format import ExportError, require_version, validate_archive
 from .backup import BackupError, plugin_models, require_backup_user, resolve, validate_reference, restore_custom_references
 
 
@@ -21,9 +22,14 @@ def read_metadata(data):
                 members = archive.infolist()
                 if len(members) > MAX_ARCHIVE_FILES or sum(item.file_size for item in members) > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
                     raise BackupError("Archive exceeds the file-count or expanded-size limit.")
-                documents = [json.loads(archive.read(item)) for item in members if item.filename.endswith(".json") and item.filename.rsplit("/", 1)[-1] not in {"manifest.json", "snapshot.json"}]
+                files = [(item.filename, archive.read(item)) for item in members if not item.is_dir()]
+                validate_archive(files, required=True)
+                documents = [json.loads(body) for name, body in files if name.endswith(".json") and name.rsplit("/", 1)[-1] != "manifest.json"]
         else:
             documents = [json.loads(data)]
+        for document in documents:
+            for row in document if isinstance(document, list) else [document]:
+                require_version(row)
         rows = [row for document in documents for row in (document if isinstance(document, list) else [document])
                 if isinstance(row, dict) and row.get("type") in {"netbox_certificates.artifactgroup", "netbox_certificates.service"}]
         if not rows:
@@ -35,6 +41,8 @@ def read_metadata(data):
                 for ref in refs if isinstance(refs, list) else [refs]:
                     validate_reference(ref)
         return rows
+    except ExportError as exc:
+        raise BackupError(str(exc)) from exc
     except (ValueError, UnicodeError, zipfile.BadZipFile, RuntimeError, NotImplementedError, RecursionError) as exc:
         if isinstance(exc, BackupError):
             raise
@@ -71,7 +79,7 @@ def _merge(rows):
             if field.name in attrs and field.editable and not field.is_relation and not field.primary_key and not field.name.startswith("_"):
                 setattr(obj, field.name, field.to_python(attrs[field.name]))
         if isinstance(obj, ArtifactGroup) and not obj.pk and obj.group_type == "mixed":
-            # Existing exports can legitimately contain legacy mixed groups.
+            # Preserve mixed group membership when restoring a typed inventory.
             obj.save_base(raw=True, force_insert=True)
         else:
             obj.save()

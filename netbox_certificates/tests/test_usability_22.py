@@ -29,20 +29,20 @@ class UsabilityTests(TestCase):
             self.assertNotContains(response, "Settings audit history")
             self.assertNotContains(response, "network_policy")
             self.assertNotContains(response, "Allowed CIDRs")
-        response = self.client.get(self.url("settings_category", category="csr"))
+        response = self.client.get(self.url("settings_category", category="general"))
         field = response.context["form"].fields["csr_rsa_bits"]
         self.assertIsInstance(field, forms.TypedChoiceField)
         self.assertEqual({int(value) for value, label in field.choices}, {2048, 3072, 4096, 8192})
-        response = self.client.post(self.url("settings_category", category="csr"), {"csr_rsa_bits": "1234"})
+        response = self.client.post(self.url("settings_category", category="general"), {"csr_rsa_bits": "1234"})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(AlertSettings.objects.exists())
-        response = self.client.post(self.url("settings_category", category="csr"), {"csr_rsa_bits": "4096"})
+        response = self.client.post(self.url("settings_category", category="general"), {"csr_rsa_bits": "4096", "vault_findings_per_page": 50, "vault_expiration_limit": 50})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(AlertSettings.objects.get(pk=1).csr_rsa_bits, 4096)
 
     def test_health_settings_save_choices_and_check_defaults(self):
         response = self.client.post(self.url("settings_category", category="health"), {
-            "minimum_rsa_bits": "3072", "monitoring_enabled": "on", "require_san": "on",
+            "minimum_rsa_bits": "3072", "expiration_warning_days": 30, "monitoring_enabled": "on", "require_san": "on",
             "expiration": "on", "notify_expiration": "on", "chain": "on",
         })
         self.assertEqual(response.status_code, 302)
@@ -50,7 +50,7 @@ class UsabilityTests(TestCase):
         self.assertEqual(settings.minimum_rsa_bits, 3072)
         self.assertTrue(settings.monitoring_defaults["expiration"])
         self.assertFalse(settings.monitoring_defaults["notify_chain"])
-        response = self.client.get(self.url("settings_category", category="background"))
+        response = self.client.get(self.url("settings_category", category="notifications"))
         for name in ("health_scan_interval_minutes", "alert_interval_minutes"):
             self.assertIsInstance(response.context["form"].fields[name], forms.TypedChoiceField)
 

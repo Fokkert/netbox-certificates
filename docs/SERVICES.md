@@ -11,7 +11,7 @@ A service connects an endpoint or application to the certificates, keys, CSRs an
 
 ## Compare the live certificate
 
-Enable **Administration → Settings → Service checks** and **Check live certificate** on the service. In **Settings → Certificate health**, check that monitoring and the service check are enabled. Additional URLs are checked independently only when you enable that option on the service.
+Enable **Administration → Settings → Monitoring & expiration** and **Check live certificate** on the service. Confirm global monitoring and the service check are enabled. Additional URLs are checked independently only when you enable that option on the service.
 
 Run a scan from **Administration → Logs → Health findings**, then open **Service & revocation checks**. The checker uses direct TLS for HTTPS and other supported TLS protocols. It can also negotiate TLS with PostgreSQL and MySQL. It sends no application credentials or HTTP request.
 

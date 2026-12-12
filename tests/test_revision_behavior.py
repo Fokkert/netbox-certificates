@@ -52,6 +52,16 @@ def definitions(path, names, **scope):
     version_scope = {}
     exec((ROOT / "netbox_certificates/version.py").read_text(), version_scope)
     scope.setdefault("__version__", version_scope["__version__"])
+    if path.endswith("alert_settings.py"):
+        catalog = {}
+        exec((ROOT / "netbox_certificates/finding_catalog.py").read_text(), catalog)
+        for key in ("DEFAULT_CONDITIONS", "FINDING_LABELS", "rule_title", "selected_codes"):
+            scope.setdefault(key, catalog[key])
+    if path.endswith("services/bundles.py"):
+        validator = {"__version__": version_scope["__version__"]}
+        exec((ROOT / "netbox_certificates/services/export_format.py").read_text().replace("from ..version import __version__", ""), validator)
+        for key in ("validate_archive", "ExportError"):
+            scope.setdefault(key, validator[key])
     constants_scope = {}
     exec((ROOT / "netbox_certificates/constants.py").read_text(), constants_scope)
     scope.setdefault("WEBHOOK_METHODS", constants_scope["WEBHOOK_METHODS"])
@@ -216,6 +226,14 @@ class HealthBehavior(unittest.TestCase):
         cert.valid_to = now + timedelta(days=10)
         scope["_certificate_findings"](cert, now)
         self.assertIn("CERT_EXPIRING", [c.args[0] for c in scope["_finding"].call_args_list])
+        scope["_finding"].reset_mock()
+        cert.valid_to = now + timedelta(days=45)
+        scope["_certificate_findings"](cert, now, warning_days=30)
+        self.assertNotIn("CERT_EXPIRING", [c.args[0] for c in scope["_finding"].call_args_list])
+        scope["certificate_alert_due"] = lambda cert, now=None: True
+        cert.valid_to = now + timedelta(days=45)
+        scope["_certificate_findings"](cert, now, warning_days=30)
+        self.assertIn(("CERT_EXPIRING", "info"), [(c.args[0], c.args[2]) for c in scope["_finding"].call_args_list])
 
 
 class AlertBehavior(unittest.TestCase):
@@ -252,7 +270,7 @@ class AlertBehavior(unittest.TestCase):
         scope = definitions("netbox_certificates/alert_settings.py", ["AlertSettingsForm"], forms=forms,
                             LineListField=line_field, FindingSeverityChoices=[("critical", "Critical")], transaction=transaction, validate_email=validate_email)
         form_type = scope["AlertSettingsForm"]
-        base = dict(categories=["validity"], cooldown_minutes=60, repeat_minutes=0,
+        base = dict(finding_codes=["CERT_EXPIRING"], cooldown_minutes=60, repeat_minutes=0,
                     smtp_security="starttls", subject_prefix="Test")
         self.assertTrue(form_type(base).is_valid())
         self.assertFalse(form_type({**base, "enabled": "on"}).is_valid())

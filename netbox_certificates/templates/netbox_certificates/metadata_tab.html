@@ -44,7 +44,7 @@
 {% for method, urls in revocation_urls.items %}{% if urls %}<dt class="col-sm-3">{{ method|upper }} endpoints</dt><dd class="col-sm-9 text-break">{% for url in urls %}<div>{{ url }}</div>{% endfor %}</dd>{% endif %}{% endfor %}</dl>
 {% if object.revocation_evidence %}{% include 'netbox_certificates/inc/metadata_value.html' with value=object.revocation_evidence %}{% endif %}
 <a href="{% url 'plugins:netbox_certificates:revocation_history' %}?object_id={{ object.pk }}">Check history</a>
-{% if can_check_revocation %}<form method="post" action="{% url 'plugins:netbox_certificates:certificate_check_revocation' pk=object.pk %}" class="mt-3">{% csrf_token %}<button type="submit" class="btn btn-outline-primary">Check Revocation</button></form>{% endif %}
+
 </div></div>
 {% endif %}
 {% endblock %}

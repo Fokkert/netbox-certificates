@@ -1,14 +1,12 @@
 {% extends 'generic/object.html' %}
 {% block content %}
   {% if is_key %}
-    <section class="card mb-4">
-      <h2 class="card-header">Matching public key</h2>
-      <div class="card-body">
-        <p>Extensions belong to certificates and CSRs. The records below share this key’s public fingerprint.</p>
-        <div class="text-secondary">Public key SHA256</div>
-        <code class="text-break">{{ object.public_key_fingerprint|default:"Unavailable" }}</code>
-      </div>
-    </section>
+    <div class="card mb-3">
+      <h2 class="card-header">Matching certificates and CSRs</h2>
+      <table class="table attr-table">
+        <tr><th>Public key SHA256</th><td class="text-break">{{ object.public_key_fingerprint|default:"Unavailable" }}</td></tr>
+      </table>
+    </div>
   {% endif %}
   {% for source, cards in sources %}
     {% if is_key %}

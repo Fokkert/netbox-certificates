@@ -18,17 +18,17 @@ def remaining_days(certificate, now=None):
     return int(seconds // 86400)
 
 
-def expiry_state(certificate, now=None):
+def expiry_state(certificate, now=None, *, warning_days=EXPIRY_WARNING_DAYS):
     now = now or timezone.now()
     days = remaining_days(certificate, now=now)
     if days is None:
         return {"level": "unknown", "days": None, "label": "Unknown"}
-    seconds = remaining_seconds(certificate, now=now)
-    if seconds < 0:
+    remaining = certificate.valid_to - now
+    if remaining <= timedelta(0):
         return {"level": "expired", "days": days, "label": "Expired"}
-    if days <= EXPIRY_CRITICAL_DAYS:
+    if remaining <= timedelta(days=EXPIRY_CRITICAL_DAYS):
         return {"level": "critical", "days": days, "label": "Critical"}
-    if days <= EXPIRY_WARNING_DAYS:
+    if remaining <= timedelta(days=warning_days):
         return {"level": "warning", "days": days, "label": "Warning"}
     return {"level": "healthy", "days": days, "label": "Healthy"}
 

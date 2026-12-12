@@ -24,7 +24,7 @@ class ReleaseContractTests(unittest.TestCase):
         for label in ("Operations", "System Information", "Migration Center", "Trust Stores"):
             self.assertNotIn(label, nav)
 
-    def test_breaking_ui_routes_do_not_keep_legacy_aliases(self):
+    def test_canonical_ui_routes(self):
         urls = self.read("netbox_certificates/urls.py")
         self.assertIn('path("dashboard/"', urls)
         self.assertNotIn('path("vault/"', urls)
@@ -34,16 +34,14 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertNotIn('path("expiration-alerts/"', urls)
         self.assertNotIn('name="link_add"', urls)
         self.assertNotIn('name="link_remove"', urls)
-        self.assertNotIn("LegacyRedirect", urls)
         self.assertNotIn("request-certificate", urls.lower())
 
     def test_models_are_integrated_into_normal_django_model_import(self):
         models = self.read("netbox_certificates/models.py")
         self.assertIn("from .operational_models import", models)
         self.assertIn("CertificateTemplate", models)
-        self.assertNotIn("netbox_certificate_manager.", models)
 
-    def test_old_public_models_are_private_in_1_0(self):
+    def test_internal_model_visibility(self):
         models = self.read("netbox_certificates/operational_models.py")
         self.assertIn("ArtifactLink._netbox_private = True", models)
         self.assertNotIn("_InternalCertificateAuthority", models)
@@ -67,29 +65,18 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertNotIn('fields="__all__"', graphql)
 
 
-    def test_upgrade_docs_map_replaced_public_interfaces(self):
+    def test_installation_and_compatibility_are_documented(self):
+        import tomllib
         readme = self.read("README.md")
-        upgrade = self.read("UPGRADE.md")
-        self.assertIn("NetBox Certificates", readme)
-        self.assertIn("## API and URL changes", upgrade)
-        self.assertIn("/inventory/", upgrade)
-        self.assertIn("/vault/", upgrade)
-        self.assertIn("object-links/", upgrade)
-
-
-    def test_readme_is_product_focused(self):
-        readme = self.read("README.md")
-        for heading in (
-            "## Features",
-            "## Services",
-            "## Health findings",
-            "## Installation",
-            "## Security",
-        ):
-            self.assertIn(heading, readme)
-        self.assertIn("NetBox Certificates", readme)
-        self.assertIn("netbox-certificates", readme)
-
+        version = tomllib.loads(self.read("pyproject.toml"))["project"]["version"]
+        for document in (readme, self.read("UPGRADE.md")):
+            self.assertIn(f"netbox-certificates=={version}", document)
+            self.assertIn("manage.py collectstatic", document)
+            self.assertIn("local_requirements.txt", document)
+        for heading in ("Compatibility matrix", "Installation", "Configuration", "Security", "AI Disclosure"):
+            self.assertIn(f"## {heading}", readme)
+        self.assertIn('PLUGINS_CONFIG["netbox_certificates"]', readme)
+        self.assertIn("encryption_key", readme)
 
 
 if __name__ == "__main__":

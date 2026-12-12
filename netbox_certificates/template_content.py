@@ -121,29 +121,30 @@ class CertificatesHead(PluginTemplateExtension):
         return ""
 
 
-class MaterialActions(PluginTemplateExtension):
-    models = [f"netbox_certificates.{name}" for name in ("certificate", "csr", "privatekey", "bundle")]
+class ObjectActions(PluginTemplateExtension):
+    models = [f"netbox_certificates.{name}" for name in (
+        "certificate", "csr", "privatekey", "bundle", "service", "artifactgroup", "alertchannel", "alertrule"
+    )]
 
     def buttons(self):
         obj = self.context["object"]
         user = self.context["request"].user
         kind = obj._meta.model_name
-        if kind == "bundle":
-            if not (object_allowed(user, obj, "export") or object_allowed(user, obj, "export_pfx")):
-                return ""
-            url = reverse("plugins:netbox_certificates:bundle_export", kwargs={"pk": obj.pk})
-            label = "Export Bundle"
+        context = {"kind": kind}
+        if kind in ("alertchannel", "alertrule"):
+            if object_allowed(user, obj, "test"):
+                context["test_url"] = reverse(f"plugins:netbox_certificates:{kind}_test", args=[obj.pk])
         else:
-            if kind == "privatekey" and not user.is_superuser:
-                return ""
-            if not object_allowed(user, obj, "download"):
-                return ""
-            url = reverse("plugins:netbox_certificates:download", kwargs={"kind": kind, "pk": obj.pk})
-            label = "Download"
-        return format_html(
-            '<a class="btn btn-primary" href="{}"><i class="mdi mdi-download" aria-hidden="true"></i> {}</a>',
-            url, label,
-        )
+            if user.has_perm("netbox_certificates.add_objectlink"):
+                context["link_type"] = ContentType.objects.get_for_model(obj).pk
+            if kind == "bundle":
+                context["export"] = object_allowed(user, obj, "export") or object_allowed(user, obj, "export_pfx")
+            if kind in ("certificate", "csr") or (kind == "privatekey" and user.is_superuser):
+                context["download"] = object_allowed(user, obj, "download")
+            if kind == "certificate" and object_allowed(user, obj, "check_revocation"):
+                from .services.monitoring_settings import enabled
+                context["revocation"] = any(enabled(obj, method) for method in ("crl", "ocsp"))
+        return self.render("netbox_certificates/inc/object_actions.html", extra_context=context)
 
 
-template_extensions = [ObjectLinksExtension, CertificatesHead, MaterialActions]
+template_extensions = [ObjectLinksExtension, CertificatesHead, ObjectActions]

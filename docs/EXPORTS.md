@@ -2,7 +2,7 @@
 
 ## Portable backups and Groups/Services imports
 
-Services and Groups have Backup and Restore buttons on their respective lists. Restores merge matching names and resolve available relationships, skipping missing members. The standalone backup page is removed. Full-snapshot APIs are not provided. See [Groups and Services restore](BACKUPS.md).
+Services and Groups have Backup and Restore buttons on their respective lists. Restores merge matching names and resolve available relationships, skipping missing members. See [Groups and Services restore](BACKUPS.md).
 
 ## Native metadata export
 
@@ -76,14 +76,10 @@ If a Bundle has no certificate, its Bundle name is used. Unsafe path characters 
 
 ## Mixed inventory ZIP
 
-Use **Export inventory** on the Dashboard, or API `POST export-inventory/`. Choose any combination of crypto types and metadata types. Material includes the matching bundle chain and separate PEM files; use the individual/bulk Bundle exporter for PFX choices. The mixed exporter iterates records in chunks and spools the ZIP to disk beyond 8 MiB. It includes per-file SHA-256 checksums and object references in a manifest. All types use their existing scoped export permissions; any unauthorized selection rejects the request.
+Use **Export inventory** on Overview, or API `POST export-inventory/`. Choose any combination of crypto types and metadata types. Material includes the matching bundle chain and separate PEM files; use the individual/bulk Bundle exporter for PFX choices. The mixed exporter iterates records in chunks and spools the ZIP to disk beyond 8 MiB. It includes per-file SHA-256 checksums and object references in a manifest. All types use their existing scoped export permissions; any unauthorized selection rejects the request.
 
 Non-crypto records are JSON snapshots under `metadata/`, without encrypted secrets or private material. Related IDs are visibility-scoped. Reimporting this ZIP restores/reuses crypto objects and reconstructs their crypto relationships, but skips metadata snapshots; it is not a complete database restore. The importer has documented upload/expansion limits, so exceptionally large exports may need to be split into filtered batches before reimport.
 
-## Inventory selection
+## Export format
 
-Export inventory uses a responsive grid of labeled checkboxes with visible checked states. Click a label or use Tab and Space to toggle a type; Select all object types and Clear selection update the selection count. At least one valid type is required. Certificates, private keys, CSRs, and Bundles remain selected initially; a failed export preserves your submitted choices. Existing object and private-key export permissions still apply.
-
-## Runtime version
-
-Every newly generated material, Bundle, metadata, and inventory manifest reads `plugin_version` from the plugin's shared runtime version constant. Previously downloaded archives remain unchanged. Re-export after upgrading to obtain a manifest showing the installed release.
+A plugin archive includes a manifest with the plugin version and file checksums. Only matching plugin versions can exchange versioned archives and metadata. See [import validation](IMPORTS.md) before transferring data.

@@ -32,3 +32,10 @@ def visible_reference(context,obj,field):
 @register.simple_tag
 def certificate_validity(obj):
     return obj.validity.replace("_", " ").title()
+
+
+@register.simple_tag(takes_context=True)
+def parent_object_actions(context, obj):
+    """Child tables have their own actions. The page header acts on the parent."""
+    from netbox.views.generic import ObjectView
+    return ObjectView().get_permitted_actions(context["request"].user, model=obj)

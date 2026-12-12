@@ -59,11 +59,8 @@ class SerializerDiscovery(unittest.TestCase):
 
 
 class DerivedInformation(unittest.TestCase):
-    def test_legacy_adapter_keeps_real_relationship_origin_and_enabled_state(self):
-        names = ("source_type", "source_id", "target_type", "target_id", "relation", "origin", "active", "note")
-        model = SimpleNamespace(_meta=SimpleNamespace(get_fields=lambda: [SimpleNamespace(name=name) for name in names]))
-        adapt = definitions("netbox_certificates/relationship_signals.py", ["_field_name", "_legacy_link_values"],
-                            LegacyArtifactLink=model, _legacy_content_type=lambda obj, name: getattr(obj, name))["_legacy_link_values"]
+    def test_link_origin_and_enabled_state(self):
+        adapt = definitions("netbox_certificates/relationship_signals.py", ["_link_values"])["_link_values"]
         link = SimpleNamespace(source_type=1, source_id=2, target_type=3, target_id=4,
                                relation="issuer", origin="automatic", active=False, note="Verified issuer")
         for origin in ("automatic", "bundle", "pfx"):
@@ -79,7 +76,7 @@ class DerivedInformation(unittest.TestCase):
         self.assertFalse(adapt(link)["automatic"])
         self.assertTrue(adapt(link)["enabled"])
 
-    def test_link_migration_repairs_only_identifiable_legacy_mirrors(self):
+    def test_migrations_are_schema_only(self):
         migrations = ROOT / "netbox_certificates/migrations"
         self.assertFalse((migrations / "0023_preferences_and_derived_fields.py").exists())
         for migration in migrations.glob("[0-9]*.py"):

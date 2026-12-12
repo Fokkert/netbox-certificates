@@ -4,13 +4,25 @@ A health scan creates or updates findings. An alert rule selects findings and se
 
 ## Send a first test
 
-1. Under **SSL Certificates → Administration → Settings → Notifications**, enable notifications. Review existing enabled rules before turning on delivery.
+1. Under **SSL Certificates → Administration → Settings → Notifications & schedules**, enable notifications. Review existing enabled rules before turning on delivery.
 2. Open **Administration → Alert Channels** and create a channel. Start with a destination you control. You can leave the channel disabled for scheduled use while testing it.
 3. Save the channel, open it and select **Test**. This sends a real sample to the configured destination without requiring a finding.
 4. Open **Administration → Logs → Alert deliveries & key access**. Check the latest entry for the channel. A delivered status means the destination accepted the request. For email, also confirm receipt in the expected mailbox.
 5. Enable the working channel and create an **Alert Rule**. Choose the findings and scope, select the channel and enable the rule. A rule test evaluates matching findings and bypasses cooldown, so it can send several real notifications.
 
-For a single default rule, administrators can use **Settings → Notifications → Email & webhook delivery**. The test buttons there save changes before sending. Review additional rules if recipients receive duplicates.
+For a single default rule, administrators can use **Settings → Notifications & schedules → Email & webhook delivery**. The test buttons there save changes before sending. Review additional rules if recipients receive duplicates.
+
+## Rule conditions
+
+Select one or more exact findings under **Send an alert for**. A rule matches any selected condition. Leave the name blank to use the condition names. Filters such as severity, status, service and group further restrict delivery.
+
+| Condition | Code | Trigger |
+| --- | --- | --- |
+| Expiring Certificate | `CERT_EXPIRING` | The certificate is still valid and its alert trigger is due. An early trigger can precede the global warning window. |
+| Expired Certificate | `CERT_EXPIRED` | The certificate has passed its expiration date and delivery is due. |
+| Partial Bundle | `BUNDLE_INCOMPLETE` | The bundle contains fewer than two of the three primary components (certificate, key and CSR). |
+
+Expiration conditions are selected by default. Partial Bundle requires explicit selection. For separate recipients or different schedules, create one rule per condition. Review overlapping rules before enabling delivery.
 
 ## Choose a destination
 
@@ -37,7 +49,7 @@ The error column identifies the failed operation and any available operating sys
 
 ## If the test works but scheduled alerts are missing
 
-- Confirm the RQ worker is running and inspect **Settings → Schedules & history**. Scanning and alert evaluation run on separate intervals.
+- Confirm the RQ worker is running and inspect **Settings → Notifications & schedules**. Scanning and alert evaluation run on separate intervals.
 - Find the underlying issue in **Logs → Health findings**. Check its status, severity and scope against the rule. For expiration alerts, also check the certificate’s trigger interval.
 - On the affected object, check the effective values on **Monitoring** and **Notifications**. A disabled master switch overrides local preferences.
 - Confirm the rule and channel are enabled. A zero repeat interval sends once per occurrence. Cooldown limits repeated notifications. Recovery requires the rule’s recovery option.

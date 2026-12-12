@@ -106,6 +106,9 @@ class AuthorityCertificatesView(generic.ObjectChildrenView):
     child_model = Certificate
     table = CertificateTable
     actions = ()
+    def get_extra_context(self, request, instance):
+        return {"base_template": "netbox_certificates/object_subpage.html"}
+
     def get_children(self, request, parent):
         return parent.certificates.restrict(request.user, "view")
 
@@ -116,6 +119,9 @@ class TemplateCSRsView(generic.ObjectChildrenView):
     child_model = CSR
     table = CSRTable
     actions = ()
+    def get_extra_context(self, request, instance):
+        return {"base_template": "netbox_certificates/object_subpage.html"}
+
     def get_children(self, request, parent):
         return parent.csrs.restrict(request.user, "view")
 

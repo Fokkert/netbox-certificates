@@ -110,6 +110,12 @@ class AlertChannelTable(AcronymTableMixin, PrimaryModelTable):
 
 
 class AlertRuleTable(AcronymTableMixin, PrimaryModelTable):
+    conditions = tables.Column(verbose_name="Triggers", empty_values=(), orderable=False)
+
+    def render_conditions(self, record):
+        from .finding_catalog import trigger_summary
+        return trigger_summary(record)
+
     actions = columns.ActionsColumn(actions=("edit", "delete"))
     name = tables.Column(linkify=True)
     channels = columns.ManyToManyColumn(linkify_item=True)
@@ -119,11 +125,11 @@ class AlertRuleTable(AcronymTableMixin, PrimaryModelTable):
     class Meta(PrimaryModelTable.Meta):
         model = AlertRule
         fields = (
-            "pk", "id", "name", "enabled", "channels", "services", "groups",
+            "pk", "id", "name", "enabled", "conditions", "channels", "services", "groups",
             "cooldown_minutes", "repeat_minutes", "notify_on_recovery",
             "description", "owner", "tags", "last_updated",
         )
-        default_columns = ("pk", "name", "enabled", "channels", "cooldown_minutes", "repeat_minutes")
+        default_columns = ("pk", "name", "enabled", "conditions", "channels", "cooldown_minutes", "repeat_minutes")
 
 
 class AlertEventTable(AcronymTableMixin, PrimaryModelTable):

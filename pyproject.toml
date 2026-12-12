@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netbox-certificates"
-version = "2.4.0"
+version = "2.5.0"
 description = "SSL/TLS certificate inventory and expiry monitoring for NetBox"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -48,7 +48,6 @@ Homepage = "https://github.com/Fokkert/netbox-certificates"
 Repository = "https://github.com/Fokkert/netbox-certificates"
 Issues = "https://github.com/Fokkert/netbox-certificates/issues"
 Documentation = "https://github.com/Fokkert/netbox-certificates#readme"
-Changelog = "https://github.com/Fokkert/netbox-certificates/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["netbox_certificates*"]

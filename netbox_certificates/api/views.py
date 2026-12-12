@@ -129,7 +129,9 @@ class CertificateViewSet(NetBoxModelViewSet):
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated], url_path="expiration-summary")
     def expiration_summary(self, request):
         qs = action_queryset(Certificate, request.user, "view").filter(pk__in=self.queryset.values("pk")).order_by("valid_to")
-        states = [(cert, expiry_state(cert)) for cert in qs]
+        from ..preferences import get_preferences
+        window = get_preferences().expiration_warning_days
+        states = [(cert, expiry_state(cert, warning_days=window)) for cert in qs]
         counts = {key: sum(1 for _, state in states if state["level"] == key) for key in ("healthy", "warning", "critical", "expired", "unknown")}
         upcoming = [{"certificate": CertificateSerializer(cert, context={"request": request}).data, "expiry": state} for cert, state in states if state["level"] in {"warning", "critical"}][:50]
         return Response({"counts": counts, "upcoming": upcoming})

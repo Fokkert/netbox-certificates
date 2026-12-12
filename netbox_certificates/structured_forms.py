@@ -63,10 +63,10 @@ class RowsWidget(forms.Widget):
 
 
 class EntriesField(forms.Field):
-    def __init__(self, *, pairs=False, item_field=None, preserve_blank=False, legacy_lines=False, **kwargs):
+    def __init__(self, *, pairs=False, item_field=None, preserve_blank=False, accept_lines=False, **kwargs):
         self.pairs = pairs
         self.preserve_blank = preserve_blank
-        self.legacy_lines = legacy_lines
+        self.accept_lines = accept_lines
         self.item_field = item_field or forms.CharField()
         super().__init__(widget=RowsWidget(pairs=pairs, input_type="email" if isinstance(self.item_field, forms.EmailField) else "text"), **kwargs)
 
@@ -77,7 +77,7 @@ class EntriesField(forms.Field):
             try:
                 value = json.loads(value)
             except ValueError:
-                if self.legacy_lines:
+                if self.accept_lines:
                     value = value.splitlines()
                 else:
                     raise forms.ValidationError("Use the entry fields to add values.")
@@ -223,18 +223,18 @@ def configure_fields(form):
                 from .finding_catalog import FINDING_CATEGORIES
                 values = choices(FINDING_CATEGORIES)
             else:
-                from .finding_catalog import FINDING_CODES
-                values = [(v, display_label(v.replace("_", " ").capitalize())) for v in FINDING_CODES]
+                from .finding_catalog import FINDING_LABELS
+                values = list(FINDING_LABELS.items())
             # Preserve previously stored scopes even if an object/type was retired.
             initial = form.initial.get(name, original.initial) or []
             known = {str(key) for key, label in values}
             values.extend((v, str(v)) for v in initial if str(v) not in known)
             replacement = forms.TypedMultipleChoiceField(choices=values, coerce=int if name == "owner_ids" else str, empty_value=None if "BulkEdit" in type(form).__name__ else [], **options)
         elif name == "webhook_headers":
-            preserve = type(form).__name__ == "AlertSettingsForm"
+            preserve = type(form).__name__ in {"AlertSettingsForm", "AlertChannelForm"}
             replacement = EntriesField(pairs=True, preserve_blank=preserve, help_text="Leave blank to keep saved headers; use Clear saved webhook headers to remove them." if preserve else "Add a name and value for each HTTP header.", **options)
         elif name in {"recipients", "additional_urls", "crl_urls", "ocsp_urls", "subject_alternative_names"}:
-            replacement = EntriesField(item_field=forms.EmailField() if name == "recipients" else forms.URLField() if name.endswith("urls") else forms.CharField(), legacy_lines=is_lines, preserve_blank="BulkEdit" in type(form).__name__, **options)
+            replacement = EntriesField(item_field=forms.EmailField() if name == "recipients" else forms.URLField() if name.endswith("urls") else forms.CharField(), accept_lines=is_lines, preserve_blank="BulkEdit" in type(form).__name__, **options)
         if replacement is not None:
             replacement.label = display_label(original.label or name.replace("_", " ").capitalize())
             form.fields[name] = replacement

@@ -26,8 +26,4 @@ python -m twine check dist/*
 python scripts/check_package.py
 ```
 
-Historical regression tests were retained with namespace changes. Assertions
-requiring the removed historical migration chain, hidden CA model and group tree
-were changed to the explicitly approved independent-schema and native-list contract.
-New behavior tests run against real NetBox/PostgreSQL/Redis. No live notification
-or remote certificate endpoint is contacted by the tests.
+Use synthetic inventory for integration tests. Keep credentials and private material out of fixtures. See the [acceptance checklist](docs/ACCEPTANCE.md) and [publishing procedure](docs/PUBLISHING.md).

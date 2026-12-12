@@ -100,6 +100,7 @@ def serialize_object(obj, user=None):
             else:
                 relationships[name] = reference(value) if value is not None and (user is None or object_allowed(user, value)) else None
     return {
+        "plugin_version": __version__,
         "type": obj._meta.label_lower,
         "id": obj.pk,
         "display": str(obj),

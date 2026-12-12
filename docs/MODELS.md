@@ -15,7 +15,7 @@
 | ObjectLink | In-context relationships and API management; no standalone inventory page |
 
 Certificate, PrivateKey, CSR and Service have nullable native Contact and ContactGroup
-references labelled Requested. Clearing or deleting a contact does not delete inventory.
+references labelled Requester. Clearing or deleting a contact does not delete inventory.
 Logical CAs survive deletion of their associated certificate records. Automatic CA
 association uses locally verified certificate signatures; ambiguous results stay unassigned.
 
@@ -36,6 +36,6 @@ retain indefinitely. Key-access/settings audit is retained independently.
 
 On a certificate or CSR, compare the subject, public key fingerprint and public PEM with the source file. Open **X.509 Extensions** to review the recorded OIDs, critical flags, names and constraints. A private key has no X.509 extensions. Its tab groups data from certificates and CSRs you can view that have the same public key fingerprint.
 
-Use **Journal** for operator notes and **Changelog** for recorded changes. Authorized users can start a download or bundle export from any object tab. Downloading a private key requires a superuser. The object pages never display private key material.
+Use **Journal** for operator notes. Authorized users can start a download or bundle export from any object tab. Downloading a private key requires a superuser. The object pages never display private key material.
 
 See [per-object preferences](PREFERENCES.md) to change monitoring or alert eligibility after saving an object.

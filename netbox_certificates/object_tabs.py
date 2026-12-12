@@ -72,13 +72,13 @@ class RelatedView(generic.ObjectChildrenView):
         return children(parent,self.child_model,self.relation).restrict(request.user,"view")
 
     def get_extra_context(self, request, instance):
-        return {"base_template":"generic/object.html"}
+        return {"base_template":"netbox_certificates/object_subpage.html"}
 
 
 OBJECT_CHECKS = {
-    "certificate": ("expiration", "chain", "cryptography", "compliance", "key_reuse", "crl", "ocsp"),
-    "privatekey": ("cryptography", "key_reuse"),
-    "csr": ("cryptography", "compliance", "key_reuse"),
+    "certificate": ("expiration", "chain", "cryptography", "compliance", "key_reuse", "service", "crl", "ocsp"),
+    "privatekey": ("cryptography", "key_reuse", "chain"),
+    "csr": ("cryptography", "compliance", "key_reuse", "chain"),
     "service": ("service",),
     "bundle": ("bundle", "chain"),
 }
@@ -151,8 +151,6 @@ class OverrideView(generic.ObjectView):
             from datetime import timedelta
             context.update(
                 is_certificate=True,
-                can_check_revocation=object_allowed(request.user, instance, "check_revocation") and
-                    any(enabled(instance, method, settings=config) for method in ("crl", "ocsp")),
                 revocation_urls={method: instance.parsed_metadata.get(method+"_urls", []) for method in ("crl", "ocsp")},
                 next_revocation_check=instance.revocation_checked_at + timedelta(hours=config.revocation_interval_hours)
                     if instance.revocation_checked_at else None,
@@ -185,7 +183,7 @@ class LinksView(generic.ObjectChildrenView):
     template_name = "netbox_certificates/object_links_tab.html"
 
     def get_extra_context(self, request, instance):
-        return {"base_template":"generic/object.html", "source_content_type":ContentType.objects.get_for_model(instance)}
+        return {"base_template":"netbox_certificates/object_subpage.html"}
 
     def get_children(self,request,parent):
         ct=ContentType.objects.get_for_model(parent)
@@ -203,14 +201,19 @@ class HealthView(RelatedView):
             object_type=ContentType.objects.get_for_model(parent),object_id=parent.pk)
 
 
-urlpatterns=[]
+urlpatterns = [
+    path(f"{route}/<int:pk>/journal/", generic.ObjectJournalView.as_view(
+        base_template="netbox_certificates/object_subpage.html"), {"model": model},
+        name=f"{model._meta.model_name}_journal")
+    for route, model in (("alerts", models.AlertRule), ("alerts/channels", models.AlertChannel))
+]
 for parent_name,(parent,_,_) in INVENTORY.items():
     urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/journal/",
-        generic.ObjectJournalView.as_view(base_template="generic/object.html"),
+        generic.ObjectJournalView.as_view(base_template="netbox_certificates/object_subpage.html"),
         {"model":parent},name=f"{parent_name}_journal"))
     if parent is models.Service:
         urlpatterns.append(path("services/<int:pk>/changelog/",
-            generic.ObjectChangeLogView.as_view(base_template="generic/object.html"),
+            generic.ObjectChangeLogView.as_view(base_template="netbox_certificates/object_subpage.html"),
             {"model":parent},name="service_changelog"))
     if parent is not models.ArtifactGroup:
         view=type(f"{parent.__name__}HealthView",(HealthView,),{"__module__":__name__,"queryset":parent.objects.all(),

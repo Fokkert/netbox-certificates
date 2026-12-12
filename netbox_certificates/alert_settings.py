@@ -1,5 +1,5 @@
 """A single configuration screen backed by the existing delivery engine."""
-import uuid
+from .finding_catalog import DEFAULT_CONDITIONS, FINDING_LABELS, selected_codes, rule_title
 
 from django import forms
 from django.contrib import messages
@@ -29,19 +29,17 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
     forbid_key_reuse = forms.BooleanField(required=False, label="Treat key reuse as a settings violation",
                                          help_text="")
     enabled = forms.BooleanField(required=False, label="Enable the default alert rule", help_text="Uses the delivery methods configured on this page. The global Notifications switch must also be enabled.")
-    categories = forms.MultipleChoiceField(required=True, choices=[
-        ("validity", "Expired, expiring, or not-yet-valid certificates"), ("chain", "Missing or invalid issuing certificates"),
-        ("relationship", "Missing or mismatched certificates, keys, and CSRs"),
-        ("duplicate", "Duplicate certificates, keys, or CSRs"), ("service", "Missing or mismatched certificates on services"),
-        ("configuration", "Certificates that do not meet your requirements"),
-    ], label="Notify me about", initial=["validity", "chain", "relationship", "duplicate", "service", "configuration"])
+    finding_codes = forms.MultipleChoiceField(
+        choices=list(FINDING_LABELS.items()), initial=DEFAULT_CONDITIONS, label="Send an alert for",
+        help_text="Select the exact conditions for the default rule. Each selected condition is evaluated independently.",
+    )
     repeat_days = forms.FloatField(min_value=0, max_value=3650, initial=7, required=False,
         label="Repeat unresolved alerts every (days)",
         help_text="0 sends once per unresolved problem.")
     severities = forms.MultipleChoiceField(required=False, choices=FindingSeverityChoices,
                                          help_text="Leave empty to include every severity.")
     cooldown_minutes = forms.IntegerField(min_value=15, max_value=5256000, initial=60, label="Minimum minutes between alerts")
-    repeat_minutes = forms.IntegerField(min_value=0, max_value=5256000, initial=10080, required=False, widget=forms.HiddenInput(), label="Legacy repeat interval (minutes)",
+    repeat_minutes = forms.IntegerField(min_value=0, max_value=5256000, initial=10080, required=False, widget=forms.HiddenInput(), label="Repeat interval (minutes)",
                                        help_text="0 sends once per occurrence. Evaluation frequency is configured in Preferences.")
     notify_on_recovery = forms.BooleanField(required=False, label="Notify when a problem is resolved")
     email_enabled = forms.BooleanField(required=False, label="Send default alerts by email")
@@ -68,7 +66,8 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
     webhook_verify_tls = forms.BooleanField(required=False, initial=True, label="Verify webhook TLS certificate",
                                           help_text="")
 
-    def __init__(self, *args, config=None, test_method=None, **kwargs):
+    def __init__(self, *args, config=None, test_method=None, policy_fields=False, **kwargs):
+        self.policy_fields = policy_fields
         self.config = config
         self.test_method = test_method
         initial = {}
@@ -78,9 +77,9 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
                     initial[name] = getattr(config, name)
             rule, email, webhook = config.rule, config.email_channel, config.webhook_channel
             if rule:
-                for field in ("enabled", "categories", "severities", "cooldown_minutes", "repeat_minutes", "notify_on_recovery"):
+                for field in ("enabled", "finding_codes", "severities", "cooldown_minutes", "repeat_minutes", "notify_on_recovery"):
                     initial[field] = getattr(rule, field)
-                initial["categories"] = [value for value in (rule.categories or self.base_fields["categories"].initial) if value != "security"]
+                initial["finding_codes"] = selected_codes(rule)
                 initial["repeat_days"] = rule.repeat_minutes / 1440
             if email:
                 for field in ("recipients", "smtp_host", "smtp_port", "smtp_username", "smtp_verify_tls", "from_email", "subject_prefix"):
@@ -93,6 +92,9 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
                 initial["webhook_verify_tls"] = webhook.webhook_verify_tls
         kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
+        if not policy_fields:
+            for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
+                self.fields.pop(name, None)
 
     def clean(self):
         data = super().clean()
@@ -138,10 +140,12 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         data = self.cleaned_data
         config, _ = AlertSettings.objects.get_or_create(pk=1)
         config = AlertSettings.objects.select_for_update().get(pk=config.pk)
-        rule = config.rule or AlertRule(name=f"Certificate alert settings {uuid.uuid4().hex[:8]}")
-        email = config.email_channel or AlertChannel(name=f"Settings email {uuid.uuid4().hex[:8]}", channel_type="email")
-        webhook = config.webhook_channel or AlertChannel(name=f"Settings webhook {uuid.uuid4().hex[:8]}", channel_type="webhook")
-        for field in ("enabled", "categories", "severities", "cooldown_minutes", "repeat_minutes", "notify_on_recovery"):
+        rule = config.rule or AlertRule()
+        rule.name = "Default - " + rule_title(data["finding_codes"])[:110]
+        rule.categories = []
+        email = config.email_channel or AlertChannel(name="Default email", channel_type="email")
+        webhook = config.webhook_channel or AlertChannel(name="Default webhook", channel_type="webhook")
+        for field in ("enabled", "finding_codes", "severities", "cooldown_minutes", "repeat_minutes", "notify_on_recovery"):
             setattr(rule, field, data[field])
         rule.full_clean()
         rule.save()
@@ -170,8 +174,9 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         webhook.save()
         rule.channels.set([email, webhook])
         config.rule, config.email_channel, config.webhook_channel = rule, email, webhook
-        for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
-            setattr(config, name, data[name])
+        if self.policy_fields:
+            for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
+                setattr(config, name, data[name])
         config.full_clean()
         config.save()
         return config
@@ -191,14 +196,17 @@ class AlertSettingsView(LoginRequiredMixin, View):
 
     def page(self, request, form):
         sections = [
-            ("Certificate checks", ("minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse")),
-            ("When and what to send", ("enabled", "service_checks_enabled", "categories", "severities", "cooldown_minutes", "repeat_days", "notify_on_recovery")),
+            ("Default alert rule", ("enabled", "finding_codes", "severities", "cooldown_minutes", "repeat_days", "notify_on_recovery")),
             ("Email alerts", ("email_enabled", "recipients", "smtp_host", "smtp_port", "smtp_username", "smtp_password", "clear_smtp_password", "smtp_security", "smtp_verify_tls", "from_email", "subject_prefix")),
             ("Webhook alerts", ("webhook_enabled", "webhook_method", "webhook_url", "webhook_headers", "clear_webhook_headers", "webhook_verify_tls")),
         ]
         return render(request, self.template_name, {
             "form": form,
-            "sections": [(label, [form[name] for name in names]) for label, names in sections],
+            "sections": [
+                (label, [form[name] for name in names],
+                 form[names[0]].value() or any(form[name].errors for name in names))
+                for label, names in sections
+            ],
             "recent_events": AlertEvent.objects.select_related("channel", "finding").order_by("-created")[:20],
             "other_rule_count": AlertRule.objects.filter(enabled=True).exclude(pk=getattr(getattr(form.config, "rule", None), "pk", None)).count(),
         })

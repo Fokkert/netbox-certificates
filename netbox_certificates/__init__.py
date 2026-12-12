@@ -33,7 +33,7 @@ class NetBoxCertificatesConfig(PluginConfig):
         from .services.events import register_events
         register_events()
 
-        # 1.0 models are imported by netbox_certificates.models during Django's
+        # Models are imported by netbox_certificates.models during Django's
         # normal model-loading phase; ready() wires runtime integrations.
         from . import signals  # noqa: F401
         from . import relationship_signals  # noqa: F401

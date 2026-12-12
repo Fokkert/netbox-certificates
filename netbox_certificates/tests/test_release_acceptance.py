@@ -97,14 +97,14 @@ class MonitoringAcceptanceTests(TestCase):
         settings.save()
         self.assertTrue(enabled(cert, "chain"))
 
-    def test_legacy_schema_is_rejected(self):
-        from ..checks import legacy_schema_check
+    def test_incompatible_schema_is_rejected(self):
+        from ..checks import schema_check
         with patch("netbox_certificates.checks.MigrationRecorder") as recorder:
             recorder.return_value.has_table.return_value = True
             recorder.return_value.applied_migrations.return_value = {("netbox_certificates", "0030_retire_security_alert_option"): object()}
-            self.assertEqual(legacy_schema_check(None)[0].id, "netbox_certificates.E001")
+            self.assertEqual(schema_check(None)[0].id, "netbox_certificates.E001")
             recorder.return_value.applied_migrations.return_value = {("netbox_certificates", "0001_initial"): object()}
-            self.assertEqual(legacy_schema_check(None), [])
+            self.assertEqual(schema_check(None), [])
 
 
 class ConcurrentDeliveryTests(TransactionTestCase):

@@ -15,8 +15,6 @@ from .inventory_views import (
 
 
 def register_v1_routes(router):
-    # 1.0 owns the complete public model router. The updater removes the
-    # pre-1.0 router registrations before this function is called.
     router.register("certificate-templates", CertificateTemplateViewSet)
     router.register("groups", ArtifactGroupViewSet)
     router.register("certificates", CertificateViewSet)

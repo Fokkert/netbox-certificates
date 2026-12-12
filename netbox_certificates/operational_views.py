@@ -19,7 +19,7 @@ from netbox.views import generic
 from utilities.forms.fields import DynamicModelMultipleChoiceField
 from utilities.forms.rendering import FieldSet
 
-from . import views as legacy_views
+from . import views as inventory_views
 from .inventory_filtersets import (
     ArtifactGroupV1FilterSet,
     BundleV1FilterSet,
@@ -74,7 +74,7 @@ from .operational_tables import (
 )
 
 
-FULL_ACTIONS = legacy_views.CertificateListView.actions
+FULL_ACTIONS = inventory_views.CertificateListView.actions
 NO_RENAME_ACTIONS = tuple(
     action for action in FULL_ACTIONS
     if getattr(action, "__name__", "") != "BulkRename"
@@ -85,17 +85,17 @@ SYSTEM_ACTIONS = tuple(
 )
 
 
-def _legacy_filter_form(view_class):
-    """Return the existing 0.5 filter form so 1.0 extends rather than replaces it."""
+def _base_filter_form(view_class):
+    """Use the inventory filter form as the base for relationship filters."""
 
     return getattr(view_class, "filterset_form", None) or PrimaryModelFilterSetForm
 
 
-_ArtifactGroupLegacyFilterForm = _legacy_filter_form(legacy_views.ArtifactGroupListView)
-_CertificateLegacyFilterForm = _legacy_filter_form(legacy_views.CertificateListView)
-_PrivateKeyLegacyFilterForm = _legacy_filter_form(legacy_views.PrivateKeyListView)
-_CSRLegacyFilterForm = _legacy_filter_form(legacy_views.CSRListView)
-_BundleLegacyFilterForm = _legacy_filter_form(legacy_views.BundleListView)
+_ArtifactGroupBaseFilterForm = _base_filter_form(inventory_views.ArtifactGroupListView)
+_CertificateBaseFilterForm = _base_filter_form(inventory_views.CertificateListView)
+_PrivateKeyBaseFilterForm = _base_filter_form(inventory_views.PrivateKeyListView)
+_CSRBaseFilterForm = _base_filter_form(inventory_views.CSRListView)
+_BundleBaseFilterForm = _base_filter_form(inventory_views.BundleListView)
 
 
 def _extend_fieldsets(base, *names):
@@ -103,62 +103,62 @@ def _extend_fieldsets(base, *names):
     return existing + (FieldSet(*names, name="Certificate Management"),)
 
 
-class ArtifactGroupV1FilterForm(_ArtifactGroupLegacyFilterForm):
+class ArtifactGroupV1FilterForm(_ArtifactGroupBaseFilterForm):
     model = ArtifactGroup
     service_id = DynamicModelMultipleChoiceField(
         queryset=Service.objects.all(), required=False, label="Service"
     )
-    fieldsets = _extend_fieldsets(_ArtifactGroupLegacyFilterForm, "service_id")
+    fieldsets = _extend_fieldsets(_ArtifactGroupBaseFilterForm, "service_id")
 
 
-class CertificateV1FilterForm(_CertificateLegacyFilterForm):
+class CertificateV1FilterForm(_CertificateBaseFilterForm):
     model = Certificate
     service_id = DynamicModelMultipleChoiceField(
         queryset=Service.objects.all(), required=False, label="Service"
     )
-    fieldsets = _extend_fieldsets(_CertificateLegacyFilterForm, "service_id")
+    fieldsets = _extend_fieldsets(_CertificateBaseFilterForm, "service_id")
 
 
-class PrivateKeyV1FilterForm(_PrivateKeyLegacyFilterForm):
+class PrivateKeyV1FilterForm(_PrivateKeyBaseFilterForm):
     model = PrivateKey
     service_id = DynamicModelMultipleChoiceField(
         queryset=Service.objects.all(), required=False, label="Service"
     )
-    fieldsets = _extend_fieldsets(_PrivateKeyLegacyFilterForm, "service_id")
+    fieldsets = _extend_fieldsets(_PrivateKeyBaseFilterForm, "service_id")
 
 
-class CSRV1FilterForm(_CSRLegacyFilterForm):
+class CSRV1FilterForm(_CSRBaseFilterForm):
     model = CSR
     service_id = DynamicModelMultipleChoiceField(
         queryset=Service.objects.all(), required=False, label="Service"
     )
-    fieldsets = _extend_fieldsets(_CSRLegacyFilterForm, "service_id")
+    fieldsets = _extend_fieldsets(_CSRBaseFilterForm, "service_id")
 
 
-class BundleV1FilterForm(_BundleLegacyFilterForm):
+class BundleV1FilterForm(_BundleBaseFilterForm):
     model = Bundle
     service_id = DynamicModelMultipleChoiceField(
         queryset=Service.objects.all(), required=False, label="Service"
     )
-    fieldsets = _extend_fieldsets(_BundleLegacyFilterForm, "service_id")
+    fieldsets = _extend_fieldsets(_BundleBaseFilterForm, "service_id")
 
 
-class CertificateListView(legacy_views.CertificateListView):
+class CertificateListView(inventory_views.CertificateListView):
     filterset = CertificateV1FilterSet
     filterset_form = CertificateV1FilterForm
 
 
-class PrivateKeyListView(legacy_views.PrivateKeyListView):
+class PrivateKeyListView(inventory_views.PrivateKeyListView):
     filterset = PrivateKeyV1FilterSet
     filterset_form = PrivateKeyV1FilterForm
 
 
-class CSRListView(legacy_views.CSRListView):
+class CSRListView(inventory_views.CSRListView):
     filterset = CSRV1FilterSet
     filterset_form = CSRV1FilterForm
 
 
-class BundleListView(legacy_views.BundleListView):
+class BundleListView(inventory_views.BundleListView):
     filterset = BundleV1FilterSet
     filterset_form = BundleV1FilterForm
 
@@ -280,6 +280,8 @@ class V1ObjectView(generic.ObjectView):
                 value = ", ".join(str(item) for item in items)
             elif hasattr(value, "_meta") and not object_allowed(request.user, value):
                 value = None
+            if isinstance(value, list):
+                value = ", ".join(map(str, value))
             rows.append((label, value))
         return {"detail_rows": rows}
 
@@ -381,9 +383,7 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         counts = dict.fromkeys(("healthy", "warning", "critical", "expired", "unknown"), 0)
         upcoming = []
         for cert in certificates.iterator() if preferences.vault_show_expiration else ():
-            state = expiry_state(cert)
-            if state["level"] == "healthy" and state["days"] <= preferences.expiration_warning_days:
-                state = {**state, "level": "warning", "label": "Warning"}
+            state = expiry_state(cert, warning_days=preferences.expiration_warning_days)
             counts[state["level"]] += 1
             if state["level"] in {"warning", "critical", "expired"} and len(upcoming) < preferences.vault_expiration_limit:
                 upcoming.append((cert, state))
@@ -556,15 +556,16 @@ class AlertRuleListView(EmptyListExportMixin, generic.ObjectListView):
 class AlertRuleView(V1ObjectView):
     queryset = AlertRule.objects.all()
     detail_fields = (
-        "name", "enabled", "finding_codes", "categories", "severities", "statuses",
+        "name", "enabled", "severities", "statuses",
         "object_types", "tag_names", "owner_ids",
         "cooldown_minutes", "repeat_minutes", "notify_on_recovery", "channels",
         "services", "groups", "owner", "description", "comments",
     )
 
     def get_extra_context(self, request, instance):
+        from .finding_catalog import trigger_summary
         context = super().get_extra_context(request, instance)
-        context["test_action_name"] = "alertrule_test"
+        context["detail_rows"].insert(2, ("Triggers", trigger_summary(instance)))
         return context
 
 
@@ -582,6 +583,11 @@ class AlertRuleBulkEditView(generic.BulkEditView):
     filterset = AlertRuleFilterSet
     table = AlertRuleTable
     form = AlertRuleBulkEditForm
+
+    def pre_save_operations(self, form, obj):
+        # An explicit selection replaces the entire trigger scope.
+        if "finding_codes" in form.changed_data and form.cleaned_data.get("finding_codes"):
+            obj.categories = []
 
 
 class AlertRuleBulkRenameView(generic.BulkRenameView):
@@ -619,9 +625,7 @@ class AlertChannelView(V1ObjectView):
             "mattermost": ("mattermost_url", "mattermost_channel_id", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions"),
         }
         self.detail_fields = common + destinations.get(instance.channel_type, ()) + ("owner", "description", "comments")
-        context = super().get_extra_context(request, instance)
-        context["test_action_name"] = "alertchannel_test"
-        return context
+        return super().get_extra_context(request, instance)
 
 
 class AlertChannelEditView(generic.ObjectEditView):

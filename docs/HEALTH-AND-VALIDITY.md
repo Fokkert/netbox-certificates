@@ -1,102 +1,17 @@
-# Health findings
+# Certificate health
 
-Use **SSL Certificates → General → Overview** to review urgent issues and upcoming expirations. Open **Administration → Logs → Health findings** for the full list and scan controls. Filter by severity and status, open a finding and inspect the affected record and evidence before deciding how to respond.
+**Overview** summarizes expiration and open findings. Use **Administration → Logs → Health findings** to run a scan, filter results and inspect evidence. Scheduled scans require a running NetBox RQ worker and an enabled schedule.
 
-HealthFinding stores certificate-management problems as persistent NetBox objects.
+## Expiration
 
-## Finding fields
+The scanner compares the current time with the certificate validity interval. Before the start date it reports **Certificate Not Yet Valid**. Within the warning window it reports **Expiring Certificate**. After the end date it reports **Expired Certificate**.
 
-- code
-- category
-- severity
-- status
-- affected object
-- optional related object
-- summary
-- details and evidence
-- stable fingerprint
-- first/last detection time
-- occurrence count
-- resolution time
-- owner, tags, custom fields, description, comments
+Configure the warning window under **Settings → Monitoring & expiration**. The default is 30 days. The per-certificate alert trigger determines when an expiration finding is eligible for delivery. An earlier per-certificate trigger can generate an informational finding before the warning window. Both the rule and the relevant notification preferences must permit delivery.
 
-Statuses:
+## Investigation
 
-```text
-Active
-Acknowledged
-Ignored
-Resolved
-```
+1. Open the affected record and compare its identity, issuer, validity and assignments with the expected deployment.
+2. Review the check evidence. For [service comparisons](SERVICES.md), verify the hostname, port and SNI. For revocation, inspect the method, response and timestamp.
+3. Acknowledge findings under investigation. Use Ignore for intentional exceptions. Correct the underlying issue and rescan to verify resolution.
 
-Severities:
-
-```text
-Info
-Warning
-Medium
-High
-Critical
-```
-
-## Certificate checks
-
-- expired
-- not yet valid
-- a 90-day expiration overview, extended when a certificate’s own alert trigger is already due
-- weak key parameters
-- weak signature algorithms
-- missing issuer
-- ambiguous issuer
-- issuer is not a CA
-- expired/not-yet-valid issuer
-- invalid issuer signature
-- unresolved root CA
-- invalid self-signed root
-- chain loops and excessive depth
-
-## Duplicate and key checks
-
-- duplicate Certificates
-- duplicate Private Keys
-- duplicate CSRs
-- duplicate Bundle identities
-- weak RSA or elliptic-curve keys
-- DSA private keys
-- orphaned private keys
-
-## Bundle checks
-
-Bundle primary artifacts are checked for completeness and matching public-key identity.
-
-## Service checks
-
-The engine validates Service hostname, SNI, and URL identities against Certificate SANs, evaluates key/CSR relationships, detects key reuse across Services, and reports suspicious non-wildcard certificate sharing.
-
-Wildcard DNS matching covers a single label. For example, `*.example.com` matches `www.example.com` but not `a.b.example.com`.
-
-## Configurable checks
-
-**Settings → Certificate health** supplies minimum RSA size, optional maximum validity, SAN requirements, wildcard allowance, and key reuse handling. Violations create `CERTIFICATE_SETTINGS_VIOLATION` findings in category `configuration`. Settings apply to Certificates and CSRs; required SAN excludes CAs. Legacy policy definitions/assignments are inactive. Baseline weak-crypto, key-reuse, chain, and relationship findings continue independently.
-
-## Execution
-
-The certificate health/alert job runs in the NetBox background worker. Health scans can also be triggered manually from the UI/API or with:
-
-```bash
-python manage.py refresh_certificate_health
-```
-
-Findings that are no longer detected are marked Resolved.
-
-Findings can be selected for bulk edit/delete. Empty finding exports display a warning. Changing a finding to acknowledged, ignored, or resolved requires the corresponding custom permission even through bulk edits or REST PATCH. Findings are created by scans; evidence is not editable.
-
-## Reading findings
-
-The Health table shows severity and status, summary and finding code, affected and related objects, details, evidence, and last detection time. Both object columns link directly to the referenced inventory records when the viewer can view those objects; missing or inaccessible objects show a dash. Detail pages use the same permission-aware links and labeled evidence. Filtering, pagination, scans, and selected-row actions retain their existing behavior.
-
-## Scheduling and relationship reconciliation
-
-Configure health scan and alert evaluation intervals separately in [Preferences](PREFERENCES.md). Both default to 15 minutes; scheduled scanning can be disabled while retaining manual scans. The upcoming-expiration warning window defaults to 90 days and is configurable without changing per-certificate alert timing.
-
-When chain monitoring is enabled, scans recalculate issuer links using signature verification and CA Basic Constraints. Stale automatic issuer links are deactivated; manual links are preserved. Renewal and supersession workflows are outside this plugin's scope.
+Use [certificate requirements](POLICIES.md) to configure local checks and [alert rules](ALERTS.md) to route specific findings.

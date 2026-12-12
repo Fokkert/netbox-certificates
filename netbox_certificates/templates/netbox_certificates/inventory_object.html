@@ -3,18 +3,6 @@
 {% load plugins %}
 
 {% block content %}
-{% if test_action_name %}
-<div class="mb-3">
-  {% if test_action_name == "alertchannel_test" %}
-    <form method="post" action="{% url 'plugins:netbox_certificates:alertchannel_test' pk=object.pk %}" class="d-inline">
-  {% else %}
-    <form method="post" action="{% url 'plugins:netbox_certificates:alertrule_test' pk=object.pk %}" class="d-inline">
-  {% endif %}
-      {% csrf_token %}
-      <button type="submit" class="btn btn-outline-warning"><i class="mdi mdi-send-check"></i> Test</button>
-    </form>
-</div>
-{% endif %}
 <div class="row">
   <div class="col col-md-8">
     <div class="card">

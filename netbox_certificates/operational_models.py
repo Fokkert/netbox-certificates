@@ -469,7 +469,7 @@ class AlertSettings(EventRulesMixin):
     health_scan_enabled = models.BooleanField(default=True)
     health_scan_interval_minutes = models.PositiveIntegerField(default=15)
     alert_interval_minutes = models.PositiveIntegerField(default=15)
-    expiration_warning_days = models.PositiveIntegerField(default=90)
+    expiration_warning_days = models.PositiveIntegerField(default=30)
     import_chain_default = models.BooleanField(default=True)
     preserve_archive_default = models.BooleanField(default=True)
     csr_rsa_bits = models.PositiveIntegerField(default=3072, choices=[(n, str(n)) for n in (2048, 3072, 4096, 8192)])

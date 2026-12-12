@@ -1,0 +1,6 @@
+{% extends "generic/object.html" %}
+{% load certificates %}
+{% block controls %}
+  {% parent_object_actions object as actions %}
+  {{ block.super }}
+{% endblock %}

@@ -138,8 +138,7 @@ def _filtered_query_data(filterset_class, request, forced_filters=None):
     Build query data solely from real FilterSet fields.
 
     NetBox list pages add presentation/query-state parameters (sorting, pagination,
-    columns, return URLS, etc.). Passing those raw parameters into the exporter was
-    the source of the 0.5.0 "Invalid export filters" failure.
+    columns and return URLs). Exclude these from export filters.
     """
     allowed = set(filterset_class.base_filters.keys()) | {"filter", "filter_id"}
     data = QueryDict("", mutable=True)

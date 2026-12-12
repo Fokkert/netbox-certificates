@@ -51,7 +51,7 @@ ARTIFACT_MODELS = {"certificate": Certificate, "privatekey": PrivateKey, "csr": 
 
 
 class ArtifactObjectChangeLogView(ObjectChangeLogView):
-    base_template = "generic/object.html"
+    base_template = "netbox_certificates/object_subpage.html"
 
 
 class CertificateStatusRefreshMixin:
@@ -136,8 +136,9 @@ class CertificateView(CertificateStatusRefreshMixin, LinkedObjectView):
         context = super().get_extra_context(request, instance)
         visible = _action_queryset(Certificate, request.user, "view")
         visible_bundles = _action_queryset(Bundle, request.user, "view")
+        from .preferences import get_preferences
         context.update({
-            "expiry": expiry_state(instance),
+            "expiry": expiry_state(instance, warning_days=get_preferences().expiration_warning_days),
             "chain_validation": _safe_chain_context(instance, request.user),
             "visible_parent": visible.filter(pk=instance.parent_certificate_id).first() if instance.parent_certificate_id else None,
             "visible_supersedes": visible.filter(pk=instance.supersedes_id).first() if instance.supersedes_id else None,

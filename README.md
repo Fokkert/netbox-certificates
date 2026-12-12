@@ -1,54 +1,112 @@
 # NetBox Certificates
 
-NetBox Certificates helps operators answer three questions about an SSL/TLS certificate. Where is it deployed? Who is responsible for it? When does it need attention?
+SSL/TLS certificate lifecycle management, deployment monitoring and expiration alerts for NetBox.
 
-The plugin adds **SSL Certificates** to NetBox. Start with a public certificate, associate it with a service, and run a health scan. You can track expiry and deployment without storing a private key.
+[Installation](#installation) · [Configuration](#configuration) · [Administration](#administration) · [API](docs/API.md) · [Security](SECURITY.md)
+
+## Compatibility matrix
+
+| Plugin | NetBox | Python | Validation |
+| --- | --- | --- | --- |
+| 2.5.0 | 4.7.6 | 3.12, 3.13 | Integration test matrix |
+| 2.5.0 | 4.5.9 through 4.7.5 | ≥3.12, subject to NetBox requirements | Within declared bounds, unverified |
+
+NetBox versions outside the declared range are unsupported. The plugin uses the NetBox database and RQ worker. See [compatibility](COMPATIBILITY.md) and [validation](VALIDATION.md).
 
 ## Features
 
-- Maintain an inventory of certificates, issuing authorities, signing requests, keys and bundles.
-- Generate CSRs from reusable templates and record requester contacts.
-- Compare live service certificates with the inventory and investigate unexpected changes.
-- Route findings to the teams responsible for renewal or remediation.
+- **Inventory** — X.509 certificates, certificate authorities, templates, CSRs, private keys, bundles and service assignments.
+- **Certificate operations** — material import and export, CSR generation, issuer relationships and key matching.
+- **Monitoring** — expiration, certificate requirements, revocation status and live TLS endpoint comparisons.
+- **Notifications** — rules for specific findings, scoped delivery and recovery notifications.
+
+Private key storage is optional for certificate inventory and monitoring.
 
 ## Installation
 
-The current test target is **NetBox 4.7.6**. Check [compatibility](COMPATIBILITY.md) and [validation](VALIDATION.md) before deployment. See the [installation and upgrade guide](UPGRADE.md) for configuration, verification and rollback.
+The following procedure assumes a systemd installation under `/opt/netbox` with the standard NetBox virtual environment. Run management commands as the NetBox service user unless elevated privileges are indicated. For an existing installation, use the [upgrade procedure](UPGRADE.md).
 
-For an existing 2.x installation, keep the same database and encryption key. Install the package in NetBox’s virtual environment and update its pin in `local_requirements.txt`.
+### 1. Install the package
 
-```sh
-/opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.4.0
+Add the following line to `/opt/netbox/local_requirements.txt` so NetBox includes the package when rebuilding the virtual environment.
+
+```text
+netbox-certificates==2.5.0
 ```
 
-The Python plugin name is `netbox_certificates`. The only required configuration value is `encryption_key`. Complete the [setup steps](UPGRADE.md) before starting NetBox. If your installation uses `netbox-certificates-plugin`, follow the [replacement guide](docs/REPLACEMENT.md) first. Both distributions use the same application name.
+```bash
+sudo /opt/netbox/venv/bin/python -m pip install netbox-certificates==2.5.0
+```
 
-## Services
+### 2. Create the encryption key
 
-1. Open **General → Import Objects** and upload a certificate or chain. Check the names, issuer and validity dates on the certificate record.
-2. Open **Inventory → Services**, add the endpoint and assign the expected certificate or bundle.
-3. For a live comparison, enable **Service checks** in **Administration → Settings** and **Check live certificate** on the service. Run a scan and inspect the result in **Administration → Logs**.
+For a new installation, generate one Fernet key and store it in a protected file outside the NetBox installation directory. The following command creates the file exclusively and fails if it exists. Substitute the actual service account if it differs from `netbox`.
 
-The comparison checks the certificate fingerprint. A match alone does not establish hostname validity or trust. See [Services](docs/SERVICES.md) for SNI, additional endpoints and troubleshooting.
+```bash
+sudo -u netbox /opt/netbox/venv/bin/python - <<'PY'
+import os
+from cryptography.fernet import Fernet
 
-## Health findings
+path = "/home/netbox/.netbox-certificates.key"
+with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as key:
+    key.write(Fernet.generate_key())
+PY
+```
 
-Use **Overview** to prioritize upcoming expirations and open findings. Open **Logs → Health findings** to investigate evidence, run a scan or change a finding’s status. Set organization-wide defaults in **Settings**. After saving an object, use its **Monitoring** and **Notifications** tabs to customize which checks run and which findings can trigger alerts.
+Back up the key separately from the database. All NetBox web processes, workers and management commands must have access to the same key. For a distributed installation, provision the same secret on every node.
 
-To send alerts, [configure a destination and test delivery](docs/ALERTS.md), then attach the channel to a rule. Keep the NetBox RQ worker running for scheduled checks and notifications.
+### 3. Configure NetBox
+
+In `/opt/netbox/netbox/netbox/configuration.py`, add the following entries after the existing `PLUGINS` and `PLUGINS_CONFIG` definitions. If the definitions are absent, initialize them with `PLUGINS = []` and `PLUGINS_CONFIG = {}` first. Preserve all other plugins.
+
+```python
+from pathlib import Path
+
+PLUGINS += ["netbox_certificates"]
+PLUGINS_CONFIG["netbox_certificates"] = {
+    "encryption_key": Path("/home/netbox/.netbox-certificates.key").read_text().strip(),
+}
+```
+
+### 4. Apply migrations and start the services
+
+Run each command after the preceding command succeeds. The static file collection step requires access to the NetBox static source and destination directories.
+
+```bash
+/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate --no-input
+sudo /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input
+/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
+sudo systemctl restart netbox netbox-rq
+sudo systemctl is-active netbox netbox-rq
+```
+
+Verify that both services report `active` and **SSL Certificates** appears in the NetBox navigation for an authorized user. The plugin runs within NetBox and its worker.
+
+## Configuration
+
+`encryption_key` is the only plugin configuration parameter. Operational settings are managed under **SSL Certificates → Administration → Settings**.
+
+| Settings page | Scope |
+| --- | --- |
+| Overview, imports & CSRs | Overview display, import defaults and CSR key size |
+| Monitoring & expiration | Health checks, service comparisons, certificate requirements and the 30-day default warning window |
+| Revocation checks | CRL and OCSP methods, scope and interval |
+| Notifications & schedules | Delivery, default rule, scan frequency and record retention |
+
+## Administration
+
+Import certificate material under **General → Import Objects**. Assign certificates or bundles to services to establish deployment coverage. Configure a channel, verify delivery to a controlled destination and select the relevant findings on an alert rule. A test can send real notifications.
+
+| Reference | Documentation |
+| --- | --- |
+| Inventory | [Data model](docs/MODELS.md) · [Services](docs/SERVICES.md) · [Bulk operations](docs/BULK_OPERATIONS.md) |
+| Data transfer | [Imports](docs/IMPORTS.md) · [Exports](docs/EXPORTS.md) · [Backup and restore](docs/BACKUPS.md) |
+| Monitoring | [Settings](docs/PREFERENCES.md) · [Health findings](docs/HEALTH-AND-VALIDITY.md) · [Alert rules](docs/ALERTS.md) |
+| Access and integration | [Permissions](docs/PERMISSIONS.md) · [REST and GraphQL](docs/API.md) · [Contributing](CONTRIBUTING.md) |
 
 ## Security
 
-Private keys and delivery credentials are encrypted with Fernet. Keep a recoverable copy of the encryption key separate from the database backup. Limit who can import material, export keys and configure outbound connections. See [security guidance](SECURITY.md) and [permissions](docs/PERMISSIONS.md).
-
-## Documentation
-
-| Task | Guide |
-| --- | --- |
-| Understand records and relationships | [Inventory](docs/MODELS.md) · [Services](docs/SERVICES.md) |
-| Move data | [Imports](docs/IMPORTS.md) · [Exports](docs/EXPORTS.md) · [Backups](docs/BACKUPS.md) |
-| Operate the plugin | [Settings](docs/PREFERENCES.md) · [Health](docs/HEALTH-AND-VALIDITY.md) · [Alerts](docs/ALERTS.md) |
-| Integrate or contribute | [API](docs/API.md) · [Contributing](CONTRIBUTING.md) · [Releases](CHANGELOG.md) |
+Restrict private key use, material downloads and outbound connections to authorized operators. The plugin encrypts private key material and delivery secrets using Fernet. Loss of the encryption key prevents decryption. Review the [security guidance](SECURITY.md) before enabling these operations.
 
 ## AI Disclosure
 

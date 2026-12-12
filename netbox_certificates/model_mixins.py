@@ -27,7 +27,7 @@ class PrimaryModel(NetBoxPrimaryModel):
     """Keep the plugin's owner relationship stable across supported NetBox versions."""
     owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
                               related_name="+", blank=True, null=True)
-    # Avoid Tag.<model>_set collisions with identically named legacy models.
+    # Avoid Tag.<model>_set collisions with other models.
     tags = isolated_tags()
 
     class Meta:

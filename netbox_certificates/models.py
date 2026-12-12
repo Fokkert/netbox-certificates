@@ -52,7 +52,7 @@ class ArtifactGroup(PrimaryModel):
         return reverse("plugins:netbox_certificates:artifactgroup", args=[self.pk])
 
     def ancestor_ids(self):
-        """Return ancestor primary keys, protecting against malformed legacy loops."""
+        """Return ancestor primary keys, protecting against cycles."""
         result = []
         current = self.parent
         visited = set()
@@ -163,9 +163,9 @@ class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel
         "self", on_delete=models.SET_NULL, blank=True, null=True, related_name="superseded_by", editable=False
     )
     trigger_unit = models.CharField(
-        max_length=16, choices=AlertTriggerUnitChoices, blank=True, default="month", verbose_name="Trigger Unit"
+        max_length=16, choices=AlertTriggerUnitChoices, blank=True, default="day", verbose_name="Trigger Unit"
     )
-    alert_trigger = models.PositiveIntegerField(blank=True, null=True, default=1, verbose_name="Alert Trigger")
+    alert_trigger = models.PositiveIntegerField(blank=True, null=True, default=30, verbose_name="Alert Trigger")
     groups = models.ManyToManyField(ArtifactGroup, blank=True, related_name="certificates")
 
     class Meta:
@@ -361,7 +361,7 @@ def cleanup_empty_bundles_after_member_delete(sender, instance, **kwargs):
 
 from .activity import PrivateKeyAccessRecord, ServiceCheckRecord, RevocationCheckRecord
 
-# Public 1.0 management models. Imported after the established cryptographic
+# Public management models. Imported after the established cryptographic
 # model classes to preserve their implementation and avoid circular initialization.
 from .operational_models import (
     AlertChannel,

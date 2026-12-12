@@ -21,7 +21,7 @@ SECRET_FIELDS = {"smtp_password", "webhook_url", "webhook_headers"}
 class AlertSettingsSerializer(serializers.Serializer):
     def get_fields(self):
         fields = {}
-        for name, field in AlertSettingsForm().fields.items():
+        for name, field in AlertSettingsForm(policy_fields=True).fields.items():
             options = {"required": False, "label": field.label, "help_text": field.help_text,
                        "write_only": name in SECRET_FIELDS or name in {"clear_smtp_password", "clear_webhook_headers"}}
             if isinstance(field, forms.BooleanField):
@@ -47,7 +47,7 @@ class AlertSettingsSerializer(serializers.Serializer):
 
     @staticmethod
     def values(config):
-        form = AlertSettingsForm(config=config)
+        form = AlertSettingsForm(config=config, policy_fields=True)
         return {name: form.initial.get(name, field.initial if field.initial is not None else
                                      False if isinstance(field, forms.BooleanField) else
                                      [] if isinstance(field, forms.MultipleChoiceField) or name == "recipients" else
@@ -67,7 +67,7 @@ class AlertSettingsSerializer(serializers.Serializer):
         data = {**self.values(config), **attrs}
         if "repeat_minutes" in attrs and "repeat_days" not in attrs:
             data["repeat_days"] = None
-        self.form = AlertSettingsForm(data, config=config, test_method=self.context.get("test_method"))
+        self.form = AlertSettingsForm(data, config=config, policy_fields=True, test_method=self.context.get("test_method"))
         if not self.form.is_valid():
             raise serializers.ValidationError(dict(self.form.errors))
         return attrs

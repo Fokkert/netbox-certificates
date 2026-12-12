@@ -212,6 +212,19 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
 
 
 class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
+    def validate(self, attrs):
+        from ..finding_catalog import FINDING_CODES, FINDING_CATEGORIES, CONDITIONS
+        codes = attrs.get("finding_codes", getattr(self.instance, "finding_codes", []))
+        categories = attrs.get("categories", getattr(self.instance, "categories", []))
+        for key, values, choices in (("finding_codes", codes, FINDING_CODES), ("categories", categories, FINDING_CATEGORIES)):
+            if not isinstance(values, list) or any(value not in choices for value in values):
+                raise serializers.ValidationError({key: "Select supported alert conditions."})
+        if not codes and (self.instance is None or "finding_codes" in attrs):
+            raise serializers.ValidationError({"finding_codes": "Select at least one alert condition."})
+        if categories and any(not any(code in CONDITIONS[group] for group in categories) for code in codes):
+            raise serializers.ValidationError({"categories": "The selected categories exclude a requested condition."})
+        return super().validate(attrs)
+
     class Meta:
         model = AlertRule
         fields = (
@@ -235,4 +248,4 @@ class AlertEventSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
             "comments", "tags", "custom_fields", "created", "last_updated",
         )
         brief_fields = ("id", "url", "display_url", "display", "status", "rule", "channel", "finding", "created")
-        read_only_fields = ("rule", "channel", "finding", "status", "delivered_at", "error", "payload_summary")
+        read_only_fields = ("rule", "channel", "finding", "status", "delivered_at", "error", "payload_summary", "attempt_count", "last_attempted_at")
