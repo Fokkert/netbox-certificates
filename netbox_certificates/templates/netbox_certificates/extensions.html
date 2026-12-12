@@ -1,0 +1,29 @@
+{% extends 'generic/object.html' %}
+{% block content %}
+  {% if is_key %}
+    <section class="card mb-4">
+      <h2 class="card-header">Matching public key</h2>
+      <div class="card-body">
+        <p>Extensions belong to certificates and CSRs. The records below share this key’s public fingerprint.</p>
+        <div class="text-secondary">Public key SHA256</div>
+        <code class="text-break">{{ object.public_key_fingerprint|default:"Unavailable" }}</code>
+      </div>
+    </section>
+  {% endif %}
+  {% for source, cards in sources %}
+    {% if is_key %}
+      <h2 class="mt-4"><a href="{{ source.get_absolute_url }}">{{ source }}</a>
+        <small class="text-secondary">{% if source.serial_number %}Certificate{% else %}CSR{% endif %} #{{ source.pk }}</small>
+      </h2>
+    {% endif %}
+    <div class="row g-3">
+      {% for extension in cards %}
+        {% include 'netbox_certificates/inc/artifact_extensions.html' %}
+      {% empty %}
+        <p class="text-secondary">No X.509 extensions were recorded for this object.</p>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <p class="text-secondary">No matching certificates or CSRs are visible.</p>
+  {% endfor %}
+{% endblock %}

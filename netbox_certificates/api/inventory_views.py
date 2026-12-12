@@ -190,7 +190,8 @@ class AlertChannelViewSet(MetadataExportMixin, NetBoxModelViewSet):
         try:
             sample = send_test_channel(channel)
         except Exception as exc:
-            return Response({"detail": f"Test failed ({type(exc).__name__}). Check destination, credentials, and TLS settings."}, status=400)
+            from netbox_certificates.services.delivery_errors import diagnostic
+            return Response({"detail": diagnostic(exc)}, status=400)
         return Response({"detail": f"Test {channel.channel_type} sent successfully.", "sample": sample})
 
 

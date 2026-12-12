@@ -3,7 +3,6 @@ from .network import request as network_request
 import json
 from datetime import timedelta
 
-from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from ..constants import WEBHOOK_METHODS
 from .email_templates import render_notification
@@ -17,6 +16,7 @@ from ..operational_choices import (
 )
 from ..operational_models import AlertEvent, AlertRule, HealthFinding
 from .expiry import certificate_alert_due
+from .delivery_errors import DeliveryConfigurationError, smtp_context
 
 
 def _matches(rule, finding):
@@ -151,12 +151,23 @@ def _email_connection(channel):
     from .encryption import decrypt_text
     password = decrypt_text(channel.smtp_password_encrypted, default="")
     from .smtp import ConfigurableTLSBackend
+    if not channel.smtp_host:
+        raise DeliveryConfigurationError("Set the SMTP hostname before sending a test.")
+    if not channel.from_email:
+        raise DeliveryConfigurationError("Set the SMTP sender address before sending a test.")
+    if not channel.recipients:
+        raise DeliveryConfigurationError("Add at least one recipient before sending a test.")
+    if bool(channel.smtp_username) != bool(password):
+        raise DeliveryConfigurationError("Set both SMTP username and password, or clear both for an anonymous relay.")
+    # Django 6.1 uses MAILERS in NetBox 4.7. An explicit alias prevents fallback
+    # to legacy EMAIL_* settings, including EMAIL_SSL_KEYFILE, during construction.
     return ConfigurableTLSBackend(
+        alias="netbox_certificates",
         verify_tls=channel.smtp_verify_tls,
         host=channel.smtp_host,
         port=channel.smtp_port,
-        username=channel.smtp_username or None,
-        password=password or None,
+        username=channel.smtp_username or "",
+        password=password or "",
         use_tls=channel.smtp_use_tls,
         use_ssl=channel.smtp_use_ssl,
         fail_silently=False,
@@ -170,14 +181,22 @@ def _send_email(channel, subject, payload):
     message = EmailMultiAlternatives(
         subject=subject,
         body=body,
-        from_email=channel.from_email or getattr(settings, "DEFAULT_FROM_EMAIL", None),
+        from_email=channel.from_email,
         to=list(channel.recipients),
-        connection=connection,
     )
     message.attach_alternative(html, "text/html")
-    sent = message.send(fail_silently=False)
+    try:
+        sent = connection.send_messages([message])
+    except Exception as exc:
+        # Keep the stage and sanitized transport context for test and scheduled deliveries.
+        exc.smtp_context = smtp_context(channel)
+        try:
+            connection.close()
+        except OSError:
+            pass  # Preserve the original failure if the server has already disconnected.
+        raise
     if not sent:
-        raise RuntimeError("SMTP did not accept the alert message.")
+        raise DeliveryConfigurationError("SMTP accepted no messages. Check the recipient list.")
     return sent
 
 
@@ -196,9 +215,9 @@ def _send_webhook(channel, payload):
 
 
 def _send_test_channel(channel):
-    if not monitoring_switches().get("notifications_enabled", True):
-        raise ValueError("Notifications are disabled.")
     """Send a neutral test message without requiring or modifying a HealthFinding."""
+    if not monitoring_switches().get("notifications_enabled", True):
+        raise DeliveryConfigurationError("Notifications are disabled in SSL Certificates settings.")
     payload = {
         "type": "netbox-certificates-alert-test",
         "plugin_version": __version__,
@@ -264,7 +283,7 @@ def _failed_event_blocked(rule, channel, finding):
     if last is None:
         return False
     # A configuration/TLS/policy failure must be corrected before an automatic retry.
-    if last.error.split(":", 1)[0] in {"ValueError", "ValidationError", "DestinationDenied", "SSLError", "SMTPAuthenticationError"}:
+    if last.error.split(":", 1)[0] in {"ValueError", "ValidationError", "DestinationDenied", "SSLError", "SSLCertVerificationError", "SMTPAuthenticationError", "DeliveryConfigurationError", "PrivateKeyEncryptionError"}:
         return True
     if failures.count() >= 3:
         return True

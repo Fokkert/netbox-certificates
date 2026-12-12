@@ -1,126 +1,49 @@
-# Alerts
+# Alert delivery
 
-Alerting is based on Health Findings instead of an expiration-only worker.
+A health scan creates or updates findings. An alert rule selects findings and sends them through one or more channels. A channel describes a single destination. Several rules can share it.
 
-## Settings page
+## Send a first test
 
-Open Alerts Configuration as a superuser. Select problem categories and severities, cooldown, repeats, and recovery notifications. Configure email and/or webhook delivery. **Save and send test email** and **Save and send test webhook** are available even before alerts are enabled. They save the form, validate the selected destination, send a sample, and display success or a sanitized connection/delivery error. Testing does not enable a disabled delivery method. SMTP supports STARTTLS, implicit TLS, or no TLS. SMTP and webhook certificate verification are enabled by default and independently configurable.
+1. Under **SSL Certificates → Administration → Settings → Notifications**, enable notifications. Review existing enabled rules before turning on delivery.
+2. Open **Administration → Alert Channels** and create a channel. Start with a destination you control. You can leave the channel disabled for scheduled use while testing it.
+3. Save the channel, open it and select **Test**. This sends a real sample to the configured destination without requiring a finding.
+4. Open **Administration → Logs → Alert deliveries & key access**. Check the latest entry for the channel. A delivered status means the destination accepted the request. For email, also confirm receipt in the expected mailbox.
+5. Enable the working channel and create an **Alert Rule**. Choose the findings and scope, select the channel and enable the rule. A rule test evaluates matching findings and bypasses cooldown, so it can send several real notifications.
 
-A zero repeat interval means once per occurrence. Recovery notifications are separate and sent once; recurrence starts a new occurrence. Evaluation frequency is configured in Preferences (15 minutes by default), independently of health scan frequency. A five-minute system job checks when each operation is due. Repeat and cooldown settings remain here.
+For a single default rule, administrators can use **Settings → Notifications → Email & webhook delivery**. The test buttons there save changes before sending. Review additional rules if recipients receive duplicates.
 
-Existing rules and channels are preserved. The page reports additional enabled rules; review those to avoid duplicate notifications. The enable switch controls the settings-page rule.
+## Choose a destination
 
-## Objects
+| Channel | Required information | What to verify |
+| --- | --- | --- |
+| Email | SMTP host, port, TLS mode, sender and recipients | Use the hostname on the server certificate. Supply both username and password for authenticated SMTP. Leave both empty for an anonymous relay. |
+| Webhook | HTTP endpoint, method and any required headers | Confirm which method the receiver accepts, and check its access policy and HTTP status. |
+| Mattermost | Server URL, channel ID and access token | Confirm the token can post in the selected channel and that NetBox trusts the server certificate. |
 
-### AlertChannel
+Use the TLS mode required by the mail administrator. STARTTLS upgrades an SMTP connection, commonly on port 587. Implicit TLS starts the handshake immediately, commonly on port 465. Keep certificate verification enabled. A private CA must be trusted by both the web process and the worker.
 
-A destination/transport.
+## Interpret failed deliveries
 
-Supported types:
+The error column identifies the failed operation and any available operating system, TLS or SMTP status. The plugin omits raw server replies, which can include addresses and credentials.
 
-- SMTP email
-- webhook
+| Result | Next check |
+| --- | --- |
+| DNS lookup or `EAI_NONAME` | Resolve the configured hostname from the NetBox web and worker environments. |
+| `ECONNREFUSED` | Confirm the server is listening on that port and accepts connections from NetBox. |
+| Timeout or unreachable network | Check routes and firewall policy from the process that attempted delivery. |
+| STARTTLS unavailable or TLS handshake failure | Confirm the port and mode match. For an X.509 error, check the hostname, validity and issuing chain. |
+| SMTP 535 during authentication | Verify the account, saved password and permission to use SMTP authentication. |
+| SMTP 550 or 554 | Check the reported stage. The relay may restrict sender addresses, recipients or message submission. |
 
-Email channels configure SMTP host/port/username, TLS/SSL, sender and recipients. SMTP passwords are encrypted at rest.
+## If the test works but scheduled alerts are missing
 
-Webhook URLs and headers are encrypted at rest.
+- Confirm the RQ worker is running and inspect **Settings → Schedules & history**. Scanning and alert evaluation run on separate intervals.
+- Find the underlying issue in **Logs → Health findings**. Check its status, severity and scope against the rule. For expiration alerts, also check the certificate’s trigger interval.
+- On the affected object, check the effective values on **Monitoring** and **Notifications**. A disabled master switch overrides local preferences.
+- Confirm the rule and channel are enabled. A zero repeat interval sends once per occurrence. Cooldown limits repeated notifications. Recovery requires the rule’s recovery option.
 
-### AlertRule
+Scheduled deliveries can retry transient failures. A mail server may accept a message even when the connection drops before acknowledgement. Check the relay log before manually resending.
 
-A rule scopes which findings are delivered and to which channels.
+## Integrations
 
-Every scope is optional. Available controls include:
-
-- finding code;
-- category;
-- severity;
-- finding status;
-- object type;
-- tag;
-- owner;
-- Service;
-- Group;
-- cooldown;
-- repeat interval;
-- notification on recovery.
-
-A rule can use multiple channels.
-
-### AlertEvent
-
-Records delivery attempts and their result.
-
-## Per-certificate expiration timing
-
-Set **Alert Trigger = 1** and **Trigger Unit = Month** for a one-calendar-month lead time. New certificates default to this pair. Both timing columns can be selected in the certificate table configuration.
-
-For an alert 120 days before expiry, set that certificate's trigger to `120` and unit to `day`. For seven days, use `7` and `day`. Clear both fields to disable expiration and expired-certificate alerts for that certificate; other health problems can still alert. One month uses calendar arithmetic with month-end clamping, not a fixed 30-day approximation.
-
-Health continues to show the normal 90-day expiration overview and creates earlier findings when a certificate's own trigger is due. Delivery checks the current certificate fields at the exact timestamp, independently of the rule's category/severity filters and repeat timing.
-
-## Security
-
-SMTP passwords, webhook URLs and webhook headers are never emitted in ordinary serializers, GraphQL or metadata archives.
-
-Changing the plugin Fernet key without migrating encrypted data will make existing stored secrets/private keys undecryptable.
-
-## Testing
-
-AlertChannel and AlertRule expose permission-protected `test` actions in UI/API.
-
-A channel test sends a neutral test payload with the current plugin version.
-
-A rule test runs the configured rule against matching findings while bypassing the normal cooldown for that explicit test action.
-
-## Background processing
-
-The scheduled system job:
-
-1. refreshes established certificate validity/status fields;
-2. refreshes Health Findings;
-3. evaluates and dispatches Alert Rules.
-
-## Certificate checks
-
-The settings page also defines the five global certificate requirements described in [Certificate requirements](POLICIES.md). These settings affect Health findings, independently of whether notification delivery is enabled. Expiration timing remains per certificate; no global expiration threshold is added.
-
-Invalid email addresses, SMTP hostnames and ports, webhook URLs/headers, and timing values are rejected even for disabled destinations. Clear webhook headers by submitting `{}`; leave the field blank to retain stored headers. Test buttons use the same validation before saving and sending the sample.
-
-## Email appearance
-
-Every email uses a navy header with a teal accent, a tinted summary, and alternating detail rows. Critical/expired findings use red accents, warnings/expiring reports use amber, resolved findings use green, and informational/test notifications use blue. Labels remain visible so color is not the only status indicator. HTML content remains escaped and every message includes a plain-text alternative.
-
-## HTML emails and webhook methods
-
-All email notifications use the shared `notification_email.html` template: a neutral, 640px-wide card with summary, object/rule/status, details, evidence, generation time, and the current plugin version. Test messages, recoveries, and legacy expiration reports use the same design. HTML escapes object names and other supplied content. Messages are multipart with a readable plain-text fallback.
-
-Choose **Webhook HTTP method** in Alerts Configuration or the Alert Channel editor. Supported methods are POST (default), GET, PUT, PATCH, DELETE, HEAD, and OPTIONS. POST/PUT/PATCH/DELETE send the notification as a JSON request body. GET/HEAD/OPTIONS send the JSON-encoded notification in a single `payload` query parameter. Custom headers, TLS verification settings, the 15-second timeout, and redirect rejection apply to every method. The sample test uses the saved method, including when normal delivery is disabled.
-
-## Live Service certificates
-
-Under **When and what to send**, enable **Check live Service certificates for mismatches**. Also enable Check live certificate on each Service and select the Service alert category if notifications are wanted. The global off switch prevents all endpoint connections. Schedules remain in Preferences.
-
-The **Weak or reused keys and outdated signatures** category is no longer offered by this page. Local health findings and separate advanced rules remain available. Explicit certificate requirements (including minimum RSA size) still report under the configuration category.
-
-## Delivery controls and operational events
-
-Channels allow 1-3 delivery attempts with bounded exponential backoff. Only temporary
-HTTP/network/SMTP failures are retried; authorization, TLS-verification and blocked
-destinations are permanent failures. PostgreSQL locks prevent concurrent dispatches
-for the same rule/channel/finding. Transport delivery remains at-least-once: a process
-crash after remote acceptance but before the database commit can cause a repeat.
-
-Mattermost uses the REST post API and `props.attachments`; its token is encrypted and
-write-only. No NetBox URL configuration is required. Notifications sent within a web
-request can include its absolute object URL; scheduled messages omit that link.
-All monitoring and delivery controls are managed in SSL Certificates > Settings.
-
-Alert-rule scopes use selectable values. Recipients, URLs and HTTP headers use
-individual entry rows. Monitoring overrides use global-default/enabled/disabled
-choices. The REST API retains its existing structured JSON formats.
-Email and Mattermost receive concise event fields, without raw evidence dumps.
-
-Native Event Rules can consume registered certificate operational events using
-built-in host actions. NetBox 4.7 also exposes the Certificate notification channel
-action through its plugin-action registry; older supported hosts lack that registry.
-Queued event payloads exclude submitted forms, files and secrets.
+NetBox Event Rules can consume certificate events. On NetBox 4.7 the certificate notification action can send through a configured channel. Scheduled messages omit absolute NetBox links when there is no web request. See the [API guide](API.md) for programmatic configuration.

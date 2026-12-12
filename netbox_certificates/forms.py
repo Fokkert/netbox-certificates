@@ -37,13 +37,13 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     import_chain = forms.BooleanField(required=False, initial=False, label="Import certificate chain")
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("authority", "lifecycle", name="Classification"), FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
+    fieldsets = (FieldSet("authority", "lifecycle", name="Classification"), FieldSet("requested_contact", "requested_contact_group", name="Requester"),
         FieldSet("name", "alert_trigger", "trigger_unit", "groups", "description", "tags", name="Certificate"),
         FieldSet("material", "import_chain", name="Certificate Material"),
     )
     class Meta:
         model = Certificate
-        fields = ("authority", "lifecycle", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "name", "material", "alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags")
+        fields = ("authority", "lifecycle", "requested_contact", "requested_contact_group", "name", "material", "alert_trigger", "trigger_unit", "owner", "groups", "description", "comments", "tags")
     def __init__(self, *args, user=None, **kwargs):
         self.user = user
         super().__init__(*args, **kwargs)
@@ -117,10 +117,10 @@ class CSRForm(AcronymFormMixin, PrimaryModelForm):
     requested_contact_group = DynamicModelChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="CSR"), FieldSet("material", name="CSR Material"))
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("name", "groups", "description", "tags", name="CSR"), FieldSet("material", name="CSR Material"))
     class Meta:
         model = CSR
-        fields = ("requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "name", "material", "owner", "groups", "description", "comments", "tags")
+        fields = ("requested_contact", "requested_contact_group", "name", "material", "owner", "groups", "description", "comments", "tags")
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
@@ -164,10 +164,10 @@ class PrivateKeyForm(AcronymFormMixin, PrimaryModelForm):
     key_material = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 18, "autocomplete": "off"}))
     input_password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}))
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
-    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"), FieldSet("name", "groups", "description", "tags", name="Private Key"), FieldSet("key_material", "input_password", name="Key Material"))
+    fieldsets = (FieldSet("requested_contact", "requested_contact_group", name="Requester"), FieldSet("name", "groups", "description", "tags", name="Private Key"), FieldSet("key_material", "input_password", name="Key Material"))
     class Meta:
         model = PrivateKey
-        fields = ("requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "name", "owner", "groups", "description", "comments", "tags")
+        fields = ("requested_contact", "requested_contact_group", "name", "owner", "groups", "description", "comments", "tags")
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:

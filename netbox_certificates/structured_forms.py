@@ -184,7 +184,6 @@ def configure_fields(form):
             if fieldset.items:
                 fieldsets.append(fieldset)
         form.fieldsets = tuple(fieldsets)
-    from .services.monitoring_settings import CHECKS
     from .operational_choices import FindingSeverityChoices, FindingStatusChoices
     from .labels import display_label
     for name, original in list(form.fields.items()):
@@ -193,10 +192,7 @@ def configure_fields(form):
             continue
         options = dict(required=original.required, label=original.label, initial=original.initial)
         replacement = None
-        if name in {"monitoring_overrides", "notification_overrides"}:
-            fields = {key: forms.ChoiceField(required=False, choices=[("inherit", "Use global default"), ("enabled", "Enabled"), ("disabled", "Disabled")]) for key in sorted(CHECKS)}
-            replacement = SettingsField(fields, **options)
-        elif name == "defaults":
+        if name == "defaults":
             from .forms import CSRGenerateForm
             from .services.csr_templates import ALLOWED
             fields = {key: copy.deepcopy(CSRGenerateForm.base_fields[key]) for key in CSRGenerateForm.base_fields if key in ALLOWED}

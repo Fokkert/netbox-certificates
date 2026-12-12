@@ -117,14 +117,14 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
         FieldSet("protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name", "certificate_check_enabled", "check_additional_urls", name="Endpoints"),
         FieldSet("external_reference", "contact", "enabled", name="Management"),
         FieldSet("requested_contact", "requested_contact_group", name="Requester"),
-        FieldSet("monitoring_overrides", "notification_overrides", name="Monitoring & Alerts"),
+
         FieldSet("groups", "certificates", "private_keys", "csrs", "bundles", name="Relationships"),
         FieldSet("owner", "description", "comments", "tags", name="NetBox"),
     )
 
     class Meta:
         model = Service
-        fields = ("requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
+        fields = ("requested_contact", "requested_contact_group",
             "name", "status", "service_type", "other_type", "deployment", "environment",
             "protocol", "primary_url", "additional_urls", "hostname", "port", "sni_name",
             "criticality", "external_reference", "contact", "enabled", "certificate_check_enabled", "check_additional_urls",

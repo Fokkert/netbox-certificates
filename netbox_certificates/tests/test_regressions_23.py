@@ -46,7 +46,7 @@ class UserReportedRegressionTests(TestCase):
             self.assertContains(response,'NetBox ID')
             self.assertNotContains(response,'Advanced Extensions')
             old=self.client.get(self.url(model._meta.model_name+'_advanced',pk=obj.pk))
-            self.assertRedirects(old,obj.get_absolute_url())
+            self.assertRedirects(old, self.url(model._meta.model_name+'_extensions', pk=obj.pk))
         obj=PrivateKey.objects.first()
         response=self.client.get(obj.get_absolute_url())
         self.assertNotContains(response,'BEGIN PRIVATE KEY')

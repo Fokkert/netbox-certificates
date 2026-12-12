@@ -15,14 +15,12 @@ class UIRevisionTests(TestCase):
         for name in ("finding_codes", "categories", "severities", "statuses", "object_types", "tag_names", "owner_ids"):
             self.assertIsInstance(rule.fields[name], forms.MultipleChoiceField)
         self.assertIsInstance(AlertChannelForm().fields["recipients"], EntriesField)
-        self.assertIsInstance(ServiceForm().fields["monitoring_overrides"], SettingsField)
+        self.assertNotIn("monitoring_overrides", ServiceForm().fields)
+        self.assertNotIn("notification_overrides", ServiceForm().fields)
         self.assertIsInstance(CertificateAuthorityForm().fields["crl_urls"], EntriesField)
         self.assertIsInstance(CertificateTemplateForm().fields["defaults"], SettingsField)
 
     def test_structured_values_round_trip_and_validate(self):
-        field = ServiceForm().fields["monitoring_overrides"]
-        values = field.widget.decompress({"crl": "enabled", "ocsp": "disabled"})
-        self.assertEqual(field.clean(values), {"crl": "enabled", "ocsp": "disabled"})
         recipients = AlertChannelForm().fields["recipients"]
         self.assertEqual(recipients.clean(["a@example.test", ""]), ["a@example.test"])
         with self.assertRaises(forms.ValidationError):

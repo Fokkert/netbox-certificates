@@ -144,7 +144,6 @@ class CertificateView(CertificateStatusRefreshMixin, LinkedObjectView):
             "renewed_by": visible.filter(supersedes=instance).order_by("valid_from"),
             "issued_certificates": visible.filter(parent_certificate=instance).order_by("name") if instance.is_ca else visible.none(),
             "related_bundles": visible_bundles.filter(Q(certificate=instance) | Q(chain_certificates=instance)).distinct().order_by("name"),
-            "can_download": _object_allowed(request.user, instance, "download"),
         })
         return context
 
@@ -188,7 +187,6 @@ class PrivateKeyView(LinkedObjectView):
     queryset = PrivateKey.objects.select_related("owner").prefetch_related("groups")
     def get_extra_context(self, request, instance):
         context = super().get_extra_context(request, instance)
-        context["can_download"] = request.user.is_superuser and _object_allowed(request.user, instance, "download")
         context["related_bundles"] = _action_queryset(Bundle, request.user, "view").filter(private_key=instance).order_by("name")
         return context
 
@@ -232,7 +230,6 @@ class CSRView(LinkedObjectView):
     queryset = CSR.objects.select_related("owner").prefetch_related("groups")
     def get_extra_context(self, request, instance):
         context = super().get_extra_context(request, instance)
-        context["can_download"] = _object_allowed(request.user, instance, "download")
         context["related_bundles"] = _action_queryset(Bundle, request.user, "view").filter(csr=instance).order_by("name")
         return context
 
@@ -281,8 +278,6 @@ class BundleView(LinkedObjectView):
             "visible_private_key": instance.private_key if instance.private_key and _object_allowed(request.user, instance.private_key) else None,
             "visible_csr": instance.csr if instance.csr and _object_allowed(request.user, instance.csr) else None,
             "visible_chain": [c for c in instance.chain_certificates.all() if _object_allowed(request.user, c)],
-            "can_export": _object_allowed(request.user, instance, "export"),
-            "can_export_pfx": _object_allowed(request.user, instance, "export_pfx"),
         })
         if context["visible_certificate"]:
             context["chain_validation"] = _safe_chain_context(instance.certificate, request.user)

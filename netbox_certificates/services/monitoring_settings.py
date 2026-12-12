@@ -26,9 +26,10 @@ def effective(*, master=True, default=False, override="inherit"):
     return bool(master and (default if override == "inherit" else override == "enabled"))
 
 
-def enabled(obj, check, *, notifications=False):
+def enabled(obj, check, *, notifications=False, settings=None):
     from ..operational_models import AlertSettings
-    settings = _settings.get()
+    if settings is None:
+        settings = _settings.get()
     if settings is None:
         settings = AlertSettings.objects.filter(pk=1).first()
     defaults = getattr(settings, "monitoring_defaults", {}) or {}

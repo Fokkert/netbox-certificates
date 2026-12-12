@@ -211,7 +211,7 @@ Both sample and live webhooks use the selected method. GET/HEAD/OPTIONS carry JS
 
 ## Live Service checks and scoped restores
 
-Service create/update, detail, filtering, and export support `certificate_check_enabled` (boolean, default false). Alerts Configuration (`alert-settings/`) supports `service_checks_enabled` (boolean, default false; superuser only). Both must be enabled for network checks. Existing Service change permissions apply.
+Service create/update, detail, filtering, and export support `certificate_check_enabled` (boolean, default false). The `alert-settings/` endpoint supports `service_checks_enabled` (boolean, default false; superuser only). Both must be enabled for network checks. Existing Service change permissions apply.
 
 `POST import-metadata/` accepts optional `kind=service` or `kind=artifactgroup` with `upload`. A mismatched type rejects the restore atomically. The existing superuser and write-enabled token requirement remains. Service/Group archive exports are directly reusable for restore; unavailable relationships are skipped with warnings.
 

@@ -1,6 +1,6 @@
-# Dashboard health findings
+# Health findings
 
-Open **SSL Certificates → General → Overview** at `/plugins/certificates/dashboard/` for inventory, expiration, and health findings. Expand **Filter findings** to narrow the results, or **Configure columns** to choose attributes. The separate Health Findings menu entry has been removed.
+Use **SSL Certificates → General → Overview** to review urgent issues and upcoming expirations. Open **Administration → Logs → Health findings** for the full list and scan controls. Filter by severity and status, open a finding and inspect the affected record and evidence before deciding how to respond.
 
 HealthFinding stores certificate-management problems as persistent NetBox objects.
 
@@ -77,7 +77,7 @@ Wildcard DNS matching covers a single label. For example, `*.example.com` matche
 
 ## Configurable checks
 
-Alerts Configuration supplies minimum RSA size, optional maximum validity, SAN requirements, wildcard allowance, and key reuse handling. Violations create `CERTIFICATE_SETTINGS_VIOLATION` findings in category `configuration`. Settings apply to Certificates and CSRs; required SAN excludes CAs. Legacy policy definitions/assignments are inactive. Baseline weak-crypto, key-reuse, chain, and relationship findings continue independently.
+**Settings → Certificate health** supplies minimum RSA size, optional maximum validity, SAN requirements, wildcard allowance, and key reuse handling. Violations create `CERTIFICATE_SETTINGS_VIOLATION` findings in category `configuration`. Settings apply to Certificates and CSRs; required SAN excludes CAs. Legacy policy definitions/assignments are inactive. Baseline weak-crypto, key-reuse, chain, and relationship findings continue independently.
 
 ## Execution
 
@@ -89,7 +89,7 @@ python manage.py refresh_certificate_health
 
 Findings that are no longer detected are marked Resolved.
 
-The page combines expiration counts and upcoming/expired certificates with findings and their filters. Findings can be selected for bulk edit/delete. Empty finding exports display a warning. Changing a finding to acknowledged, ignored, or resolved requires the corresponding custom permission even through bulk edits or REST PATCH. Findings are created by scans; evidence is not editable.
+Findings can be selected for bulk edit/delete. Empty finding exports display a warning. Changing a finding to acknowledged, ignored, or resolved requires the corresponding custom permission even through bulk edits or REST PATCH. Findings are created by scans; evidence is not editable.
 
 ## Reading findings
 

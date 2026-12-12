@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.4.0 — 2026-12-12
+
+- Fix SMTP initialization on NetBox 4.7.6. Report delivery stages, network errors, TLS verification failures and SMTP status codes in test results and delivery logs.
+- Supply the correct parent model for certificate authority and template journal and changelog pages. Keep authorized downloads and bundle exports available across tabs.
+- Separate Monitoring and Notifications on saved objects. Each tab shows the global default and effective value and resets independently.
+- Move public PEM below Tags for certificates and CSRs. Add structured X.509 extension views, including visible matches for a private key.
+- Move Logs to Administration, separate finding counts from actions and remove the footer frame from plugin forms.
+- Complete plugin metadata and update setup, upgrade and operator guides.
+
+Upgrade existing 2.x installations in place and keep the same encryption key. No schema migration was added.
+
 ## 2.3.0 — 2026-12-04
 
 - Fix the real health-scan POST failing with UnboundLocalError on populated inventories.

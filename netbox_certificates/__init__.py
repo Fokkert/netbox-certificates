@@ -5,7 +5,14 @@ from .version import __version__
 class NetBoxCertificatesConfig(PluginConfig):
     name = "netbox_certificates"
     verbose_name = "NetBox Certificates"
-    description = "Certificate inventory, services, cryptographic relationships, health, alerts, and secure material management"
+    description = "SSL/TLS certificate inventory and expiry monitoring for NetBox"
+    author = "PeenGueen"
+    homepage_url = "https://github.com/Fokkert/netbox-certificates"
+    license_type = "Apache-2.0"
+    description_short = (
+        "Connect certificates, signing requests and keys to the services that use them. "
+        "Check live endpoints, investigate certificate issues and notify the people responsible for renewal."
+    )
     version = __version__
     base_url = "certificates"
     min_version = "4.5.9"

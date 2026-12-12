@@ -4,7 +4,11 @@ GitHub repository: `Fokkert/netbox-certificates`.
 PyPI project: `netbox-certificates`.
 Workflow: **publish.yml**. GitHub environment: **pypi**.
 
-## One-time PyPI account step
+## Publisher configuration
+
+The published project uses GitHub Trusted Publishing. For routine releases, skip to [Release](#release). To review the binding, open the project’s publishing settings on PyPI and compare the GitHub values below.
+
+### Initial setup for a new project
 
 Sign in to [PyPI publishing settings](https://pypi.org/manage/account/publishing/)
 with the account that should own the new package. Add a **pending GitHub publisher**:

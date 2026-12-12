@@ -1,78 +1,24 @@
-# Services
+# Services and live certificate checks
 
-A Service represents a system, application, or endpoint that consumes certificate material.
+A service connects an endpoint or application to the certificates, keys, CSRs and bundles it uses. You can record assignments before enabling any outbound checks.
 
-## Quick setup
+## Set up a service
 
-Choose a type, environment, deployment preset, and protocol. Enter a primary URL and select certificates or bundles. Leave port, hostname, and SNI blank to derive them from the URL and protocol. Additional URLs accept one URL per line. All fields stay visible, with certificates and private keys together. Existing custom deployment and protocol values remain selectable when editing.
+1. Create a record under **SSL Certificates → Inventory → Services**. Enter a recognizable name, environment, protocol and primary URL.
+2. Assign the expected certificate or a bundle that contains it. During a planned rollout you can assign both the current and replacement certificates, then remove the retired one after verification.
+3. For a virtual host, set the SNI name when it differs from the connection hostname. Specify the port if the service uses a nonstandard listener.
+4. Save the record. Use **Monitoring** to choose whether checks apply and **Notifications** to control which findings may trigger alerts.
 
-## Metadata
+## Compare the live certificate
 
-Service fields include:
+Enable **Administration → Settings → Service checks** and **Check live certificate** on the service. In **Settings → Certificate health**, check that monitoring and the service check are enabled. Additional URLs are checked independently only when you enable that option on the service.
 
-- name
-- status
-- type and optional custom type
-- environment
-- criticality
-- deployment
-- deployment metadata
-- protocol
-- primary URL
-- additional URLs
-- hostname
-- port
-- SNI name
-- external reference
-- contact
-- enabled state
-- owner
-- tags
-- custom fields
-- description
-- comments
+Run a scan from **Administration → Logs → Health findings**, then open **Service & revocation checks**. The checker uses direct TLS for HTTPS and other supported TLS protocols. It can also negotiate TLS with PostgreSQL and MySQL. It sends no application credentials or HTTP request.
 
-`deployment` provides a dropdown of common technologies and a custom-name option. Use the Service description, comments, or NetBox custom fields for additional information.
+| Result | Meaning |
+| --- | --- |
+| Match | The leaf certificate’s SHA-256 fingerprint matches an assigned certificate or bundle certificate. |
+| Mismatch | The endpoint presented a different certificate. Check SNI, load balancer nodes and recent rotations. |
+| Connection failed | The comparison could not be completed. Verify the hostname, port, protocol and network path from NetBox. |
 
-## Relationships
-
-Services support many-to-many relationships with:
-
-- Groups
-- Certificates
-- Private Keys
-- CSRs
-- Bundles
-
-The same cryptographic object can therefore be used by multiple Services, and one Service can reference multiple cryptographic objects.
-
-## NetBox object links
-
-ObjectLink connects Services and other plugin objects to native NetBox objects such as Devices, Virtual Machines, Interfaces, IP Addresses, Prefixes, Sites, Racks, Circuits, Clusters, VLANs, VRFs, and Tenants.
-
-ObjectLinks are directional records with a relationship type and optional label. Automatic cryptographic links are read-only; manually created links are editable.
-
-## Health checks
-
-Service endpoint identities are derived from:
-
-- SNI name
-- hostname
-- primary URL hostname
-- additional URL hostnames
-
-The Health engine compares these identities with linked Certificate SANs and reports uncovered names, mismatched keys/CSRs, private-key reuse, and suspicious non-wildcard certificate sharing.
-
-## Editor layout
-
-Every section is visible: Service, Endpoints, Cryptographic artifacts, Organization, and Metadata. Certificates and private keys are adjacent, followed by CSRs and bundles. There is no collapsible Advanced section. Additional URLs use one URL per line, and empty hostname/SNI/port fields derive from the primary URL and protocol.
-
-Ports must be integers from 1 to 65535. Hostname/SNI and every endpoint URL are validated in the model, including API and bulk updates. Certificate requirements are configured globally in Alerts Configuration; Services no longer have policy assignments.
-
-## Live certificate comparison
-
-Enable **Alerts Configuration → Check live Service certificates for mismatches**, then **Check live certificate** in the Service's Endpoints section. The Service must be enabled and have a linked certificate or certificate-bearing bundle. Both switches default off; the global off switch prevents all endpoint connections. Scan scheduling remains in Preferences; Dashboard provides a manual scan button.
-
-Only the primary URL (or hostname/port fallback) is probed, using the Service protocol and SNI. Additional URLs are used for local name-coverage checks only. The checker compares SHA-256 leaf-certificate fingerprints, accepts any linked certificate/bundle certificate, and reports connection failures separately. It sends no credentials or HTTP request. Direct TLS and PostgreSQL/MySQL TLS negotiation are supported. Private CA/expired certificates can be compared without CA trust validation. Alerts use the Service category and the existing repeat interval.
-
-Use Backup services and Restore services on the Services list for metadata transfer. Restore merges names and skips missing relationships; it does not import private cryptographic material.
+A fingerprint match does not validate trust, hostname coverage or expiration. Inspect those separately. Use [service backups](BACKUPS.md) to move assignments between installations after importing the referenced material.

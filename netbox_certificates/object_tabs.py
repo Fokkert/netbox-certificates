@@ -10,7 +10,8 @@ from netbox.views import generic
 from utilities.views import ViewTab, register_model_view
 from . import models, tables
 from . import operational_tables
-from .permissions import object_allowed
+from .settings_catalog import CHECK_TEXT
+from .permissions import action_queryset, object_allowed
 
 INVENTORY = {
     "certificate": (models.Certificate, tables.CertificateTable, "certificates"),
@@ -74,73 +75,107 @@ class RelatedView(generic.ObjectChildrenView):
         return {"base_template":"generic/object.html"}
 
 
-class MetadataView(generic.ObjectView):
+OBJECT_CHECKS = {
+    "certificate": ("expiration", "chain", "cryptography", "compliance", "key_reuse", "crl", "ocsp"),
+    "privatekey": ("cryptography", "key_reuse"),
+    "csr": ("cryptography", "compliance", "key_reuse"),
+    "service": ("service",),
+    "bundle": ("bundle", "chain"),
+}
+
+
+class OverrideView(generic.ObjectView):
     template_name = "netbox_certificates/metadata_tab.html"
-    section = "advanced"
+    section = "monitoring"
 
-    def get(self, request, **kwargs):
-        if self.section == "advanced":
-            return redirect(self.get_object(**kwargs).get_absolute_url())
-        return super().get(request, **kwargs)
+    @property
+    def notifications(self):
+        return self.section == "notifications"
 
-    def monitoring_form(self, instance, data=None):
+    @property
+    def field(self):
+        return "notification_overrides" if self.notifications else "monitoring_overrides"
+
+    def preferences(self, instance, data=None):
         from .model_mixins import OVERRIDES
-        applicable={"certificate":("expiration","chain","cryptography","compliance","key_reuse","crl","ocsp"),
-                    "privatekey":("cryptography","key_reuse"),"csr":("cryptography","compliance","key_reuse"),
-                    "service":("service",),"bundle":("bundle","chain",)}.get(instance._meta.model_name,())
-        fields={}
-        for check in applicable:
-            for kind,values in (("monitor",instance.monitoring_overrides),("notify",instance.notification_overrides)):
-                fields[f"{kind}_{check}"]=forms.ChoiceField(choices=OVERRIDES,
-                    initial=values.get(check,"inherit"),label=f"{check.title()} {kind}")
-        return type("MonitoringForm",(forms.Form,),fields)(data), applicable
+        saved = getattr(instance, self.field)
+        prefix = "notify" if self.notifications else "monitor"
+        form = forms.Form(data)
+        for check in OBJECT_CHECKS[instance._meta.model_name]:
+            label = CHECK_TEXT[check][0]
+            form.fields[f"{prefix}_{check}"] = forms.ChoiceField(
+                label=label, choices=OVERRIDES, initial=saved.get(check, "inherit"),
+                widget=forms.Select(attrs={"class": "form-select", "aria-label": label}),
+            )
+        return form
 
     def post(self, request, **kwargs):
-        instance=self.get_object(**kwargs)
-        if self.section != "monitoring" or not object_allowed(request.user,instance,"change"):
+        instance = self.get_object(**kwargs)
+        if not object_allowed(request.user, instance, "change"):
             raise PermissionDenied
-        form,checks=self.monitoring_form(instance,request.POST)
-        if request.POST.get("reset") == "inherit" or form.is_valid():
-            instance.snapshot()
-            for kind,field in (("monitor","monitoring_overrides"),("notify","notification_overrides")):
-                values=dict(getattr(instance,field))
-                for check in checks:
-                    value="inherit" if request.POST.get("reset") == "inherit" else form.cleaned_data[f"{kind}_{check}"]
-                    if value == "inherit":
-                        values.pop(check,None)
-                    else:
-                        values[check]=value
-                setattr(instance,field,values)
-            instance.full_clean()
-            instance.save()
-            messages.success(request,"Monitoring preferences saved.")
-        else:
-            messages.error(request,"Select Inherit, Enabled, or Disabled for each check.")
+        form = self.preferences(instance, request.POST)
+        reset = request.POST.get("reset") == "inherit"
+        if not reset and not form.is_valid():
+            messages.error(request, "Select Inherit, Enabled, or Disabled for each check.")
+            return redirect(request.path)
+        instance.snapshot()
+        values = dict(getattr(instance, self.field))
+        for name in form.fields:
+            check = name.split("_", 1)[1]
+            value = "inherit" if reset else form.cleaned_data[name]
+            if value == "inherit":
+                values.pop(check, None)
+            else:
+                values[check] = value
+        setattr(instance, self.field, values)
+        instance.full_clean()
+        instance.save(update_fields=[self.field, "last_updated"])
+        messages.success(request, f"{self.section.title()} preferences saved.")
         return redirect(request.path)
 
-    def get_extra_context(self,request,instance):
-        if self.section == "monitoring":
-            from .services.monitoring_settings import enabled
-            from .operational_models import AlertSettings
-            form,checks=self.monitoring_form(instance)
-            config=AlertSettings.objects.filter(pk=1).first() or AlertSettings()
-            rows=[{"name":name.upper() if name in ("crl","ocsp") else name.replace("_"," ").title(),
-                   "global_monitor":config.monitoring_defaults.get(name,name not in ("crl","ocsp")),
-                   "global_notify":config.monitoring_defaults.get("notify_"+name,name not in ("crl","ocsp")),
-                   "monitor_field":form[f"monitor_{name}"],"notify_field":form[f"notify_{name}"],
-                   "monitoring":enabled(instance,name),"notifications":enabled(instance,name,notifications=True)} for name in checks]
-            context = {"section":self.section,"monitoring_rows":rows,
-                    "can_change":object_allowed(request.user,instance,"change")}
-            if isinstance(instance, models.Certificate):
-                from datetime import timedelta
-                context.update(is_certificate=True,
-                    can_check_revocation=object_allowed(request.user,instance,"check_revocation") and any(enabled(instance, method) for method in ("crl", "ocsp")),
-                    revocation_urls={method:instance.parsed_metadata.get(method+"_urls",[]) for method in ("crl","ocsp")},
-                    next_revocation_check=instance.revocation_checked_at + timedelta(hours=config.revocation_interval_hours) if instance.revocation_checked_at else None)
-            return context
-        else:
-            data=getattr(instance,"parsed_metadata",{})
-        return {"data":data,"section":self.section}
+    def get_extra_context(self, request, instance):
+        from .services.monitoring_settings import enabled
+        from .operational_models import AlertSettings
+        config = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+        rows = []
+        for field in self.preferences(instance):
+            check = field.name.split("_", 1)[1]
+            key = ("notify_" if self.notifications else "") + check
+            rows.append({
+                "field": field,
+                "default": config.monitoring_defaults.get(key, check not in ("crl", "ocsp")),
+                "effective": enabled(instance, check, notifications=self.notifications, settings=config),
+            })
+        context = {"section": self.section, "rows": rows, "can_change": object_allowed(request.user, instance, "change")}
+        if isinstance(instance, models.Certificate) and not self.notifications:
+            from datetime import timedelta
+            context.update(
+                is_certificate=True,
+                can_check_revocation=object_allowed(request.user, instance, "check_revocation") and
+                    any(enabled(instance, method, settings=config) for method in ("crl", "ocsp")),
+                revocation_urls={method: instance.parsed_metadata.get(method+"_urls", []) for method in ("crl", "ocsp")},
+                next_revocation_check=instance.revocation_checked_at + timedelta(hours=config.revocation_interval_hours)
+                    if instance.revocation_checked_at else None,
+            )
+        return context
+
+
+class ExtensionsView(generic.ObjectView):
+    template_name = "netbox_certificates/extensions.html"
+
+    def get_extra_context(self, request, instance):
+        from .extension_display import extension_cards
+        if not isinstance(instance, models.PrivateKey):
+            return {"sources": [(instance, extension_cards(instance.parsed_metadata))]}
+        # A key has no extensions of its own. Only read public metadata of visible SPKI matches.
+        sources = []
+        if instance.public_key_fingerprint:
+            for model in (models.Certificate, models.CSR):
+                matches = action_queryset(model, request.user).filter(
+                    public_key_fingerprint=instance.public_key_fingerprint
+                ).only("pk", "name", "parsed_metadata").order_by("name", "pk")
+                sources.extend((item, extension_cards(item.parsed_metadata)) for item in matches)
+        return {"sources": sources, "is_key": True}
 
 
 class LinksView(generic.ObjectChildrenView):
@@ -194,12 +229,24 @@ for parent_name,(parent,_,_) in INVENTORY.items():
     view=type(f"{parent.__name__}LinksView",(LinksView,),{"__module__":__name__,"queryset":parent.objects.all(),"tab":ViewTab(label="Object Links",permission="netbox_certificates.view_objectlink")})
     register_model_view(parent,"links")(view)
     urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/links/",view.as_view(),name=f"{parent_name}_links"))
-    for section in ("advanced","monitoring"):
-        if section == "advanced" and parent not in (models.Certificate,models.CSR):
+    for section, label, base in (
+        ("extensions", "X.509 Extensions", ExtensionsView),
+        ("monitoring", "Monitoring", OverrideView),
+        ("notifications", "Notifications", OverrideView),
+    ):
+        if section == "extensions":
+            if parent not in (models.Certificate, models.CSR, models.PrivateKey):
+                continue
+        elif parent_name not in OBJECT_CHECKS:
             continue
-        if section == "monitoring" and not hasattr(parent,"monitoring_overrides"):
-            continue
-        view=type(f"{parent.__name__}{section.title()}View",(MetadataView,),{"__module__":__name__,"queryset":parent.objects.all(),"section":section,"tab":ViewTab(label="Advanced Extensions" if section=="advanced" else "Monitoring & Alerts")})
-        if section != "advanced":
-            register_model_view(parent,section)(view)
-        urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/{section}/",view.as_view(),name=f"{parent_name}_{section}"))
+        view = type(f"{parent.__name__}{section.title()}View", (base,), {
+            "__module__": __name__, "queryset": parent.objects.all(),
+            "section": section, "tab": ViewTab(label=label),
+        })
+        register_model_view(parent, section)(view)
+        urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/{section}/", view.as_view(), name=f"{parent_name}_{section}"))
+    if parent in (models.Certificate, models.CSR):
+        from django.views.generic import RedirectView
+        urlpatterns.append(path(f"{ROUTES[parent_name]}/<int:pk>/advanced/",
+            RedirectView.as_view(pattern_name=f"plugins:netbox_certificates:{parent_name}_extensions"),
+            name=f"{parent_name}_advanced"))

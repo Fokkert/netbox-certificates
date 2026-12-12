@@ -1,4 +1,6 @@
-# Replace an existing installation with 2.0.0
+# Replace a legacy installation with 2.4.0
+
+**Already on 2.x?** Use the [in-place upgrade guide](../UPGRADE.md). Skip this replacement procedure.
 
 The PyPI distribution is **netbox-certificates**; its Python/Django application is
 **netbox_certificates**. Version 2.0 is a fresh inventory, not an in-place database
@@ -67,13 +69,13 @@ If you installed this repository's **1.0.0**, export that inventory as well. Whi
 `netbox-certificates`, and clean its stale content types before installing 2.0.
 If both plugins were installed, retire each one before continuing.
 
-## 3. Install 2.0.0 and set the one configuration option
+## 3. Install 2.4.0 and set the one configuration option
 
 ```shell
-sudo /opt/netbox/venv/bin/python -m pip install netbox-certificates==2.0.0
+sudo /opt/netbox/venv/bin/python -m pip install netbox-certificates==2.4.0
 ```
 
-Add `netbox-certificates==2.0.0` to `/opt/netbox/local_requirements.txt`. Generate a
+Add `netbox-certificates==2.4.0` to `/opt/netbox/local_requirements.txt`. Generate a
 Fernet key, or retain an existing securely backed-up valid key:
 
 ```shell
@@ -120,7 +122,8 @@ Configure all operational settings under **SSL Certificates > Settings**:
 - **Revocation checks:** enable revocation, choose CRL/OCSP and intervals.
 - **Service checks / Schedules & history:** enable checks and scan schedules.
 - **Notifications:** notification delivery and channels.
-Internal endpoints need no allowlist in 2.2.0. Configurable network policy has been removed.
+
+Internal endpoints work without an allowlist.
 
 The NetBox RQ worker runs the plugin's scheduled jobs; there is no separate plugin
 systemd service. Scheduled notifications omit absolute NetBox links; no configured

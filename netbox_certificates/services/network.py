@@ -67,7 +67,19 @@ def addresses(host, port):
 
 def connect(host, port, timeout=5):
     ips = addresses(host, port)
-    return socket.create_connection((ips[0], port), timeout=timeout)
+    deadline = time.monotonic() + timeout
+    for index, ip in enumerate(ips):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Connection deadline exceeded.")
+        try:
+            sock = socket.create_connection((ip, port), timeout=remaining / (len(ips) - index))
+        except OSError:
+            if index + 1 == len(ips):
+                raise
+            continue
+        sock.settimeout(timeout)
+        return sock
 
 
 def request(method, url, *, headers=None, json_body=None, body=None, params=None, verify=True, timeout=15, max_bytes=8*1024*1024):

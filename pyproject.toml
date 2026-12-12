@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netbox-certificates"
-version = "2.3.0"
-description = "Certificate inventory, services, cryptographic relationships, health, alerts, and secure material management for NetBox"
+version = "2.4.0"
+description = "SSL/TLS certificate inventory and expiry monitoring for NetBox"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [
-  {name = "NetBox Certificates contributors"},
+  {name = "PeenGueen"},
 ]
 keywords = [
   "netbox",

@@ -223,7 +223,8 @@ class AlertSettingsView(LoginRequiredMixin, View):
                     try:
                         send_test_channel(channel)
                     except Exception as exc:
-                        messages.error(request, f"Test {test_method} failed ({type(exc).__name__}). Check the destination, credentials, and TLS settings.")
+                        from netbox_certificates.services.delivery_errors import diagnostic
+                        messages.error(request, f"Settings saved. {diagnostic(exc)}")
                     else:
                         messages.success(request, f"Test {test_method} sent successfully.")
                 return redirect("plugins:netbox_certificates:alert_settings")

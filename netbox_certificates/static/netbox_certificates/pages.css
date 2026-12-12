@@ -1,0 +1,27 @@
+/* Only loaded on SSL Certificates routes. Keep bottom actions in the document flow. */
+.sticky-actions.sticky-actions-footer,
+.sticky-actions[data-sticky-when="selection"] {
+  position: static !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding-inline: 0;
+  backdrop-filter: none;
+}
+.nbcert-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+}
+.nbcert-detail-grid > div { min-width: 0; }
+.nbcert-detail-grid td { overflow-wrap: anywhere; }
+.nbcert-detail-grid > div:last-child { container-type: inline-size; }
+.nbcert-detail-grid .nbcert-material {
+  font-size: clamp(.6875rem, 2.34cqi, .875rem);
+  white-space: pre;
+  overflow-x: auto;
+  padding-inline: .75rem;
+}
+@media (max-width: 991.98px) {
+  .nbcert-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

@@ -31,3 +31,11 @@ Private settings and history tables record service checks, revocation checks,
 sensitive accesses and administrative changes. Settings audit stores changed field
 names, not values. Service/revocation cleanup is bounded; zero retention days means
 retain indefinitely. Key-access/settings audit is retained independently.
+
+## Inspect a record
+
+On a certificate or CSR, compare the subject, public key fingerprint and public PEM with the source file. Open **X.509 Extensions** to review the recorded OIDs, critical flags, names and constraints. A private key has no X.509 extensions. Its tab groups data from certificates and CSRs you can view that have the same public key fingerprint.
+
+Use **Journal** for operator notes and **Changelog** for recorded changes. Authorized users can start a download or bundle export from any object tab. Downloading a private key requires a superuser. The object pages never display private key material.
+
+See [per-object preferences](PREFERENCES.md) to change monitoring or alert eligibility after saving an object.
