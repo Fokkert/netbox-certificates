@@ -83,6 +83,9 @@ sudo systemctl is-active netbox netbox-rq
 
 Verify that both services report `active` and **SSL Certificates** appears in the NetBox navigation for an authorized user. The plugin runs within NetBox and its worker.
 
+<img width="229" height="466" alt="image" src="https://github.com/user-attachments/assets/8acbbfb7-5450-41dd-836f-8a803a8e5f32" />
+
+
 ## Configuration
 
 `encryption_key` is the only plugin configuration parameter. Operational settings are managed under **SSL Certificates → Administration → Settings**.
