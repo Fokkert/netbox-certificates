@@ -21,6 +21,8 @@ The plugin uses the NetBox database and RQ worker. See [compatibility](COMPATIBI
 
 Private key storage is optional for certificate inventory and monitoring.
 
+<img width="1161" height="1211" alt="image" src="https://github.com/user-attachments/assets/92e02f22-c6c5-4041-b508-ab19b13c942f" />
+
 ## Installation
 
 The following procedure assumes a systemd installation under `/opt/netbox` with the standard NetBox virtual environment. Run management commands as the NetBox service user unless elevated privileges are indicated. For an existing installation, use the [upgrade procedure](UPGRADE.md).
