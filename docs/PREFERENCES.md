@@ -5,7 +5,7 @@ Superusers configure global settings under **SSL Certificates → Administration
 | Page | Controls |
 | --- | --- |
 | Overview, imports & CSRs | List sizes, display options, chain import, archive preservation and default RSA size |
-| Monitoring & expiration | Global monitoring, service checks, warning window, minimum RSA strength, SAN and key reuse requirements |
+| Monitoring & expiration | Core scans, optional extended checks, live comparisons and warning window |
 | Revocation checks | Enablement, certificate scope, CRL and OCSP strategy, and check interval |
 | Notifications & schedules | Delivery, default alert rule, channels, rules, scheduled scans and history retention |
 

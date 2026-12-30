@@ -64,7 +64,43 @@ CONDITIONS = {
 FINDING_CATEGORIES = list(CONDITIONS)
 FINDING_LABELS = {code: title for group in CONDITIONS.values() for code, title in group.items()}
 FINDING_CODES = list(FINDING_LABELS)
+CORE_CODES = frozenset({
+    *CONDITIONS["validity"], *CONDITIONS["revocation"],
+    "WEAK_SIGNATURE_ALGORITHM", "WEAK_RSA_CERTIFICATE", "WEAK_EC_CERTIFICATE",
+    "WEAK_RSA_PRIVATE_KEY", "WEAK_EC_PRIVATE_KEY", "DEPRECATED_DSA_PRIVATE_KEY",
+    "BUNDLE_PUBLIC_KEY_MISMATCH", "SERVICE_CERTIFICATE_KEY_MISMATCH",
+    "SERVICE_NAME_NOT_COVERED", "SERVICE_CERTIFICATE_CHECK_FAILED", "SERVICE_CERTIFICATE_MISMATCH",
+})
+LIVE_CODES = {"SERVICE_CERTIFICATE_MISMATCH", "SERVICE_CERTIFICATE_CHECK_FAILED"}
+
+
+def monitored_findings(queryset, settings):
+    return queryset if settings.extended_checks else queryset.filter(code__in=CORE_CODES)
+
+
 DEFAULT_CONDITIONS = ["CERT_EXPIRING", "CERT_EXPIRED"]
+
+
+def condition_choices():
+    """Group triggers by affected object and flag checks that require extended scanning."""
+    choices = {}
+    for code, label in FINDING_LABELS.items():
+        if code.startswith("SERVICE_") or code == "PRIVATE_KEY_REUSED_ACROSS_SERVICES":
+            target = "Services"
+        elif code.startswith("BUNDLE_") or code == "DUPLICATE_BUNDLE":
+            target = "Bundles"
+        elif code == "CERTIFICATE_SETTINGS_VIOLATION":
+            target = "Certificates and CSRs"
+        elif "PRIVATE_KEY" in code:
+            target = "Private keys"
+        elif "CSR" in code:
+            target = "CSRs"
+        else:
+            target = "Certificates"
+        if code not in CORE_CODES:
+            label += " (extended)"
+        choices.setdefault(target, []).append((code, label))
+    return list(choices.items())
 
 
 def selected_codes(rule):

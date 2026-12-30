@@ -51,7 +51,11 @@ class CertificateTable(ArtifactRelationshipTable):
     validity = tables.Column(orderable=False)
     lifecycle = columns.ChoiceFieldColumn()
 
-    def render_validity(self, value):
+    def render_validity(self, record):
+        from .templatetags.certificates import certificate_validity
+        return certificate_validity(record)
+
+    def value_validity(self, value):
         return value.replace("_", " ").title()
 
     name = tables.Column(linkify=True)

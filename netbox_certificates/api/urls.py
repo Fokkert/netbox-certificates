@@ -1,5 +1,6 @@
 from django.urls import path
 from netbox.api.routers import NetBoxRouter
+from .access import PluginRootView
 from .views import UnifiedImportAPIView
 from .inventory_urls import register_v1_routes
 from .inventory_views import CAImportAPIView
@@ -10,6 +11,7 @@ from .activity import ActivityAPIView
 from .alert_settings import AlertSettingsAPIView, AlertSettingsTestAPIView
 app_name = 'netbox_certificates'
 router = NetBoxRouter()
+router.APIRootView = PluginRootView
 register_v1_routes(router)
 urlpatterns = [
     path("activity/", ActivityAPIView.as_view(), name="activity"),

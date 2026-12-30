@@ -1,0 +1,15 @@
+<div class="text-nowrap" style="min-width: 10rem">
+  {% if percent != None %}
+    <div class="d-flex justify-content-between gap-3 small">
+      <span>{{ label }}</span><strong>{{ percent|floatformat:"-1" }}%</strong>
+    </div>
+    <div class="progress progress-sm my-1" role="progressbar" aria-label="Validity remaining"
+         aria-valuenow="{{ percent|floatformat:'-1u' }}" aria-valuemin="0" aria-valuemax="100"
+         aria-valuetext="{{ duration }} remaining">
+      <div class="progress-bar bg-{{ color }}" style="width: {{ percent|floatformat:'-1u' }}%"></div>
+    </div>
+    <span class="small text-muted">{{ duration }} remaining</span>
+  {% else %}
+    <span class="text-muted">{{ label }}</span>
+  {% endif %}
+</div>

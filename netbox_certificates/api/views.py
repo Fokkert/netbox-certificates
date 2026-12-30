@@ -16,14 +16,13 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.exceptions import APIException, MethodNotAllowed, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.views import APIView
-from netbox.api.viewsets import NetBoxModelViewSet
+from .access import PluginAPIView, PluginViewSet
 
 from netbox_certificates.constants import MAX_UPLOAD_BYTES
 from netbox_certificates.export_names import bundle_export_name, pfx_export_name
 from netbox_certificates.filtersets import ArtifactGroupFilterSet, BundleFilterSet, CertificateAuthorityFilterSet, CertificateFilterSet, CSRFilterSet, PrivateKeyFilterSet
 from netbox_certificates.models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CertificateAuthority, CSR, PrivateKey
-from netbox_certificates.permissions import action_queryset, object_allowed
+from netbox_certificates.permissions import require_key_download, action_queryset, object_allowed
 from netbox_certificates.services.chain import ordered_chain
 from netbox_certificates.services.csr import CSRGenerationError
 from netbox_certificates.services.encryption import PrivateKeyEncryptionError, decrypt_private_key
@@ -47,7 +46,7 @@ def _require_sensitive_token(request):
 def _require_superuser_token(request):
     _require_sensitive_token(request)
     if not getattr(request.user, "is_superuser", False):
-        raise PermissionDenied("Private-key material API access is restricted to NetBox superusers.")
+        raise PermissionDenied("Metadata restore requires a NetBox superuser.")
 
 
 def _artifact_token(obj):
@@ -115,7 +114,7 @@ def _group_queryset(request, values):
     return list(qs)
 
 
-class CertificateViewSet(NetBoxModelViewSet):
+class CertificateViewSet(PluginViewSet):
     background_enabled = False
     queryset = Certificate.objects.select_related("authority", "parent_certificate", "supersedes", "owner").prefetch_related("tags", "groups")
     serializer_class = CertificateSerializer
@@ -139,7 +138,7 @@ class CertificateViewSet(NetBoxModelViewSet):
     def inventory(self, request): return Response(build_inventory(request.user))
 
 
-class CertificateAuthorityViewSet(NetBoxModelViewSet):
+class CertificateAuthorityViewSet(PluginViewSet):
     background_enabled = False
     queryset = CertificateAuthority.objects.filter(
         certificates__is_ca=True,
@@ -151,13 +150,13 @@ class CertificateAuthorityViewSet(NetBoxModelViewSet):
     http_method_names = ["get", "head", "options"]
 
 
-class PrivateKeyViewSet(NetBoxModelViewSet):
+class PrivateKeyViewSet(PluginViewSet):
     background_enabled = False
     queryset = PrivateKey.objects.select_related("owner").prefetch_related("tags", "groups")
     serializer_class = PrivateKeySerializer; filterset_class = PrivateKeyFilterSet
     @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated])
     def download(self, request, pk=None):
-        _require_superuser_token(request)
+        _require_sensitive_token(request)
         try: obj = action_queryset(PrivateKey, request.user, "download").get(pk=pk)
         except PrivateKey.DoesNotExist: raise PermissionDenied("Private-key download permission denied.")
         try: data = decrypt_private_key(obj.encrypted_material, private_key=obj)
@@ -165,7 +164,7 @@ class PrivateKeyViewSet(NetBoxModelViewSet):
         return _secure_response(data, _artifact_filename(obj, ".key"), "application/x-pem-file")
 
 
-class CSRViewSet(NetBoxModelViewSet):
+class CSRViewSet(PluginViewSet):
     background_enabled = False
     queryset = CSR.objects.select_related("owner").prefetch_related("tags", "groups")
     serializer_class = CSRSerializer; filterset_class = CSRFilterSet
@@ -190,7 +189,7 @@ class CSRViewSet(NetBoxModelViewSet):
                          "private_key": PrivateKeySerializer(key, context={"request": request}).data}, status=status.HTTP_201_CREATED)
 
 
-class BundleViewSet(NetBoxModelViewSet):
+class BundleViewSet(PluginViewSet):
     background_enabled = False
     queryset = Bundle.objects.select_related("certificate", "private_key", "csr", "owner").prefetch_related("chain_certificates", "tags", "groups")
     serializer_class = BundleSerializer; filterset_class = BundleFilterSet
@@ -200,7 +199,9 @@ class BundleViewSet(NetBoxModelViewSet):
         _require_sensitive_token(request); pfx = _bool_value(request.data.get("pfx"), False); action_name = "export_pfx" if pfx else "export"
         try: bundle = action_queryset(Bundle, request.user, action_name).select_related("certificate", "private_key", "csr").prefetch_related("chain_certificates").get(pk=pk)
         except Bundle.DoesNotExist: raise PermissionDenied("Bundle export permission denied.")
-        if pfx or bundle.private_key is not None: _require_superuser_token(request)
+        if pfx and not object_allowed(request.user, bundle, "export"):
+            raise PermissionDenied("Bundle export permission denied.")
+        require_key_download(request.user, bundle)
         if sum(member is not None for member in (bundle.certificate, bundle.private_key, bundle.csr)) < 2: raise ValidationError("A Bundle must contain at least two matching primary objects before export.")
         fmt, include_chain = str(request.data.get("format", "zip")).lower(), _bool_value(request.data.get("include_chain"), False)
         if pfx:
@@ -230,7 +231,7 @@ class BundleViewSet(NetBoxModelViewSet):
         return _secure_response(data, _bundle_filename(bundle, ext), content_type)
 
 
-class ArtifactGroupViewSet(NetBoxModelViewSet):
+class ArtifactGroupViewSet(PluginViewSet):
     background_enabled = False
     queryset = ArtifactGroup.objects.select_related("owner", "parent").prefetch_related(
         "children", "certificates", "private_keys", "csrs", "bundles", "tags"
@@ -243,7 +244,7 @@ class ArtifactGroupViewSet(NetBoxModelViewSet):
 
 
 
-class ArtifactLinkViewSet(NetBoxModelViewSet):
+class ArtifactLinkViewSet(PluginViewSet):
     background_enabled = False
     queryset = ArtifactLink.objects.select_related("source_type", "target_type"); serializer_class = ArtifactLinkSerializer
     def get_queryset(self):
@@ -262,7 +263,7 @@ class ArtifactLinkViewSet(NetBoxModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
-class UnifiedImportAPIView(APIView):
+class UnifiedImportAPIView(PluginAPIView):
     ca_only = False
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]

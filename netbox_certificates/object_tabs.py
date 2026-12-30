@@ -79,7 +79,7 @@ OBJECT_CHECKS = {
     "certificate": ("expiration", "chain", "cryptography", "compliance", "key_reuse", "service", "crl", "ocsp"),
     "privatekey": ("cryptography", "key_reuse", "chain"),
     "csr": ("cryptography", "compliance", "key_reuse", "chain"),
-    "service": ("service",),
+    "service": ("service", "key_reuse"),
     "bundle": ("bundle", "chain"),
 }
 

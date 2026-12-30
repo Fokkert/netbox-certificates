@@ -2,6 +2,22 @@
 
 NetBox object permissions determine record visibility and the actions available to each user. Grant only the actions required for the role. A visible record can still require a separate permission to download or export it.
 
+## Grant access
+
+Open **Admin → Permissions** and add an enabled permission. Select **NetBox Certificates → Certificate**, select the **view_plugin** action and assign the users or groups. On versions with an **Additional actions** text box, enter the short action name there if it has no checkbox. Save the permission.
+
+The base grant opens the plugin overview. Without it, regular users cannot open plugin pages, query plugin records or use plugin actions, even with individual object permissions. Superusers have implicit access. Use separate permissions for specific object types and apply any record constraints to those grants.
+
+| Role | Grants in addition to view_plugin |
+| --- | --- |
+| Certificate reader | Certificate → View |
+| Certificate importer | Certificate → View and Add. Add matching grants for CSRs or keys in mixed uploads |
+| Key custodian | Private Key → View and download, constrained to the permitted keys |
+| Bundle exporter | Bundle → View and export. Add export_pfx for PFX, plus View and download for every included private key |
+| Health operator | Health Finding → View and run_healthscan, plus View on affected and related objects |
+
+Enter `download` as the action for **Private Key**. NetBox builds the permission name `netbox_certificates.download_privatekey` internally. Signing with a stored key uses `use` and does not grant permission to download it.
+
 ## Standard actions
 
 The standard actions on user-managed objects are `view`, `add`, `change` and `delete`.
@@ -17,7 +33,7 @@ Bulk operations apply the same ObjectPermission-restricted querysets.
 | CSR | `download` |
 | Bundle | `export`, `export_pfx` |
 
-Certificate and CSR views include public PEM. Private key plaintext requires a superuser to export, including when it is included in a bundle.
+Certificate and CSR views include public PEM. Key downloads require both View and download on the same key. If a bundle contains an unauthorized key, the entire archive is refused.
 
 ## Management actions
 

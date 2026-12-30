@@ -66,7 +66,7 @@ An authorized export with no matching records returns HTTP 200 with a warning, w
 
 Single and bulk bundle export forms ask whether to convert the certificate and key into PFX, whether to protect the PFX with a password, and whether to include the certificate chain. Unprotected PFX requires explicit selection; a protected PFX needs a password. Single exports offer ZIP/TAR; bulk material exports use ZIP. PFX replaces the separate certificate/key files and still includes the CSR when present. Chain inclusion is honored in both PFX and separate-file modes.
 
-The REST API exposes equivalent filtered exports; see [API](API.md). Material API access requires a write-enabled API token. Plaintext private-key exports additionally require a superuser, including direct UI downloads and bundles containing keys.
+The REST API exposes equivalent filtered exports; see [API](API.md). Material API access requires a write-enabled API token. All key exports require [View and download](PERMISSIONS.md) on each key, including keys in bundle, PFX and inventory archives.
 
 ## Bundle filenames
 

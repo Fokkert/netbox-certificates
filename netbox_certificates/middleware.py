@@ -1,6 +1,9 @@
 """Collect key reads inside requests and persist after view transactions finish."""
 from contextvars import ContextVar
 
+from django.core.exceptions import PermissionDenied
+
+from .permissions import can_access_plugin
 from .activity import PrivateKeyAccessRecord
 
 
@@ -42,6 +45,11 @@ class KeyAccessAuditMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        # DRF authenticates API tokens later, in the API view.
+        if "netbox_certificates" in request.resolver_match.namespaces and not can_access_plugin(request.user):
+            raise PermissionDenied
+
     def __call__(self, request):
         records = {}
         token = _access_context.set((request, records))
@@ -58,7 +66,7 @@ class KeyAccessAuditMiddleware:
             if status in (403, 404) and match and getattr(user, "is_authenticated", False):
                 name = match.url_name or ""
                 sensitive = any(word in name for word in ("download", "export", "generate", "reveal"))
-                if sensitive and "netbox_certificates" in str(match.namespaces):
+                if sensitive and any(ns in {"netbox_certificates", "netbox_certificates-api"} for ns in match.namespaces):
                     key_id = match.kwargs.get("pk", 0) if match.kwargs.get("kind") == "privatekey" else 0
                     records[(key_id, "denied")] = {
                         "key_id": key_id, "key_name": "Restricted sensitive operation",

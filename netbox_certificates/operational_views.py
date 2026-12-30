@@ -54,7 +54,7 @@ from .operational_forms import (
     ServiceForm,
 )
 from .models import ArtifactGroup, Bundle, Certificate, CSR, PrivateKey, CertificateAuthority, CertificateTemplate
-from .permissions import action_queryset, object_allowed
+from .permissions import PLUGIN_PERMISSION, action_queryset, object_allowed
 from .operational_models import (
     AlertChannel,
     AlertSettings,
@@ -173,20 +173,20 @@ class VaultInventoryMixin:
         private_keys = self._visible(PrivateKey.objects.all(), request.user)
         csrs = self._visible(CSR.objects.all(), request.user)
         bundles = self._visible(Bundle.objects.all(), request.user)
-        services = self._visible(Service.objects.all(), request.user)
 
-        cards = (
-            ("Certificates", certificates.count(), reverse("plugins:netbox_certificates:certificate_list")),
-            ("Certificate Authorities", self._visible(CertificateAuthority.objects.all(),request.user).count(), reverse("plugins:netbox_certificates:certificateauthority_list")),
-            ("Private Keys", private_keys.count(), reverse("plugins:netbox_certificates:privatekey_list")),
-            ("CSRs", csrs.count(), reverse("plugins:netbox_certificates:csr_list")),
-            ("Bundles", bundles.count(), reverse("plugins:netbox_certificates:bundle_list")),
-            ("Services", services.count(), reverse("plugins:netbox_certificates:service_list")),
-            ("Certificate Templates", self._visible(CertificateTemplate.objects.all(),request.user).count(), reverse("plugins:netbox_certificates:certificatetemplate_list")),
-            ("Groups", self._visible(ArtifactGroup.objects.all(),request.user).count(), reverse("plugins:netbox_certificates:artifactgroup_list")),
-        )
+        from .inventory_export import export_choices
+        cards = []
+        for label, model in (
+            ("Certificates", Certificate), ("Certificate Authorities", CertificateAuthority),
+            ("Private Keys", PrivateKey), ("CSRs", CSR), ("Bundles", Bundle),
+            ("Services", Service), ("Certificate Templates", CertificateTemplate), ("Groups", ArtifactGroup),
+        ):
+            if request.user.has_perm(f"netbox_certificates.view_{model._meta.model_name}"):
+                url = reverse(f"plugins:netbox_certificates:{model._meta.model_name}_list")
+                cards.append((label, action_queryset(model, request.user).count(), url))
         return {
             "vault_cards": cards,
+            "can_export_inventory": bool(export_choices(request.user)),
             "lifecycle_counts": list(certificates.values("lifecycle").annotate(total=Count("pk")).order_by("lifecycle")),
             "revocation_counts": list(certificates.values("revocation_status").annotate(total=Count("pk")).order_by("revocation_status")),
             "delivery_counts": list(self._visible(AlertEvent.objects.all(),request.user).values("status").annotate(total=Count("pk")).order_by("status")),
@@ -349,13 +349,19 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
     filterset_form = HealthFindingFilterForm
     actions = SYSTEM_ACTIONS
     template_name = "netbox_certificates/findings_log.html"
+    permission_required = "netbox_certificates.view_healthfinding"
 
     def get(self, request):
+        if not request.user.has_perm(self.permission_required):
+            raise PermissionDenied
+        from .finding_catalog import monitored_findings
+        settings = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
         visible = action_queryset(HealthFinding, request.user, "view")
+        monitored = monitored_findings(visible, settings)
         filtered = HealthFindingFilterSet(request.GET, queryset=visible, request=request)
         from .preferences import get_preferences
         preferences = get_preferences()
-        context = self.get_extra_context(request)
+        context = self.get_extra_context(request, monitored)
         context.update(self.get_vault_context(request))
         context["vault_preferences"] = preferences
         context["filter_form"] = HealthFindingFilterForm(request.GET or None)
@@ -392,8 +398,8 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         context.update(counts=counts, upcoming=upcoming)
         from django.db.models import Case, When, Value, IntegerField
         priority = Case(*[When(severity=value, then=Value(i)) for i, value in enumerate(("critical", "high", "warning", "medium", "info"))], default=Value(5), output_field=IntegerField())
-        context["priority_findings"] = visible.filter(status__in=("active", "acknowledged")).order_by(priority, "-last_detected")[:8]
-        context["scan_settings"] = AlertSettings.objects.filter(pk=1).first()
+        context["priority_findings"] = monitored.filter(status__in=("active", "acknowledged")).order_by(priority, "-last_detected")[:8]
+        context["scan_settings"] = settings
 
         health=context["health_counts"]
         context["health_buckets"]={"Critical":health["critical"]+health["high"],"Warning":health["medium"]+health["warning"],"Information":health["info"]}
@@ -406,10 +412,8 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         response["Cache-Control"] = "private, no-store"
         return response
 
-    def get_extra_context(self, request):
-        active = action_queryset(HealthFinding, request.user, "view").filter(status__in=("active", "acknowledged"))
-        if hasattr(active, "restrict"):
-            active = active.restrict(request.user, "view")
+    def get_extra_context(self, request, monitored):
+        active = monitored.filter(status__in=("active", "acknowledged"))
         return {
             "health_counts": {
                 "critical": active.filter(severity="critical").count(),
@@ -557,7 +561,7 @@ class AlertRuleView(V1ObjectView):
     queryset = AlertRule.objects.all()
     detail_fields = (
         "name", "enabled", "severities", "statuses",
-        "object_types", "tag_names", "owner_ids",
+        "tag_names", "owner_ids",
         "cooldown_minutes", "repeat_minutes", "notify_on_recovery", "channels",
         "services", "groups", "owner", "description", "comments",
     )
@@ -566,6 +570,8 @@ class AlertRuleView(V1ObjectView):
         from .finding_catalog import trigger_summary
         context = super().get_extra_context(request, instance)
         context["detail_rows"].insert(2, ("Triggers", trigger_summary(instance)))
+        if instance.object_types:
+            context["detail_rows"].insert(3, ("Legacy object filter", ", ".join(map(str, instance.object_types))))
         return context
 
 
@@ -727,4 +733,5 @@ class AlertRuleTestView(LoginRequiredMixin, View):
 
 
 class DashboardView(HealthFindingListView):
+    permission_required = PLUGIN_PERMISSION
     template_name = "netbox_certificates/overview.html"

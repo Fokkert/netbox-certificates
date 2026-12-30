@@ -1,4 +1,4 @@
-from netbox.api.viewsets import NetBoxModelViewSet
+from .access import PluginViewSet
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -84,14 +84,14 @@ class CAImportAPIView(UnifiedImportAPIView):
     ca_only = True
 
 
-class ServiceViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class ServiceViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = Service.objects.all()
     serializer_class = ServiceSerializer
     filterset_class = ServiceFilterSet
 
 
-class ObjectLinkViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class ObjectLinkViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = ObjectLink.objects.select_related("source_type", "target_type")
     serializer_class = ObjectLinkSerializer
@@ -119,7 +119,7 @@ class ObjectLinkViewSet(MetadataExportMixin, NetBoxModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
-class HealthFindingViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class HealthFindingViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = HealthFinding.objects.select_related("object_type", "related_type")
     serializer_class = HealthFindingSerializer
@@ -174,7 +174,7 @@ class HealthFindingViewSet(MetadataExportMixin, NetBoxModelViewSet):
         return Response(self.get_serializer(finding).data)
 
 
-class AlertChannelViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class AlertChannelViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = AlertChannel.objects.all()
     serializer_class = AlertChannelSerializer
@@ -195,7 +195,7 @@ class AlertChannelViewSet(MetadataExportMixin, NetBoxModelViewSet):
         return Response({"detail": f"Test {channel.channel_type} sent successfully.", "sample": sample})
 
 
-class AlertRuleViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class AlertRuleViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = AlertRule.objects.all()
     serializer_class = AlertRuleSerializer
@@ -211,7 +211,7 @@ class AlertRuleViewSet(MetadataExportMixin, NetBoxModelViewSet):
         return Response(dispatch_alerts(rule_ids=[rule.pk], bypass_cooldown=True, user=request.user))
 
 
-class AlertEventViewSet(MetadataExportMixin, NetBoxModelViewSet):
+class AlertEventViewSet(MetadataExportMixin, PluginViewSet):
     background_enabled = False
     queryset = AlertEvent.objects.select_related("rule", "channel", "finding")
     serializer_class = AlertEventSerializer

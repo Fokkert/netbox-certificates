@@ -3,7 +3,7 @@ from drf_spectacular.types import OpenApiTypes
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.views import APIView
+from .access import PluginAPIView
 
 from ..inventory_export import TYPE_LABELS, export_inventory
 from ..services.encryption import PrivateKeyEncryptionError
@@ -14,7 +14,7 @@ class InventoryExportSerializer(serializers.Serializer):
     types = serializers.ListField(child=serializers.ChoiceField(choices=list(TYPE_LABELS)), allow_empty=False)
 
 
-class InventoryExportAPIView(APIView):
+class InventoryExportAPIView(PluginAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(request=InventoryExportSerializer, responses=OpenApiTypes.BINARY)

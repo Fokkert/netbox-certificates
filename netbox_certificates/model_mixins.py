@@ -1,6 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from netbox.models import PrimaryModel as NetBoxPrimaryModel
+from .querysets import PluginQuerySet
 from taggit.managers import TaggableManager
 from extras.managers import NetBoxTaggableManager
 
@@ -25,6 +26,7 @@ def isolated_tags():
 
 class PrimaryModel(NetBoxPrimaryModel):
     """Keep the plugin's owner relationship stable across supported NetBox versions."""
+    objects = PluginQuerySet.as_manager()
     owner = models.ForeignKey("users.Owner", on_delete=models.PROTECT,
                               related_name="+", blank=True, null=True)
     # Avoid Tag.<model>_set collisions with other models.

@@ -6,7 +6,7 @@ GROUPS = {
         ("CSR generation", ("csr_rsa_bits",)),
     ),
     "health": (
-        ("Monitoring", ("monitoring_enabled", "service_checks_enabled", "expiration_warning_days")),
+        ("Monitoring", ("monitoring_enabled", "service_checks_enabled", "expiration_warning_days", "extended_checks")),
         ("Certificate requirements", ("minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
     ),
     "revocation": (
@@ -31,12 +31,13 @@ CATEGORIES = {
 }
 DESCRIPTIONS = {
     "general": "Configure the overview, file imports and default key size for new CSRs.",
-    "health": "Set the expiration window, certificate requirements and live service checks.",
+    "health": "Core checks cover validity, weak certificates and keys, mismatched keys, service names and optional live TLS checks.",
     "revocation": "Select CRL and OCSP methods, scope and verification intervals.",
     "notifications": "Configure delivery, alert rules, scan intervals and history retention.",
 }
 FIELD_TEXT = {
     "expiration_warning_days": ("Expiration warning window (days)", "Show upcoming expirations this many days in advance. Each certificate has a separate notification trigger. New certificates default to 30 days."),
+    "extended_checks": ("Run extended checks", "Also check issuers, policy, duplicates, reuse, incomplete inventory and CSRs. Existing findings stay in Logs when these checks are off."),
     "monitoring_enabled": ("Enable certificate health checks", "Master switch for all certificate checks. When off, per-object overrides cannot enable a check."),
     "notifications_enabled": ("Enable notification delivery", "Master switch for automated alert delivery. Configure recipients and delivery methods below."),
     "minimum_rsa_bits": ("Minimum acceptable RSA key size", "Smaller RSA keys generate a health finding. This does not change existing keys."),

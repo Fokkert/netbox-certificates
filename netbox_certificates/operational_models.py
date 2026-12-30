@@ -128,7 +128,7 @@ class Service(RequestedModel, MonitoringModel, PrimaryModel):
         ordering = ("name",)
         default_related_name = "%(app_label)s_%(model_name)s_set"
         permissions = (
-            ("archive_export_service", "Can archive-export services"),
+            ("archive_export", "Can archive-export services"),
         )
 
     def __str__(self):
@@ -223,7 +223,7 @@ class ObjectLink(PrimaryModel):
             models.Index(fields=("target_type", "target_object_id"), name="nbc_v2_link_dst_idx"),
         )
         permissions = (
-            ("archive_export_objectlink", "Can archive-export object links"),
+            ("archive_export", "Can archive-export object links"),
         )
 
     def __str__(self):
@@ -302,11 +302,11 @@ class HealthFinding(PrimaryModel):
             models.Index(fields=("status", "severity"), name="nbc_v2_health_state_idx"),
         )
         permissions = (
-            ("run_healthscan_healthfinding", "Can run certificate health scans"),
-            ("acknowledge_healthfinding", "Can acknowledge health findings"),
-            ("ignore_healthfinding", "Can ignore health findings"),
-            ("resolve_healthfinding", "Can resolve health findings"),
-            ("archive_export_healthfinding", "Can archive-export health findings"),
+            ("run_healthscan", "Can run certificate health scans"),
+            ("acknowledge", "Can acknowledge health findings"),
+            ("ignore", "Can ignore health findings"),
+            ("resolve", "Can resolve health findings"),
+            ("archive_export", "Can archive-export health findings"),
         )
 
     def __str__(self):
@@ -353,8 +353,8 @@ class AlertChannel(SecretSafeModel, PrimaryModel):
     class Meta:
         ordering = ("name",)
         permissions = (
-            ("test_alertchannel", "Can test alert channels"),
-            ("archive_export_alertchannel", "Can archive-export alert channels"),
+            ("test", "Can test alert channels"),
+            ("archive_export", "Can archive-export alert channels"),
         )
 
     def __str__(self):
@@ -427,8 +427,8 @@ class AlertRule(PrimaryModel):
     class Meta:
         ordering = ("name",)
         permissions = (
-            ("test_alertrule", "Can test alert rules"),
-            ("archive_export_alertrule", "Can archive-export alert rules"),
+            ("test", "Can test alert rules"),
+            ("archive_export", "Can archive-export alert rules"),
         )
 
     def __str__(self):
@@ -455,6 +455,7 @@ class AlertSettings(EventRulesMixin):
     _netbox_private = True
 
     monitoring_enabled = models.BooleanField(default=True)
+    extended_checks = models.BooleanField(default=False)
     revocation_enabled = models.BooleanField(default=False)
     monitoring_defaults = models.JSONField(default=dict, blank=True)
     notifications_enabled = models.BooleanField(default=True)
@@ -537,7 +538,7 @@ class AlertEvent(PrimaryModel):
         ordering = ("-created",)
         default_permissions = ("view", "change", "delete")
         permissions = (
-            ("archive_export_alertevent", "Can archive-export alert events"),
+            ("archive_export", "Can archive-export alert events"),
         )
 
     def __str__(self):

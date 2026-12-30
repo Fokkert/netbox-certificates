@@ -11,7 +11,7 @@ from .operational_models import AlertSettings
 
 
 PREFERENCE_FIELDS = (
-    "health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes",
+    "extended_checks", "health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes",
     "expiration_warning_days", "import_chain_default", "preserve_archive_default", "csr_rsa_bits",
     "vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence",
 )

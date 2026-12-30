@@ -13,11 +13,12 @@ from django.db import transaction
 from django.db.models import Q, F
 from django.utils import timezone
 
+from ..finding_catalog import LIVE_CODES, monitored_findings
 from ..operational_choices import FindingSeverityChoices, FindingStatusChoices
 from ..models import Bundle, Certificate, CSR, PrivateKey
 from ..operational_models import HealthFinding, Service
 from .expiry import certificate_alert_due
-from .monitoring_settings import enabled, monitoring_snapshot
+from .monitoring_settings import current_settings, enabled, monitoring_snapshot
 
 
 ACTIVE = FindingStatusChoices.ACTIVE
@@ -38,6 +39,8 @@ def _stable_fingerprint(code, obj, related=None, evidence=None):
 
 
 def check_name(code, category, obj=None):
+    if code.startswith("PRIVATE_KEY_REUSED"):
+        return "key_reuse"
     if obj is not None and obj._meta.model_name == "service":
         return "service"
     if code.startswith(("CERT_EXPIR", "CERT_NOT_YET")):
@@ -50,8 +53,6 @@ def check_name(code, category, obj=None):
         return "chain"
     if category == "configuration":
         return "compliance"
-    if "REUSE" in code:
-        return "key_reuse"
     if category == "bundle":
         return "bundle"
     return "cryptography"
@@ -279,12 +280,12 @@ def _verify_parent_signature(cert):
         return False
 
 
-def _certificate_findings(cert, now, warning_days=30):
+def _certificate_findings(cert, now, warning_days=30, *, extended=False):
     if enabled(cert, "expiration"):
         not_before, not_after = _validity(cert)
         if not_before and now < not_before:
             _finding("CERT_NOT_YET_VALID", "validity", FindingSeverityChoices.HIGH, cert, "Certificate is not yet valid.")
-        if not_after:
+        elif not_after:
             if now >= not_after:
                 _finding("CERT_EXPIRED", "validity", FindingSeverityChoices.CRITICAL, cert, "Certificate has expired.")
             else:
@@ -299,12 +300,15 @@ def _certificate_findings(cert, now, warning_days=30):
                 else:
                     sev = FindingSeverityChoices.WARNING
                 if sev:
+                    duration = "less than a day" if not remaining.days else f"{remaining.days} days"
+                    if remaining.days == 1:
+                        duration = "1 day"
                     _finding(
                         "CERT_EXPIRING",
                         "validity",
                         sev,
                         cert,
-                        f"Certificate expires in {max(0, remaining.days)} days.",
+                        f"Certificate expires in {duration}.",
                         evidence={"days_remaining": remaining.days},
                     )
 
@@ -339,6 +343,9 @@ def _certificate_findings(cert, now, warning_days=30):
                 cert,
                 f"Certificate uses weak signature algorithm {sig}.",
             )
+
+    if not extended or not enabled(cert, "chain"):
+        return
 
     parent = _value(cert, "parent_certificate", "parent")
     is_ca = bool(_value(cert, "is_ca", default=False))
@@ -478,14 +485,16 @@ def _duplicate_findings(model, attr, code, category, severity, label):
             )
 
 
-def _bundle_findings(bundle):
+def _bundle_findings(bundle, *, extended=False):
     if not enabled(bundle, "bundle"):
         return
     cert = _value(bundle, "certificate")
     key = _value(bundle, "private_key")
-    csr = _value(bundle, "csr")
+    csr = _value(bundle, "csr") if extended else None
     primaries = [item for item in (cert, key, csr) if item is not None]
     if len(primaries) < 2:
+        if not extended:
+            return
         _finding(
             "BUNDLE_INCOMPLETE",
             "relationship",
@@ -506,7 +515,7 @@ def _bundle_findings(bundle):
         )
 
 
-def _private_key_findings(key, now):
+def _private_key_findings(key, now, *, extended=False):
     if enabled(key, "cryptography"):
         key_type = _key_type(key)
         bits = _key_bits(key)
@@ -538,7 +547,7 @@ def _private_key_findings(key, now):
                 "Private key uses DSA, which is unsuitable for modern TLS deployments.",
             )
 
-    if not (enabled(key, "key_reuse") or enabled(key, "chain")):
+    if not extended or not (enabled(key, "key_reuse") or enabled(key, "chain")):
         return
     public_fingerprint = _public_key_fingerprint(key)
     matching_certificates = list(
@@ -682,16 +691,16 @@ def _certificate_service_reuse_findings(cert):
     _finding(code, "service", severity, cert, summary, evidence=evidence)
 
 
-def _service_findings(service):
+def _service_findings(service, *, extended=False):
     if not service.enabled or not enabled(service, "service"):
         return
     certs = list(service.certificates.all())
-    bundles = list(service.bundles.select_related("certificate", "private_key", "csr"))
+    bundles = list(service.bundles.all())
     effective_certs = certs + [bundle.certificate for bundle in bundles if bundle.certificate_id]
     seen = set()
     effective_certs = [c for c in effective_certs if not (c.pk in seen or seen.add(c.pk))]
 
-    if not effective_certs and service.protocol.lower() in {"https", "tls", "ssl", "ldaps", "smtps", "imaps", "pop3s"}:
+    if extended and not effective_certs and service.protocol.lower() in {"https", "tls", "ssl", "ldaps", "smtps", "imaps", "pop3s"}:
         _finding(
             "SERVICE_WITHOUT_CERTIFICATE",
             "service",
@@ -730,6 +739,8 @@ def _service_findings(service):
             },
         )
 
+    if not extended:
+        return
     linked_csrs = list(service.csrs.all()) + [b.csr for b in bundles if b.csr_id]
     csr_fingerprints = {_public_key_fingerprint(csr) for csr in linked_csrs if csr and _public_key_fingerprint(csr)}
     if cert_fingerprints and csr_fingerprints and cert_fingerprints.isdisjoint(csr_fingerprints):
@@ -757,6 +768,8 @@ def _service_findings(service):
             },
         )
 
+    if not enabled(service, "key_reuse"):
+        return
     fingerprints = defaultdict(list)
     for key in linked_keys:
         if key and _public_key_fingerprint(key):
@@ -823,79 +836,85 @@ def _live_service_findings(service, settings):
 @monitoring_snapshot
 @transaction.atomic
 def refresh_health_findings():
-    from netbox_certificates.services.monitoring_settings import switches as monitoring_switches
-    config=monitoring_switches()
-    if not config.get("enabled",True):
-        return {"active":HealthFinding.objects.filter(status=ACTIVE).count(),
-                "total":HealthFinding.objects.count(),"skipped":"monitoring_disabled"}
+    settings = current_settings()
+    current = monitored_findings(HealthFinding.objects.all(), settings)
+    if not settings.monitoring_enabled:
+        return {
+            "active": current.filter(status=ACTIVE).count(),
+            "total": HealthFinding.objects.count(),
+            "skipped": "monitoring_disabled",
+        }
     started = timezone.now()
-    now = timezone.now()
-
-    from ..operational_models import AlertSettings
-    settings = AlertSettings.objects.first() or AlertSettings()
     from .linker import resolve_certificate_parent
-    for cert in Certificate.objects.all():
-        if enabled(cert, "chain"):
+
+    extended = settings.extended_checks
+    for cert in Certificate.objects.all().iterator():
+        if extended and enabled(cert, "chain"):
             resolve_certificate_parent(cert)
-        _certificate_findings(cert, now, warning_days=settings.expiration_warning_days)
-        _certificate_service_reuse_findings(cert)
-    for key in PrivateKey.objects.all():
-        _private_key_findings(key, now)
-    for csr in CSR.objects.all():
-        _csr_findings(csr)
-    for bundle in Bundle.objects.select_related("certificate", "private_key", "csr"):
-        _bundle_findings(bundle)
-    for service in Service.objects.prefetch_related(
-        "certificates", "private_keys", "csrs", "bundles__certificate", "bundles__private_key", "bundles__csr"
-    ):
-        _service_findings(service)
+        _certificate_findings(cert, started, settings.expiration_warning_days, extended=extended)
+        if extended:
+            _certificate_service_reuse_findings(cert)
+    for key in PrivateKey.objects.all().iterator():
+        _private_key_findings(key, started, extended=extended)
+    members = ["certificate", "private_key"]
+    relations = ["certificates", "private_keys", "bundles__certificate", "bundles__private_key"]
+    if extended:
+        members.append("csr")
+        relations.extend(["csrs", "bundles__csr"])
+    for bundle in Bundle.objects.select_related(*members).iterator():
+        _bundle_findings(bundle, extended=extended)
+    for service in Service.objects.filter(enabled=True).prefetch_related(*relations).iterator(chunk_size=200):
+        _service_findings(service, extended=extended)
         _live_service_findings(service, settings)
 
-    for model in (Certificate, CSR):
-        for artifact in model.objects.all().iterator(chunk_size=200):
-            if not enabled(artifact, "compliance"):
-                continue
-            violations = _evaluate_checks(settings, artifact)
-            if violations:
-                _finding("CERTIFICATE_SETTINGS_VIOLATION", "configuration", FindingSeverityChoices.HIGH,
-                         artifact, "Cryptographic material does not meet the configured certificate checks.",
-                         evidence={"violations": violations})
+    if extended:
+        for csr in CSR.objects.all().iterator():
+            _csr_findings(csr)
+        for model in (Certificate, CSR):
+            for artifact in model.objects.all().iterator(chunk_size=200):
+                if not enabled(artifact, "compliance"):
+                    continue
+                violations = _evaluate_checks(settings, artifact)
+                if violations:
+                    _finding("CERTIFICATE_SETTINGS_VIOLATION", "configuration", FindingSeverityChoices.HIGH,
+                             artifact, "Cryptographic material does not meet the configured certificate checks.",
+                             evidence={"violations": violations})
 
-    _duplicate_findings(
-        Certificate,
-        "fingerprint_sha256",
-        "DUPLICATE_CERTIFICATE",
-        "duplicate",
-        FindingSeverityChoices.WARNING,
-        "Certificate material",
-    )
-    _duplicate_findings(
-        PrivateKey,
-        "public_key_fingerprint",
-        "DUPLICATE_PRIVATE_KEY",
-        "duplicate",
-        FindingSeverityChoices.HIGH,
-        "Private-key public identity",
-    )
-    _duplicate_findings(
-        CSR,
-        "fingerprint_sha256",
-        "DUPLICATE_CSR",
-        "duplicate",
-        FindingSeverityChoices.INFO,
-        "CSR material",
-    )
-    _duplicate_findings(
-        Bundle,
-        "identity_fingerprint",
-        "DUPLICATE_BUNDLE",
-        "duplicate",
-        FindingSeverityChoices.WARNING,
-        "Bundle cryptographic identity",
-    )
+        _duplicate_findings(
+            Certificate,
+            "fingerprint_sha256",
+            "DUPLICATE_CERTIFICATE",
+            "duplicate",
+            FindingSeverityChoices.WARNING,
+            "Certificate material",
+        )
+        _duplicate_findings(
+            PrivateKey,
+            "public_key_fingerprint",
+            "DUPLICATE_PRIVATE_KEY",
+            "duplicate",
+            FindingSeverityChoices.HIGH,
+            "Private-key public identity",
+        )
+        _duplicate_findings(
+            CSR,
+            "fingerprint_sha256",
+            "DUPLICATE_CSR",
+            "duplicate",
+            FindingSeverityChoices.INFO,
+            "CSR material",
+        )
+        _duplicate_findings(
+            Bundle,
+            "identity_fingerprint",
+            "DUPLICATE_BUNDLE",
+            "duplicate",
+            FindingSeverityChoices.WARNING,
+            "Bundle cryptographic identity",
+        )
 
     # Resolve findings that were active before this run but were not observed again.
-    stale = HealthFinding.objects.exclude(
+    stale = current.exclude(
         status=FindingStatusChoices.RESOLVED,
     ).filter(last_detected__lt=started)
     for finding in stale.exclude(category="revocation").select_related("object_type"):
@@ -903,7 +922,7 @@ def refresh_health_findings():
         check = check_name(finding.code, finding.category, obj)
         if obj is None or not enabled(obj, check):
             continue
-        if finding.code.startswith("SERVICE_CERTIFICATE_") and (not settings.service_checks_enabled or not getattr(obj,"certificate_check_enabled",False)):
+        if finding.code in LIVE_CODES and (not settings.service_checks_enabled or not getattr(obj,"certificate_check_enabled",False)):
             continue
         finding.status = FindingStatusChoices.RESOLVED
         finding.save(update_fields=("status","resolved_at"))
@@ -911,6 +930,6 @@ def refresh_health_findings():
         emit("finding_changed",finding,outcome="resolved")
 
     return {
-        "active": HealthFinding.objects.filter(status=FindingStatusChoices.ACTIVE).count(),
+        "active": current.filter(status=ACTIVE).count(),
         "total": HealthFinding.objects.count(),
     }

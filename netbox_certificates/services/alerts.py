@@ -1,4 +1,4 @@
-from .monitoring_settings import switches as monitoring_switches
+from .monitoring_settings import current_settings, monitoring_snapshot, switches as monitoring_switches
 from .network import request as network_request
 import json
 from datetime import timedelta
@@ -15,6 +15,7 @@ from ..operational_choices import (
     FindingStatusChoices,
 )
 from ..operational_models import AlertEvent, AlertRule, HealthFinding
+from ..finding_catalog import LIVE_CODES, monitored_findings
 from .expiry import certificate_alert_due
 from .delivery_errors import DeliveryConfigurationError, smtp_context
 
@@ -24,7 +25,9 @@ def _matches(rule, finding):
     from .monitoring_settings import enabled
     obj = finding.affected_object
     check = finding.evidence.get("method", "crl") if finding.category == "revocation" else check_name(finding.code, finding.category, obj)
-    if obj is None or not enabled(obj,check,notifications=True):
+    if obj is None or not enabled(obj, check) or not enabled(obj, check, notifications=True):
+        return False
+    if finding.code in LIVE_CODES and not getattr(obj, "certificate_check_enabled", False):
         return False
     if rule.finding_codes and finding.code not in rule.finding_codes:
         return False
@@ -37,10 +40,6 @@ def _matches(rule, finding):
         if not rule.notify_on_recovery:
             return False
     elif rule.statuses and finding.status not in rule.statuses:
-        return False
-
-    obj = finding.affected_object
-    if obj is None:
         return False
 
     if rule.object_types and obj._meta.label_lower not in set(rule.object_types):
@@ -99,10 +98,13 @@ def _recent_event(rule, channel, finding):
         status=AlertEventStatusChoices.DELIVERED,
     )
 
-    # Recovery is a one-time state transition, not a repeating condition.
+    # Each occurrence has its own delivery history.
     delivered = delivered.filter(created__gte=finding.first_detected)
     if finding.status == FindingStatusChoices.RESOLVED:
-        return delivered.filter(payload_summary__finding_status=FindingStatusChoices.RESOLVED).exists()
+        # Only send a recovery to a destination that received this occurrence.
+        return not delivered.exists() or delivered.filter(
+            payload_summary__finding_status=FindingStatusChoices.RESOLVED
+        ).exists()
 
     delivered = delivered.exclude(payload_summary__finding_status=FindingStatusChoices.RESOLVED)
 
@@ -290,17 +292,23 @@ def _failed_event_blocked(rule, channel, finding):
     return last.created >= timezone.now() - timedelta(minutes=max(15, rule.cooldown_minutes))
 
 
+@monitoring_snapshot
 def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
     from .delivery import delivery_claim, deliver_with_retries
     from .events import emit
     delivered = failed = skipped = 0
-    findings = HealthFinding.objects.filter(
+    settings = current_settings()
+    if not settings.notifications_enabled:
+        return {"delivered": 0, "failed": 0, "skipped": 0}
+    findings = monitored_findings(HealthFinding.objects.all(), settings).filter(
         status__in=(
             FindingStatusChoices.ACTIVE,
             FindingStatusChoices.ACKNOWLEDGED,
             FindingStatusChoices.RESOLVED,
         )
     ).select_related("object_type", "related_type")
+    if not settings.service_checks_enabled:
+        findings = findings.exclude(code__in=LIVE_CODES)
     rules = AlertRule.objects.filter(enabled=True)
     if rule_ids is not None:
         rules = rules.filter(pk__in=list(rule_ids))
@@ -309,17 +317,23 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
         from ..permissions import action_queryset
         rules = rules.filter(pk__in=action_queryset(AlertRule, user, "test").values("pk"))
         findings = findings.restrict(user, "view")
-    for rule in rules.prefetch_related("channels", "services", "groups"):
+    for rule in rules.prefetch_related("services", "groups"):
         channels = rule.channels.filter(enabled=True)
         if user is not None:
             channels = channels.restrict(user, "view")
         channels = list(channels)
+        if not channels:
+            continue
         for finding in findings:
             if not _matches(rule, finding):
                 continue
             for channel in channels:
                 with delivery_claim(rule, channel, finding) as acquired:
-                    if not acquired or (not bypass_cooldown and (_failed_event_blocked(rule, channel, finding) or _recent_event(rule, channel, finding))):
+                    recovery = finding.status == FindingStatusChoices.RESOLVED
+                    if not acquired or (not bypass_cooldown and _failed_event_blocked(rule, channel, finding)):
+                        skipped += 1
+                        continue
+                    if (recovery or not bypass_cooldown) and _recent_event(rule, channel, finding):
                         skipped += 1
                         continue
                     event = AlertEvent(rule=rule, channel=channel, finding=finding,

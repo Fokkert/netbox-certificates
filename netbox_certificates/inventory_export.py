@@ -16,7 +16,7 @@ from .bulk_export import EXPORT_CONFIG, _bundle_members, _material_for_object, _
 from .empty_exports import empty_export_response
 from .export_names import unique_bundle_directory
 from .metadata_export import CONFIG, serialize_object
-from .permissions import action_queryset, require_action_permission
+from .permissions import action_queryset, permission_name, require_action_permission, require_key_download
 
 
 TYPE_LABELS = {
@@ -26,7 +26,30 @@ TYPE_LABELS = {
 }
 
 
+def export_permission(kind):
+    if kind in EXPORT_CONFIG:
+        return EXPORT_CONFIG[kind]["model"], EXPORT_CONFIG[kind]["action"]
+    model, _, action, _ = CONFIG[kind]
+    return model, action
+
+
+def export_choices(user):
+    choices = []
+    for kind, label in TYPE_LABELS.items():
+        model, action = export_permission(kind)
+        if user.has_perm(permission_name(model, "view")) and user.has_perm(permission_name(model, action)):
+            choices.append((kind, label))
+    return choices
+
+
 class InventoryExportForm(forms.Form):
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = export_choices(user)
+        if not choices:
+            raise PermissionDenied
+        self.fields["types"].choices = choices
+
     types = forms.MultipleChoiceField(choices=list(TYPE_LABELS.items()),
                                      widget=forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"}),
                                      initial=["certificate", "privatekey", "csr", "bundle"], label="Object types")
@@ -35,17 +58,10 @@ class InventoryExportForm(forms.Form):
 def export_inventory(request, selected):
     querysets = {}
     for kind in selected:
-        if kind in EXPORT_CONFIG:
-            model, action = EXPORT_CONFIG[kind]["model"], EXPORT_CONFIG[kind]["action"]
-        else:
-            model, _, action, _ = CONFIG[kind]
+        model, action = export_permission(kind)
         require_action_permission(model, request.user, action)
         queryset = action_queryset(model, request.user, action)
-        if kind == "privatekey" and not request.user.is_superuser:
-            raise PermissionDenied("Private-key export requires a NetBox superuser.")
         if kind == "bundle":
-            if not request.user.is_superuser and queryset.filter(private_key__isnull=False).exists():
-                raise PermissionDenied("The Bundle selection contains private keys and requires a NetBox superuser.")
             queryset = queryset.select_related("certificate", "private_key", "csr").prefetch_related("chain_certificates")
         querysets[kind] = queryset.order_by("pk")
     if not any(queryset.exists() for queryset in querysets.values()):
@@ -62,6 +78,7 @@ def export_inventory(request, selected):
                     manifest["objects"].append(_object_manifest(obj))
                     if kind in EXPORT_CONFIG:
                         if kind == "bundle":
+                            require_key_download(request.user, obj)
                             directory = "bundles/" + unique_bundle_directory(obj, directories)
                             members = _bundle_members(obj, directory=directory, include_chain=True)
                         else:
@@ -85,10 +102,10 @@ def export_inventory(request, selected):
 
 class InventoryExportView(LoginRequiredMixin, View):
     def get(self, request):
-        return render(request, "netbox_certificates/inventory_export.html", {"form": InventoryExportForm()})
+        return render(request, "netbox_certificates/inventory_export.html", {"form": InventoryExportForm(request.user)})
 
     def post(self, request):
-        form = InventoryExportForm(request.POST)
+        form = InventoryExportForm(request.user, request.POST)
         if form.is_valid():
             from .services.encryption import PrivateKeyEncryptionError
             try:

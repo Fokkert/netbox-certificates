@@ -4,7 +4,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from .access import PluginAPIView
 
 from ..backup import read_upload
 from ..services.backup import BackupError
@@ -25,7 +25,7 @@ class MetadataImportSerializer(serializers.Serializer):
 
 
 
-class MetadataImportAPIView(APIView):
+class MetadataImportAPIView(PluginAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(request=MetadataImportSerializer, responses=OpenApiTypes.OBJECT)

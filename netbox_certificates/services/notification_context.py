@@ -14,7 +14,7 @@ def fields(obj, finding):
     if getattr(obj,"valid_to",None):
         values.append(("Expires",obj.valid_to.isoformat()))
         from .expiry import remaining_days
-        values.append(("Days remaining",str(remaining_days(obj))))
+        values.append(("Days remaining", str(max(0, remaining_days(obj)))))
     evidence=finding.evidence or {}
     for key,label in (("url","Endpoint"),("reason","Reason"),("method","Method")):
         value=evidence.get(key)

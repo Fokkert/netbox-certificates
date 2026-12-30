@@ -3,10 +3,10 @@ from netbox_certificates.choices import CertificateStatusChoices
 
 
 def calculate_certificate_status(valid_from, valid_to, *, now=None):
-    if valid_from is None or valid_to is None:
+    if valid_from is None or valid_to is None or valid_from >= valid_to:
         return CertificateStatusChoices.INVALID
     now = now or timezone.now()
-    if valid_to < now:
+    if valid_to <= now:
         return CertificateStatusChoices.EXPIRED
     if valid_from > now:
         return CertificateStatusChoices.NOT_YET_VALID
@@ -17,9 +17,9 @@ def certificate_validity(certificate, *, now=None):
     from .expiry import alert_trigger_at
     now = now or timezone.now()
     start, end = certificate.valid_from, certificate.valid_to
-    if start is None or end is None or start > end:
+    if start is None or end is None or start >= end:
         return "invalid"
-    if end < now:
+    if end <= now:
         return "expired"
     if start > now:
         return "not_yet_valid"

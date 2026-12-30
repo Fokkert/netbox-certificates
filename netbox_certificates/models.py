@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from netbox.models import NetBoxModel
 from .model_mixins import PrimaryModel, isolated_tags
 
+from .querysets import PluginQuerySet
 from .group_types import GROUP_TYPES, validate_group
 
 from .choices import (
@@ -43,7 +44,7 @@ class ArtifactGroup(PrimaryModel):
         ordering = ("name",)
         verbose_name = "group"
         verbose_name_plural = "groups"
-        permissions = (("archive_export_artifactgroup", "Can archive-export groups"),)
+        permissions = (("archive_export", "Can archive-export groups"),)
 
     def __str__(self):
         return self.name
@@ -172,7 +173,11 @@ class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel
         ordering = ("name", "valid_to")
         verbose_name = "certificate"
         verbose_name_plural = "certificates"
-        permissions = (("download_certificate", "Can download certificate material"), ("check_revocation_certificate", "Can check certificate revocation"))
+        permissions = (
+            ("view_plugin", "Can access SSL Certificates and its overview"),
+            ("download", "Can download material"),
+            ("check_revocation", "Can check certificate revocation"),
+        )
 
     def __str__(self):
         return self.name
@@ -209,7 +214,7 @@ class PrivateKey(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel)
         ordering = ("name",)
         verbose_name = "private key"
         verbose_name_plural = "private keys"
-        permissions = (("download_privatekey", "Can download private key material"), ("use_privatekey", "Can use private key to sign CSRs"))
+        permissions = (("download", "Can download material"), ("use", "Can use private key to sign CSRs"))
 
     def __str__(self):
         return self.name
@@ -240,7 +245,7 @@ class CSR(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel):
         ordering = ("name",)
         verbose_name = "CSR"
         verbose_name_plural = "CSRs"
-        permissions = (("download_csr", "Can download CSR material"),)
+        permissions = (("download", "Can download material"),)
 
     def __str__(self):
         return self.name
@@ -290,8 +295,8 @@ class Bundle(SecretSafeModel, MonitoringModel, PrimaryModel):
         verbose_name = "bundle"
         verbose_name_plural = "bundles"
         permissions = (
-            ("export_bundle", "Can export bundle material"),
-            ("export_pfx_bundle", "Can export bundle as PKCS#12/PFX"),
+            ("export", "Can export bundle material"),
+            ("export_pfx", "Can export bundle as PKCS#12/PFX"),
         )
 
     def __str__(self):
@@ -302,6 +307,7 @@ class Bundle(SecretSafeModel, MonitoringModel, PrimaryModel):
 
 
 class ArtifactLink(NetBoxModel):
+    objects = PluginQuerySet.as_manager()
     tags = isolated_tags()
     source_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name="ncm_certificate_source_links")
     source_id = models.PositiveBigIntegerField()

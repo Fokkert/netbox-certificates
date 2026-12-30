@@ -4,6 +4,30 @@ from django.utils import timezone
 from netbox_certificates.constants import EXPIRY_CRITICAL_DAYS, EXPIRY_WARNING_DAYS
 
 
+def validity_progress(certificate, now=None):
+    """Only count time inside the validity interval, including for future certificates."""
+    from .status import certificate_validity
+
+    now = now or timezone.now()
+    status = certificate_validity(certificate, now=now)
+    if status == "invalid":
+        return {"label": "Invalid dates", "percent": None}
+    start, end = certificate.valid_from, certificate.valid_to
+    remaining = max(timedelta(0), end - max(start, now))
+    percent = round(100 * (remaining / (end - start)), 1)
+    days = remaining.days
+    if remaining and not days:
+        duration = "<1 day"
+    else:
+        duration = "1 day" if days == 1 else f"{days} days"
+    return {
+        "label": status.replace("_", " ").title(),
+        "duration": duration,
+        "percent": percent,
+        "color": {"expired": "danger", "expiring_soon": "warning", "not_yet_valid": "secondary"}.get(status, "success"),
+    }
+
+
 def remaining_seconds(certificate, now=None):
     now = now or timezone.now()
     if certificate.valid_to is None:

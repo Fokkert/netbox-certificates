@@ -1,5 +1,5 @@
 """A single configuration screen backed by the existing delivery engine."""
-from .finding_catalog import DEFAULT_CONDITIONS, FINDING_LABELS, selected_codes, rule_title
+from .finding_catalog import DEFAULT_CONDITIONS, condition_choices, selected_codes, rule_title
 
 from django import forms
 from django.contrib import messages
@@ -30,7 +30,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
                                          help_text="")
     enabled = forms.BooleanField(required=False, label="Enable the default alert rule", help_text="Uses the delivery methods configured on this page. The global Notifications switch must also be enabled.")
     finding_codes = forms.MultipleChoiceField(
-        choices=list(FINDING_LABELS.items()), initial=DEFAULT_CONDITIONS, label="Send an alert for",
+        choices=condition_choices(), initial=DEFAULT_CONDITIONS, label="Send an alert for",
         help_text="Select the exact conditions for the default rule. Each selected condition is evaluated independently.",
     )
     repeat_days = forms.FloatField(min_value=0, max_value=3650, initial=7, required=False,

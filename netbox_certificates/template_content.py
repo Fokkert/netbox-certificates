@@ -7,7 +7,7 @@ from netbox.plugins import PluginTemplateExtension
 from . import config
 
 from .operational_models import ObjectLink
-from .permissions import action_queryset, object_allowed
+from .permissions import can_access_plugin, action_queryset, object_allowed
 
 
 PLUGIN_RELATIONSHIP_MODELS = [
@@ -64,7 +64,7 @@ class ServiceAssignmentsExtension(PluginTemplateExtension):
         if services is None:
             return ""
         request = self.context.get("request")
-        if request is None:
+        if request is None or not can_access_plugin(request.user):
             return ""
         return self.render(
             "netbox_certificates/inc/service_assignments.html",
@@ -81,7 +81,9 @@ class ObjectLinksExtension(PluginTemplateExtension):
         if obj is None or not getattr(obj, "pk", None):
             return ""
         request = self.context.get("request")
-        if request is None:
+        if request is None or not can_access_plugin(request.user):
+            return ""
+        if not request.user.has_perm("netbox_certificates.view_objectlink"):
             return ""
         content_type = ContentType.objects.get_for_model(obj, for_concrete_model=False)
         links = action_queryset(ObjectLink, request.user, "view").filter(
@@ -107,7 +109,7 @@ class ObjectLinksExtension(PluginTemplateExtension):
 class CertificatesHead(PluginTemplateExtension):
     def head(self):
         match = self.context["request"].resolver_match
-        if not match:
+        if not match or not can_access_plugin(self.context["request"].user):
             return ""
         if match.view_name == "core:plugin" and match.kwargs.get("name") == config.name:
             # NetBox 4.7 copies only the author and summary for local packages.
@@ -129,6 +131,8 @@ class ObjectActions(PluginTemplateExtension):
     def buttons(self):
         obj = self.context["object"]
         user = self.context["request"].user
+        if not can_access_plugin(user):
+            return ""
         kind = obj._meta.model_name
         context = {"kind": kind}
         if kind in ("alertchannel", "alertrule"):
@@ -137,9 +141,9 @@ class ObjectActions(PluginTemplateExtension):
         else:
             if user.has_perm("netbox_certificates.add_objectlink"):
                 context["link_type"] = ContentType.objects.get_for_model(obj).pk
-            if kind == "bundle":
-                context["export"] = object_allowed(user, obj, "export") or object_allowed(user, obj, "export_pfx")
-            if kind in ("certificate", "csr") or (kind == "privatekey" and user.is_superuser):
+            if kind == "bundle" and (not obj.private_key_id or object_allowed(user, obj.private_key, "download")):
+                context["export"] = object_allowed(user, obj, "export")
+            if kind in ("certificate", "csr", "privatekey"):
                 context["download"] = object_allowed(user, obj, "download")
             if kind == "certificate" and object_allowed(user, obj, "check_revocation"):
                 from .services.monitoring_settings import enabled

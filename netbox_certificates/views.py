@@ -35,7 +35,7 @@ from .forms import (
     PrivateKeyArtifactFilterForm, PrivateKeyBulkEditForm, PrivateKeyForm, UnifiedImportForm,
 )
 from .models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CSR, PrivateKey
-from .permissions import action_queryset as _action_queryset, object_allowed as _object_allowed
+from .permissions import IMPORT_PERMISSIONS, require_key_download, action_queryset as _action_queryset, object_allowed as _object_allowed
 from .services.chain import ordered_chain, validate_chain
 from .services.csr import CSRGenerationError
 from .services.encryption import PrivateKeyEncryptionError, decrypt_private_key
@@ -400,6 +400,12 @@ class ArtifactGroupBulkDeleteView(SmartBulkDeleteView):
 class UnifiedImportView(LoginRequiredMixin, View):
     ca_only = False
     template_name = "netbox_certificates/import_objects.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not any(request.user.has_perm(perm) for perm in IMPORT_PERMISSIONS.values()):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
     def _context(self, request, form=None):
         return {"form": form or UnifiedImportForm(user=request.user), "ca_only": self.ca_only,
                 "return_url": (reverse("plugins:netbox_certificates:certificate_list") + "?is_ca=true") if self.ca_only else reverse("plugins:netbox_certificates:dashboard")}
@@ -414,13 +420,7 @@ class UnifiedImportView(LoginRequiredMixin, View):
         if total > MAX_UPLOAD_BYTES:
             form.add_error("files", f"Combined upload is too large ({total} bytes); limit is {MAX_UPLOAD_BYTES} bytes.")
             return render(request, self.template_name, self._context(request, form))
-        allowed_kinds = {
-            kind for kind, permission in {
-                "certificate": "netbox_certificates.add_certificate",
-                "csr": "netbox_certificates.add_csr",
-                "private_key": "netbox_certificates.add_privatekey",
-            }.items() if request.user.has_perm(permission)
-        }
+        allowed_kinds = {kind for kind, perm in IMPORT_PERMISSIONS.items() if request.user.has_perm(perm)}
         if not allowed_kinds:
             raise PermissionDenied("You do not have permission to import certificate objects.")
         items = [UploadItem(upload.name, upload.read()) for upload in uploads]
@@ -527,8 +527,6 @@ def _archive_bytes(files, archive_format):
 class DownloadArtifactView(LoginRequiredMixin, View):
     def get(self, request, kind, pk):
         if kind not in {"certificate", "privatekey", "csr"}: raise Http404("Unknown downloadable artifact type.")
-        if kind == "privatekey" and not request.user.is_superuser:
-            raise PermissionDenied("Private-key material export requires a NetBox superuser.")
         model = ARTIFACT_MODELS[kind]
         try: obj = _action_queryset(model, request.user, "download").get(pk=pk)
         except model.DoesNotExist: raise Http404("Object not found.")
@@ -562,6 +560,7 @@ class BundleExportView(LoginRequiredMixin, View):
         context = lambda bundle: {"object": bundle, "form": form, "return_url": bundle.get_absolute_url(), "success_url": reverse("plugins:netbox_certificates:bundle_list")}
         if not form.is_valid(): return render(request, self.template_name, context(page_bundle))
         d = form.cleaned_data; bundle = self._bundle(request, pk, "export_pfx" if d.get("export_pfx") else "export")
+        require_key_download(request.user, bundle)
         if sum(member is not None for member in (bundle.certificate, bundle.private_key, bundle.csr)) < 2:
             form.add_error(None, "A Bundle must contain at least two matching primary objects before export."); return render(request, self.template_name, context(bundle))
         try:

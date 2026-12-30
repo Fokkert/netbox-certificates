@@ -6,7 +6,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from .access import PluginAPIView
 
 from ..alert_settings import AlertSettingsForm
 from ..operational_models import AlertSettings
@@ -30,6 +30,9 @@ class AlertSettingsSerializer(serializers.Serializer):
                 output = serializers.FloatField(min_value=field.min_value, max_value=field.max_value, allow_null=not field.required, **options)
             elif isinstance(field, forms.IntegerField):
                 output = serializers.IntegerField(min_value=field.min_value, max_value=field.max_value, allow_null=not field.required, **options)
+            elif name == "finding_codes":
+                from ..finding_catalog import FINDING_CODES
+                output = serializers.ListField(child=serializers.ChoiceField(choices=FINDING_CODES), **options)
             elif isinstance(field, forms.MultipleChoiceField):
                 output = serializers.ListField(child=serializers.ChoiceField(choices=list(field.choices)), **options)
             elif isinstance(field, forms.ChoiceField):
@@ -79,7 +82,7 @@ class AlertSettingsSerializer(serializers.Serializer):
             raise ValidationError({"detail": getattr(exc, "messages", [str(exc)])}) from exc
 
 
-class AlertSettingsAPIView(APIView):
+class AlertSettingsAPIView(PluginAPIView):
     permission_classes = [IsAuthenticated]
     test_method = None
 

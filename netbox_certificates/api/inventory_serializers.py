@@ -141,6 +141,7 @@ class HealthFindingSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer)
 class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     mattermost_token = serializers.CharField(write_only=True, required=False, allow_blank=False)
     smtp_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    mattermost_token_configured = serializers.SerializerMethodField()
     smtp_password_configured = serializers.SerializerMethodField()
     webhook_url = serializers.URLField(write_only=True, required=False, allow_blank=True)
     webhook_headers = serializers.JSONField(write_only=True, required=False)
@@ -153,11 +154,14 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
             "smtp_host", "smtp_port", "smtp_username", "smtp_password", "smtp_password_configured",
             "smtp_use_tls", "smtp_use_ssl", "smtp_verify_tls", "webhook_verify_tls", "from_email",
             "webhook_method", "webhook_url", "webhook_headers", "webhook_configured", "subject_prefix",
-            "mattermost_url", "mattermost_channel_id", "mattermost_token", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions",
+            "mattermost_url", "mattermost_channel_id", "mattermost_token", "mattermost_token_configured", "mattermost_verify_tls", "mattermost_ca_bundle", "mattermost_timeout", "mattermost_mentions",
             "owner", "description", "comments", "tags", "custom_fields",
             "created", "last_updated",
         )
         brief_fields = ("id", "url", "display_url", "display", "name", "enabled", "channel_type")
+
+    def get_mattermost_token_configured(self, obj):
+        return bool(obj.mattermost_token_encrypted)
 
     def get_smtp_password_configured(self, obj):
         return bool(obj.smtp_password_encrypted)
@@ -217,6 +221,10 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
 class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     def validate(self, attrs):
         from ..finding_catalog import FINDING_CODES, FINDING_CATEGORIES, CONDITIONS
+        if attrs.get("object_types") and attrs["object_types"] != getattr(self.instance, "object_types", []):
+            raise serializers.ValidationError({"object_types": "Choose finding_codes to target objects. Clear legacy filters with []."})
+        if "finding_codes" in attrs:
+            attrs.setdefault("categories", [])
         codes = attrs.get("finding_codes", getattr(self.instance, "finding_codes", []))
         categories = attrs.get("categories", getattr(self.instance, "categories", []))
         for key, values, choices in (("finding_codes", codes, FINDING_CODES), ("categories", categories, FINDING_CATEGORIES)):
@@ -228,11 +236,11 @@ class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
             raise serializers.ValidationError({"categories": "The selected categories exclude a requested condition."})
         if attrs.get("enabled", getattr(self.instance, "enabled", True)):
             if "channels" in attrs:
-                has_channel = bool(attrs["channels"])
+                has_channel = any(channel.enabled for channel in attrs["channels"])
             else:
-                has_channel = self.instance is not None and self.instance.channels.exists()
+                has_channel = self.instance is not None and self.instance.channels.filter(enabled=True).exists()
             if not has_channel:
-                raise serializers.ValidationError({"channels": "Select a channel or disable the rule."})
+                raise serializers.ValidationError({"channels": "Select an enabled channel or disable the rule."})
         return super().validate(attrs)
 
     class Meta:

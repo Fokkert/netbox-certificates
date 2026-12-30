@@ -2,6 +2,16 @@
 
 **Overview** summarizes expiration and open findings. Use **Administration → Logs → Health findings** to run a scan, filter results and inspect evidence. Scheduled scans require a running NetBox RQ worker and an enabled schedule.
 
+## What gets checked
+
+Core scans cover certificate dates, weak certificate and private key algorithms, mismatched certificate and key pairs, and service hostnames. Live TLS comparisons require both the global service check setting and the individual service switch. Revocation runs on its own schedule when configured.
+
+**Settings → Monitoring & expiration → Run extended checks** adds issuer chains, CSR checks, incomplete bundles, unassigned items, services without certificates, key reuse, duplicates and policy checks. Use **Check defaults and extended requirements** to adjust individual checks. While extended checks are off, their previous findings stay in Logs and are excluded from the overview and rule delivery.
+
+## Reading the validity bar
+
+The percentage is the remaining portion of the certificate’s full validity interval. A 90-day certificate with 45 days left shows 50%. The label shows whole days, then less than one day. Future certificates show their full duration and **Not Yet Valid**. Expired certificates show zero. Missing or reversed dates show **Invalid dates**.
+
 ## Expiration
 
 The scanner compares the current time with the certificate validity interval. Before the start date it reports **Certificate Not Yet Valid**. Within the warning window it reports **Expiring Certificate**. After the end date it reports **Expired Certificate**.

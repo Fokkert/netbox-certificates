@@ -13,7 +13,7 @@ For a single default rule, use **Settings → Notifications & schedules → Emai
 
 ## Rule conditions
 
-Select one or more exact findings under **Send an alert for**. A rule matches any selected condition. Leave the name blank to use the condition names. Filters such as severity, status, service and group further restrict delivery.
+Select one or more exact findings under **Send an alert for**. A rule matches any selected condition. Conditions determine the applicable object types automatically. Conditions marked extended require [extended checks](HEALTH-AND-VALIDITY.md). An older rule can retain a legacy object filter. Remove it on the edit page to accept all objects matched by the conditions. Leave the name blank to use the condition names. Filters such as severity, status, service and group further restrict delivery.
 
 | Condition | Code | Trigger |
 | --- | --- | --- |
@@ -21,7 +21,13 @@ Select one or more exact findings under **Send an alert for**. A rule matches an
 | Expired Certificate | `CERT_EXPIRED` | The certificate has passed its expiration date and delivery is due. |
 | Partial Bundle | `BUNDLE_INCOMPLETE` | The bundle contains fewer than two of the three primary components (certificate, key and CSR). |
 
-Expiration conditions are selected by default. Partial Bundle requires explicit selection. For separate recipients or different schedules, create one rule per condition. Review overlapping rules before enabling delivery.
+Expiration conditions are selected by default. Partial Bundle requires extended scans and explicit selection. Enabled rules need at least one enabled channel. For separate recipients or different schedules, create one rule per condition. Review overlapping rules before enabling delivery.
+
+## Example expiration reminder
+
+Create a Mattermost channel using the HTTPS server base URL, channel ID and bot token. Use **Test** to send a neutral message without mentions. Create a rule with **Expiring Certificate** and **Expired Certificate**, select that channel and set repeat to `1440` minutes for daily reminders. Use `0` for one delivery per occurrence. Cooldown sets a minimum between reminders. Enable recovery to send a green resolution message to destinations that received the original alert.
+
+The rule test delivers matching findings to real channels. Use the channel test to verify connectivity first.
 
 ## Choose a destination
 

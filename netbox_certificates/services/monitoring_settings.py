@@ -9,8 +9,7 @@ def monitoring_snapshot(function):
     """Use one consistent settings snapshot for a background evaluation."""
     @wraps(function)
     def wrapped(*args, **kwargs):
-        from ..operational_models import AlertSettings
-        token = _settings.set(AlertSettings.objects.filter(pk=1).first() or AlertSettings())
+        token = _settings.set(current_settings())
         try:
             return function(*args, **kwargs)
         finally:
@@ -27,26 +26,29 @@ def effective(*, master=True, default=False, override="inherit"):
 
 
 def enabled(obj, check, *, notifications=False, settings=None):
-    from ..operational_models import AlertSettings
     if settings is None:
-        settings = _settings.get()
-    if settings is None:
-        settings = AlertSettings.objects.filter(pk=1).first()
+        settings = current_settings()
     defaults = getattr(settings, "monitoring_defaults", {}) or {}
     field = "notification_overrides" if notifications else "monitoring_overrides"
     master = getattr(settings, "notifications_enabled" if notifications else "monitoring_enabled", True)
-    if notifications:
-        master = master and getattr(settings, "notifications_enabled", True)
+    if check in {"chain", "key_reuse", "compliance"}:
+        master = master and getattr(settings, "extended_checks", False)
+    if getattr(getattr(obj, "_meta", None), "model_name", None) == "csr":
+        master = master and settings.extended_checks
     if check in {"crl", "ocsp"}:
         master = master and getattr(settings, "revocation_enabled", False)
     if check == "service":
-        master = master and (True if notifications else getattr(obj, "enabled", True))
+        master = master and getattr(obj, "enabled", True)
     default = defaults.get(("notify_" if notifications else "") + check, check not in {"crl", "ocsp"})
     return effective(master=master, default=default, override=getattr(obj, field, {}).get(check, "inherit"))
 
 
-def switches():
+def current_settings():
     from ..operational_models import AlertSettings
-    settings = _settings.get() or AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+    return _settings.get() or AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+
+
+def switches():
+    settings = current_settings()
     return {"enabled":settings.monitoring_enabled, "notifications_enabled":settings.notifications_enabled,
             "revocation_enabled":settings.revocation_enabled}

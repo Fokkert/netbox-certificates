@@ -1,29 +1,35 @@
 from django.core.exceptions import PermissionDenied
 
+PLUGIN_PERMISSION = "netbox_certificates.view_plugin_certificate"
+IMPORT_PERMISSIONS = {
+    "certificate": "netbox_certificates.add_certificate",
+    "csr": "netbox_certificates.add_csr",
+    "private_key": "netbox_certificates.add_privatekey",
+}
 STANDARD_ACTIONS = {"view", "add", "change", "delete"}
 
 
+def can_access_plugin(user):
+    return bool(user and user.is_authenticated and user.is_active and user.has_perm(PLUGIN_PERMISSION))
+
+
+def require_key_download(user, bundle):
+    if bundle.private_key_id and not object_allowed(user, bundle.private_key, "download"):
+        raise PermissionDenied("Download permission is required for each private key in the export.")
+
+
 def require_action_permission(model, user, action):
-    if not user.is_authenticated or not (user.is_superuser or user.has_perm(permission_name(model, action))):
+    if not can_access_plugin(user) or not user.has_perm(permission_name(model, action)):
         raise PermissionDenied("You do not have permission for this operation.")
 
 
 def permission_name(model, action):
-    model_name = model._meta.model_name
-    custom = {
-        ("certificate", "download"): "download_certificate",
-        ("privatekey", "download"): "download_privatekey",
-        ("csr", "download"): "download_csr",
-        ("bundle", "export"): "export_bundle",
-        ("bundle", "export_pfx"): "export_pfx_bundle",
-    }
-    codename = custom.get((model_name, action), f"{action}_{model_name}")
-    return f"{model._meta.app_label}.{codename}"
+    return f"{model._meta.app_label}.{action}_{model._meta.model_name}"
 
 
 def action_queryset(model, user, action="view"):
     qs = model.objects.all()
-    if not getattr(user, "is_authenticated", False):
+    if not can_access_plugin(user):
         return qs.none()
     if getattr(user, "is_superuser", False):
         return qs
@@ -36,7 +42,7 @@ def action_queryset(model, user, action="view"):
 
 
 def object_allowed(user, obj, action="view"):
-    if obj is None or not getattr(user, "is_authenticated", False):
+    if obj is None or not can_access_plugin(user):
         return False
     if getattr(user, "is_superuser", False):
         return True

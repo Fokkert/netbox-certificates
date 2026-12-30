@@ -31,7 +31,9 @@ def visible_reference(context,obj,field):
 
 @register.simple_tag
 def certificate_validity(obj):
-    return obj.validity.replace("_", " ").title()
+    from django.template.loader import render_to_string
+    from ..services.expiry import validity_progress
+    return render_to_string("netbox_certificates/inc/validity.html", validity_progress(obj))
 
 
 @register.simple_tag(takes_context=True)

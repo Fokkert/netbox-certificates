@@ -80,12 +80,14 @@ def mattermost_errors(data, instance=None):
     try:
         validate_endpoint_url(url, http_only=True)
         parsed = urlsplit(url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
+        if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment or parsed.path.rstrip("/").endswith("/api/v4"):
             raise ValueError
     except (ValueError, ValidationError):
-        errors["mattermost_url"] = "Enter an HTTPS base URL without credentials, query or fragment."
+        errors["mattermost_url"] = "Enter the HTTPS server URL without /api/v4, credentials, query or fragment."
     if not re.fullmatch(r"[a-z0-9]{26}", value("mattermost_channel_id")):
         errors["mattermost_channel_id"] = "Enter the 26-character Mattermost channel ID."
+    if instance and url.rstrip("/") != instance.mattermost_url.rstrip("/") and not value("mattermost_token"):
+        errors["mattermost_token"] = "Enter a new token when changing the Mattermost server."
     if not value("mattermost_token") and not value("mattermost_token_encrypted"):
         errors["mattermost_token"] = "Enter a Mattermost access token."
     if not 1 <= value("mattermost_timeout", 15) <= 60:

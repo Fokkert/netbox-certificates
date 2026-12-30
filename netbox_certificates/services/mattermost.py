@@ -1,12 +1,14 @@
 """Mattermost REST posts with concise formatted attachments."""
 import re
 from urllib.parse import urlsplit
+
+from ..finding_catalog import FINDING_LABELS
 from .encryption import decrypt_text
 from .network import request
 
 
 def escape(value):
-    value = str(value or "")[:500].replace("@", "＠")
+    value = " ".join(str(value or "").splitlines())[:500].replace("@", "＠")
     return re.sub(r"([\\`*_{}\[\]()<>#!|])", r"\\\1", value)
 
 
@@ -14,24 +16,44 @@ def payload(channel, event):
     finding = event.get("finding", {})
     obj = event.get("object", {})
     severity = finding.get("severity", "info")
+    resolved = finding.get("status") == "resolved"
+    condition = FINDING_LABELS.get(finding.get("code"), finding.get("summary") or "Test notification")
+    status = "Recovered" if resolved else severity.title()
+    title = f"{status} · {escape(condition)}" if finding else "NetBox Certificates · Test notification"
+    colors = {"critical": "#d63939", "high": "#d63939", "medium": "#f59f00", "warning": "#f59f00"}
+    fields = []
+    if obj.get("display"):
+        fields.append(("Object", obj["display"]))
+    if event.get("rule"):
+        fields.append(("Rule", event["rule"]))
+    if finding and not resolved:
+        fields.append(("Status", finding.get("status", "active").title()))
+        fields.extend(event.get("notification_fields", [])[:8])
     attachment = {
-        "fallback": "NetBox Certificates notification",
-        "title": escape(finding.get("summary") or "Test notification"),
-        "color": {"critical": "#d63939", "high": "#d63939", "medium": "#f59f00", "warning": "#f59f00"}.get(severity, "#206bc4"),
-        "fields": [{"title": "Severity", "value": escape(severity.title()), "short": True}],
+        "fallback": f"{title} · {escape(obj.get('display') or channel.name)}",
+        "title": title,
+        "color": "#2fb344" if resolved else colors.get(severity, "#206bc4"),
+        "fields": [
+            {"title": escape(name), "value": escape(value), "short": name not in ("Endpoint", "Reason")}
+            for name, value in fields if value not in (None, "")
+        ],
         "footer": "NetBox Certificates",
     }
-    if obj.get("display"):
-        attachment["fields"].append({"title": "Object", "value": escape(obj["display"]), "short": True})
-    if finding.get("status"):
-        attachment["fields"].append({"title": "Status", "value": escape(finding["status"]), "short": True})
-    for name,value in event.get("notification_fields",[])[:8]:
-        if value not in (None,""):
-            attachment["fields"].append({"title":escape(name),"value":escape(value),"short":True})
-    url=obj.get("url","")
-    if urlsplit(url).scheme in {"http","https"}:
-        attachment["title_link"]=url
-    return {"channel_id": channel.mattermost_channel_id, "message": channel.mattermost_mentions or "", "props": {"attachments": [attachment]}}
+    if resolved:
+        attachment["text"] = "This finding has been resolved."
+    elif not finding:
+        attachment["text"] = f"Delivery to {escape(channel.name)} is configured."
+    elif finding.get("summary") and condition != finding["summary"]:
+        attachment["text"] = escape(finding["summary"])
+    url = obj.get("url", "")
+    parsed = urlsplit(url)
+    if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
+        attachment["title_link"] = url
+    return {
+        "channel_id": channel.mattermost_channel_id,
+        "message": channel.mattermost_mentions if finding else "",
+        "props": {"attachments": [attachment]},
+    }
 
 
 def send(channel, event):

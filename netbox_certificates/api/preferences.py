@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from .access import PluginAPIView
 
 from ..preferences import INTERVALS, PREFERENCE_FIELDS, PreferencesForm, get_preferences
 from .views import _require_sensitive_token
@@ -20,6 +20,7 @@ class PreferencesSerializer(serializers.Serializer):
     vault_show_expiration = serializers.BooleanField(required=False)
     vault_show_assignments = serializers.BooleanField(required=False)
     vault_show_evidence = serializers.BooleanField(required=False)
+    extended_checks = serializers.BooleanField(required=False)
     health_scan_enabled = serializers.BooleanField(required=False)
     health_scan_interval_minutes = serializers.ChoiceField(choices=INTERVALS, required=False)
     alert_interval_minutes = serializers.ChoiceField(choices=INTERVALS, required=False)
@@ -31,7 +32,7 @@ class PreferencesSerializer(serializers.Serializer):
     last_alert_evaluation = serializers.DateTimeField(read_only=True, allow_null=True)
 
 
-class PreferencesAPIView(APIView):
+class PreferencesAPIView(PluginAPIView):
     permission_classes = [IsAuthenticated]
 
     def initial(self, request, *args, **kwargs):

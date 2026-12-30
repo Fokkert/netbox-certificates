@@ -431,6 +431,11 @@ class AlertChannelForm(AcronymFormMixin, PrimaryModelForm):
         super().__init__(*args, **kwargs)
         self.fields["smtp_use_tls"].label = "Use STARTTLS (usually port 587)"
         self.fields["smtp_use_ssl"].label = "Use implicit TLS (usually port 465)"
+        self.fields["mattermost_url"].help_text = "HTTPS server URL, without /api/v4 or a webhook path."
+        self.fields["mattermost_channel_id"].help_text = "Copy the 26-character ID from the channel information panel."
+        self.fields["mattermost_token"].help_text = "Use a bot token. Leave blank to keep the saved token for this server."
+        self.fields["mattermost_mentions"].help_text = "Optional mentions to notify. Test messages omit mentions."
+        self.fields["retry_attempts"].help_text = "Total attempts per delivery, including the first attempt (1–3)."
         self.fields["smtp_host"].help_text = "Mail server hostname or IP address, without a URL scheme."
         self.fields["channel_type"].help_text = "One destination method per channel. A rule can send to multiple channels."
         if self.is_bound:
@@ -527,7 +532,6 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
     finding_codes = JSONListField(required=False)
     severities = JSONListField(required=False)
     statuses = JSONListField(required=False)
-    object_types = JSONListField(required=False, help_text='Optional object labels, e.g. ["netbox_certificates.certificate"].')
     tag_names = JSONListField(required=False)
     owner_ids = JSONListField(required=False)
     channels = DynamicModelMultipleChoiceField(queryset=AlertChannel.objects.all(), required=False)
@@ -537,7 +541,7 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
     fieldsets = (
         FieldSet("finding_codes", "name", "enabled", "channels", name="Alert conditions and destinations"),
         FieldSet("cooldown_minutes", "repeat_minutes", "notify_on_recovery", name="Delivery timing"),
-        FieldSet("severities", "statuses", "object_types", "tag_names", "owner_ids", "services", "groups", name="Optional filters"),
+        FieldSet("severities", "statuses", "tag_names", "owner_ids", "services", "groups", name="Optional filters"),
         FieldSet("owner", "description", "comments", "tags", name="NetBox"),
     )
 
@@ -547,11 +551,19 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
         self.initial["finding_codes"] = selected_codes(self.instance) if self.instance.pk else DEFAULT_CONDITIONS
         self.fields["finding_codes"].required = True
         self.fields["finding_codes"].label = "Send an alert for"
-        self.fields["finding_codes"].help_text = "Any selected condition can trigger this rule. Additional filters narrow the matches."
+        self.fields["finding_codes"].help_text = "Any selected condition can trigger the rule. Extended conditions require Run extended checks in Monitoring & expiration."
         self.fields["name"].required = False
         self.fields["name"].help_text = "Leave blank to use the selected condition names."
         self.fields["channels"].help_text = "Select one or more enabled destinations."
-        self.fields["object_types"].help_text = "Leave blank to include every applicable object type."
+        self.fields["statuses"].help_text = "Choose active or acknowledged findings. Use the recovery option for resolved findings."
+        if self.instance.object_types:
+            self.fields["clear_legacy_scope"] = forms.BooleanField(
+                required=False, label="Remove the legacy object filter",
+                help_text="This older rule is limited to " + ", ".join(map(str, self.instance.object_types)),
+            )
+            self.fieldsets += (FieldSet("clear_legacy_scope", name="Existing rule scope"),)
+        self.fields["cooldown_minutes"].help_text = "Minimum 15 minutes. The longer of cooldown and repeat interval applies."
+        self.fields["notify_on_recovery"].help_text = "Send one recovery to each destination that received the alert."
         self.fields["repeat_minutes"].help_text = "Set to 0 to send once per occurrence."
 
     def clean(self):
@@ -564,15 +576,17 @@ class AlertRuleForm(AcronymFormMixin, PrimaryModelForm):
             if not data.get("name") or (previous and data["name"] == rule_title(previous)):
                 data["name"] = rule_title(codes)
             self.instance.categories = []
-        if data.get("enabled") and not data.get("channels"):
-            self.add_error("channels", "Select a channel or disable the rule.")
+        if data.get("clear_legacy_scope"):
+            self.instance.object_types = []
+        if data.get("enabled") and not any(channel.enabled for channel in data.get("channels") or ()):
+            self.add_error("channels", "Select at least one enabled channel or disable this rule.")
         return data
 
     class Meta:
         model = AlertRule
         fields = (
             "name", "enabled", "finding_codes", "severities", "statuses",
-            "object_types", "tag_names", "owner_ids",
+            "tag_names", "owner_ids",
             "cooldown_minutes", "repeat_minutes", "notify_on_recovery",
             "channels", "services", "groups", "owner", "description", "comments", "tags",
         )
@@ -583,11 +597,10 @@ class AlertRuleBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
     finding_codes = forms.JSONField(required=False)
     severities = forms.JSONField(required=False)
     statuses = forms.JSONField(required=False)
-    object_types = forms.JSONField(required=False)
     tag_names = forms.JSONField(required=False)
     owner_ids = forms.JSONField(required=False)
-    cooldown_minutes = forms.IntegerField(min_value=0, required=False)
-    repeat_minutes = forms.IntegerField(min_value=0, required=False)
+    cooldown_minutes = forms.IntegerField(min_value=15, max_value=5256000, required=False)
+    repeat_minutes = forms.IntegerField(min_value=0, max_value=5256000, required=False)
     notify_on_recovery = forms.NullBooleanField(required=False)
     channels = DynamicModelMultipleChoiceField(queryset=AlertChannel.objects.all(), required=False)
     services = DynamicModelMultipleChoiceField(queryset=Service.objects.all(), required=False)
@@ -595,7 +608,7 @@ class AlertRuleBulkEditForm(AcronymFormMixin, PrimaryModelBulkEditForm):
 
     model = AlertRule
     fieldsets = (
-        FieldSet("enabled", "finding_codes", "severities", "statuses", "object_types", "tag_names", "owner_ids", name="Finding Scope"),
+        FieldSet("enabled", "finding_codes", "severities", "statuses", "tag_names", "owner_ids", name="Finding Scope"),
         FieldSet("cooldown_minutes", "repeat_minutes", "notify_on_recovery", name="Timing"),
         FieldSet("channels", "services", "groups", name="Scope"),
         FieldSet("description"),
@@ -611,7 +624,6 @@ class AlertRuleFilterForm(AcronymFormMixin, PrimaryModelFilterSetForm):
     categories = forms.CharField(required=False)
     severities = forms.CharField(required=False)
     statuses = forms.CharField(required=False)
-    object_types = forms.CharField(required=False)
     tag_names = forms.CharField(required=False)
     owner_ids = forms.CharField(required=False)
     cooldown_minutes = forms.IntegerField(required=False)

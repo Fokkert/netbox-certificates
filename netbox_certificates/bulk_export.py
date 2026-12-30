@@ -19,7 +19,7 @@ from .inventory_filtersets import (
 )
 from .models import Bundle, Certificate, CSR, PrivateKey
 from .export_names import bundle_export_name, pfx_export_name, unique_bundle_directory
-from .permissions import action_queryset, require_action_permission
+from .permissions import action_queryset, require_action_permission, require_key_download
 from .services.encryption import PrivateKeyEncryptionError, decrypt_private_key
 from .services.chain import ordered_chain
 from .services.pkcs12_export import build_pfx
@@ -241,23 +241,6 @@ class BulkMaterialExportView(LoginRequiredMixin, View):
             )
         if not queryset.exists():
             return empty_export_response(request)
-        # Defense in depth: a material-export permission does not by itself grant
-        # bulk extraction of plaintext private keys. Preserve the plugin's
-        # sensitive-operation superuser overlay for both direct key exports and
-        # Bundle archives which contain a private key.
-        if kind == "privatekey" and not request.user.is_superuser:
-            return HttpResponse(
-                "Private-key material export requires a NetBox superuser.",
-                status=403,
-                content_type="text/plain; charset=utf-8",
-            )
-        if kind == "bundle" and not request.user.is_superuser and queryset.filter(private_key__isnull=False).exists():
-            return HttpResponse(
-                "The filtered Bundle export includes private-key material and requires a NetBox superuser.",
-                status=403,
-                content_type="text/plain; charset=utf-8",
-            )
-
         output = tempfile.SpooledTemporaryFile(max_size=self.spool_limit, mode="w+b")
         manifest = {
             "format": "netbox-certificates-export-manifest",
@@ -276,6 +259,7 @@ class BulkMaterialExportView(LoginRequiredMixin, View):
                 if kind == "bundle":
                     used_directories = set()
                     for bundle in queryset.iterator(chunk_size=100):
+                        require_key_download(request.user, bundle)
                         object_entry = _object_manifest(bundle)
                         object_entry["files"] = []
                         directory = unique_bundle_directory(bundle, used_directories)
@@ -424,8 +408,7 @@ class SingleBundleArchiveExportView(LoginRequiredMixin, View):
         if form.is_valid():
             if form.cleaned_data["export_pfx"] and not action_queryset(Bundle, request.user, "export_pfx").filter(pk=pk).exists():
                 raise Http404
-            if bundle.private_key_id and not request.user.is_superuser:
-                return HttpResponse("Private-key export requires a NetBox superuser.", status=403)
+            require_key_download(request.user, bundle)
             self.bundle_options = {key: form.cleaned_data[key] for key in ("include_chain", "export_pfx", "protect_pfx")}
             self.bundle_options["password"] = form.cleaned_data["pfx_password"]
             try:

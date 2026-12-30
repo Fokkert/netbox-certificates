@@ -1,6 +1,8 @@
 # API reference
 
-The REST base path is `/api/plugins/certificates/`. Use NetBox authentication and an account with object permissions for the requested operation. Use a write-enabled token for mutations and sensitive material operations. Consult the API schema on the target NetBox instance for request fields and available filters.
+The REST base path is `/api/plugins/certificates/`. Grant [view_plugin on Certificate](PERMISSIONS.md) and the object permissions for the requested operation. Private key downloads require View and download on the key. Use a write-enabled token for mutations and sensitive material operations. Consult the API schema on the target NetBox instance for request fields and available filters.
+
+The `extended_checks` preference defaults to false. Set it to true at `preferences/` to include the optional checks. New alert rules use `finding_codes` to target objects. Older rules can clear a saved object restriction with `"object_types": []`.
 
 ## Resources
 

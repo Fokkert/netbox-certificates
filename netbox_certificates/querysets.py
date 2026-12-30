@@ -3,8 +3,17 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from utilities.querysets import RestrictedQuerySet
 
+from .permissions import can_access_plugin
 
-class EndpointRestrictedQuerySet(RestrictedQuerySet):
+
+class PluginQuerySet(RestrictedQuerySet):
+    def restrict(self, user, action="view"):
+        if not can_access_plugin(user):
+            return self.none()
+        return super().restrict(user, action)
+
+
+class EndpointRestrictedQuerySet(PluginQuerySet):
     def restrict(self, user, action="view"):
         queryset = super().restrict(user, action)
         if getattr(user, "is_superuser", False):
@@ -25,7 +34,7 @@ class EndpointRestrictedQuerySet(RestrictedQuerySet):
         return queryset
 
 
-class AlertEventQuerySet(RestrictedQuerySet):
+class AlertEventQuerySet(PluginQuerySet):
     """Delivery records contain snapshots of their related objects."""
 
     def restrict(self, user, action="view"):

@@ -2,7 +2,7 @@
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h2 class="h5 mb-0" id="inventory-title">Inventory</h2>
     <div class="nbcert-actions">
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'plugins:netbox_certificates:inventory_export' %}">Export</a>
+      {% if can_export_inventory %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'plugins:netbox_certificates:inventory_export' %}">Export</a>{% endif %}
       {% if perms.netbox_certificates.add_certificate or perms.netbox_certificates.add_privatekey or perms.netbox_certificates.add_csr %}<a class="btn btn-sm btn-outline-primary" href="{% url 'plugins:netbox_certificates:import_objects' %}">Import material</a>{% endif %}
     </div>
   </div>
@@ -11,7 +11,7 @@
   </div>
   {% if vault_preferences.vault_show_assignments %}
   <details class="card-footer" open><summary>Without a direct service assignment</summary>
-    <div class="d-flex flex-wrap gap-4 mt-2"><span>Certificates <strong>{{ unassigned_certificates }}</strong></span><span>Private Keys <strong>{{ unassigned_private_keys }}</strong></span><span>CSRs <strong>{{ unassigned_csrs }}</strong></span><span>Bundles <strong>{{ unassigned_bundles }}</strong></span></div>
+    <div class="d-flex flex-wrap gap-4 mt-2">{% if perms.netbox_certificates.view_certificate %}<span>Certificates <strong>{{ unassigned_certificates }}</strong></span>{% endif %}{% if perms.netbox_certificates.view_privatekey %}<span>Private Keys <strong>{{ unassigned_private_keys }}</strong></span>{% endif %}{% if perms.netbox_certificates.view_csr %}<span>CSRs <strong>{{ unassigned_csrs }}</strong></span>{% endif %}{% if perms.netbox_certificates.view_bundle %}<span>Bundles <strong>{{ unassigned_bundles }}</strong></span>{% endif %}</div>
   </details>
   {% endif %}
 </section>

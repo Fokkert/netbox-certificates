@@ -206,13 +206,13 @@ def configure_fields(form):
                 elif isinstance(field, forms.ChoiceField):
                     field.choices = [("", "Use global default"), *field.choices]
             replacement = SettingsField(fields, **options)
-        elif name in {"severities", "statuses", "categories", "object_types", "finding_codes", "tag_names", "owner_ids"}:
+        elif name in {"severities", "statuses", "categories", "finding_codes", "tag_names", "owner_ids"}:
             if name == "severities":
                 values = list(FindingSeverityChoices)
             elif name == "statuses":
                 values = list(FindingStatusChoices)
-            elif name == "object_types":
-                values = [("netbox_certificates." + key, label) for key, label in (("certificate", "Certificate"), ("privatekey", "Private key"), ("csr", "CSR"), ("bundle", "Bundle"), ("service", "Service"))]
+                if "finding_codes" in form.fields:
+                    values = [(key, label) for key, label in values if key in ("active", "acknowledged")]
             elif name == "tag_names":
                 from extras.models import Tag
                 values = [(v, v) for v in Tag.objects.values_list("name", flat=True)]
@@ -229,6 +229,9 @@ def configure_fields(form):
             initial = form.initial.get(name, original.initial) or []
             known = {str(key) for key, label in values}
             values.extend((v, str(v)) for v in initial if str(v) not in known)
+            if name == "finding_codes":
+                from .finding_catalog import condition_choices
+                values = condition_choices() + [(v, str(v)) for v in initial if v not in known]
             replacement = forms.TypedMultipleChoiceField(choices=values, coerce=int if name == "owner_ids" else str, empty_value=None if "BulkEdit" in type(form).__name__ else [], **options)
         elif name == "webhook_headers":
             preserve = type(form).__name__ in {"AlertSettingsForm", "AlertChannelForm"}
