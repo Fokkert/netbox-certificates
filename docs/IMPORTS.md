@@ -2,7 +2,7 @@
 
 ## Export validation
 
-Choose **Preview and validate** to check parsing, model validation, matching, permissions and bundle creation. Review counts in the new tab and return to the original form to import. Preview changes are rolled back. The final submission revalidates against the current inventory. Legacy manifest checksums are verified when present. Versions and links are ignored.
+Choose **Preview and validate** to check parsing, model validation, matching, permissions and bundle creation. Review the counts, then select **Proceed with import** or **Cancel**. Preview changes are rolled back. The final submission revalidates against the current inventory. Legacy manifest checksums are verified when present. Versions and links are ignored.
 
 ## Mixed cryptographic inventory
 

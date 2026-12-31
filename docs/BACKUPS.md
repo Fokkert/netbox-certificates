@@ -4,7 +4,7 @@ Use the backup and restore buttons on the Groups or Services list for JSON or ZI
 
 1. Select the group or service file. A mixed inventory archive can also be used. The UI processes the selected object type.
 2. Choose **Preview and validate**. Check how many records would be created or updated.
-3. Return to the original tab to import. Records match by name. Existing memberships, assignments, tags and owners remain unchanged. New objects start without links.
+3. Select **Proceed with import** or **Cancel**. Records match by name. Existing memberships, assignments, tags and owners remain unchanged. New objects start without links.
 4. Assign related objects on the destination through their editors.
 
 Legacy archives can be read across plugin versions. Any legacy relationship fields are ignored. Invalid fields, duplicate names and incompatible changes to an existing group type abort the batch.

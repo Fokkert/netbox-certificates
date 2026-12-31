@@ -1,17 +1,22 @@
 {% extends 'generic/_base.html' %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<section class="card col-lg-7 mx-auto">
-  <div class="card-header"><h2 class="card-title">{{ title }}</h2></div>
+<section id="transfer-preview" class="card{% if download %} col-lg-7 mx-auto{% endif %}">
+  <div class="card-header"><h2 id="transfer-preview-title" class="card-title">{{ title }}</h2></div>
   <div class="card-body">
     <p class="text-success"><i class="mdi mdi-check-circle-outline"></i> Validation passed. Inventory unchanged.</p>
     <dl class="row">
       {% for label,count in counts.items %}<dt class="col-8">{{ label|capfirst }}</dt><dd class="col-4 text-end">{{ count }}</dd>{% endfor %}
       {% if size != None %}<dt class="col-8">File contents</dt><dd class="col-4 text-end">{{ size|filesizeformat }}</dd>{% endif %}
     </dl>
-    <p>Transfers omit database links and plugin versions. Matching material can be linked locally.</p>
-    {% if download %}<a class="btn btn-primary" href="{{ download }}">Download archive</a>
-    {% else %}<p class="mb-0">Return to the original tab to proceed. The operation will be validated again.</p>{% endif %}
+    <div class="d-flex justify-content-end gap-2 mt-3">
+      {% if download %}
+        <a class="btn btn-primary" href="{{ download }}">Download archive</a>
+      {% else %}
+        <button type="button" class="btn btn-outline-secondary" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-primary" data-proceed>{{ proceed }}</button>
+      {% endif %}
+    </div>
   </div>
 </section>
 {% endblock %}

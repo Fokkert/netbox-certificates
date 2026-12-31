@@ -7,6 +7,7 @@ def _preview(request, title, counts, size=None, filtered=False):
     params["download"] = "1"
     response = render(request, "netbox_certificates/preview.html", {
         "title": title, "counts": counts, "size": size,
+        "proceed": "Proceed with import" if size is None else "Proceed with export",
         "download": "?" + params.urlencode() if filtered else None,
     })
     response["Cache-Control"] = "private, no-store"

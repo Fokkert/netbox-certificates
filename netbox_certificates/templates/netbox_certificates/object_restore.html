@@ -7,6 +7,6 @@
 <div class="alert alert-warning">Matching names are updated. Existing assignments are preserved. Links are never imported.</div>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
 <div class="mb-4"><div class="py-2">{% render_field form.upload %}</div></div>
-<div class="nbcert-actions"><button class="btn btn-outline-primary me-2" type="submit" name="preview" value="1" formtarget="_blank">Preview and validate</button><button class="btn btn-primary">Restore {{ label }}</button><a class="btn btn-outline-secondary" href="{% url list_route %}">Cancel</a></div>
+<div class="nbcert-actions">{% include 'netbox_certificates/inc/preview_button.html' %}<button class="btn btn-primary">Restore {{ label }}</button><a class="btn btn-outline-secondary" href="{% url list_route %}">Cancel</a></div>
 </form></div>
 {% endblock %}

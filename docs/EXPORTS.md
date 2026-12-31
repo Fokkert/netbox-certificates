@@ -2,7 +2,7 @@
 
 ## Preview a transfer
 
-Open **Export inventory** and select the object types. **Preview and validate** opens a separate tab with counts and the total uncompressed file size. Review the results and return to the original tab to export. Permissions and data are checked again on download. Previewing private keys can generate access audit records because it verifies decryption.
+Open **Export inventory** and select the object types. **Preview and validate** shows counts and the total uncompressed file size. Select **Proceed with export** to download or **Cancel** to adjust your selection. Permissions and data are checked again on download. Previewing private keys can generate access audit records because it verifies decryption.
 
 Filtered material and object archive links show the preview first. Use **Download archive** to continue. Direct single-file downloads return the selected material. Table CSV exports include only permitted object properties. Custom NetBox export templates receive scalar values, so templates using relationships must be updated.
 

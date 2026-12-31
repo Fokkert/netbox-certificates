@@ -10,7 +10,7 @@
 <div class="mb-4"><div class="py-2">
 {% include 'netbox_certificates/inc/inventory_types.html' %}
 </div></div>
-<div class="nbcert-actions"><button class="btn btn-outline-primary me-2" type="submit" name="preview" value="1" formtarget="_blank">Preview and validate</button>
+<div class="nbcert-actions">{% include 'netbox_certificates/inc/preview_button.html' %}
 <button class="btn btn-primary" type="submit">Export selected types</button>
 <a class="btn btn-outline-secondary" href="{% url 'plugins:netbox_certificates:dashboard' %}">Cancel</a>
 </div></form>
