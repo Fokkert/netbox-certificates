@@ -29,9 +29,7 @@ def _matches(rule, finding):
         return False
     if finding.code in LIVE_CODES and not getattr(obj, "certificate_check_enabled", False):
         return False
-    if rule.finding_codes and finding.code not in rule.finding_codes:
-        return False
-    if rule.categories and finding.category not in rule.categories:
+    if finding.code not in rule.finding_codes:
         return False
     if rule.severities and finding.severity not in rule.severities:
         return False
@@ -42,49 +40,8 @@ def _matches(rule, finding):
     elif rule.statuses and finding.status not in rule.statuses:
         return False
 
-    if rule.object_types and obj._meta.label_lower not in set(rule.object_types):
-        return False
-
-    if rule.owner_ids:
-        owner_id = getattr(obj, "owner_id", None)
-        if owner_id not in {int(value) for value in rule.owner_ids if str(value).isdigit()}:
-            return False
-
-    if rule.tag_names:
-        tags = getattr(obj, "tags", None)
-        if tags is None:
-            return False
-        object_tag_names = set(tags.values_list("name", flat=True))
-        if not object_tag_names.intersection({str(value) for value in rule.tag_names}):
-            return False
-
     if finding.code in {"CERT_EXPIRING", "CERT_EXPIRED"} and finding.status != FindingStatusChoices.RESOLVED:
         if not certificate_alert_due(obj):
-            return False
-
-    if rule.services.exists():
-        service_ids = set(rule.services.values_list("pk", flat=True))
-        if obj._meta.label_lower == "netbox_certificates.service":
-            if obj.pk not in service_ids:
-                return False
-        elif hasattr(obj, "services"):
-            if not obj.services.filter(pk__in=service_ids).exists():
-                return False
-        else:
-            # A finding whose primary object is not directly service-linked can
-            # still be related to a Service.
-            related = finding.related_object
-            if not (
-                related is not None
-                and related._meta.label_lower == "netbox_certificates.service"
-                and related.pk in service_ids
-            ):
-                return False
-
-    if rule.groups.exists():
-        group_ids = set(rule.groups.values_list("pk", flat=True))
-        groups = getattr(obj, "groups", None)
-        if groups is None or not groups.filter(pk__in=group_ids).exists():
             return False
 
     return True
@@ -317,7 +274,7 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
         from ..permissions import action_queryset
         rules = rules.filter(pk__in=action_queryset(AlertRule, user, "test").values("pk"))
         findings = findings.restrict(user, "view")
-    for rule in rules.prefetch_related("services", "groups"):
+    for rule in rules:
         channels = rule.channels.filter(enabled=True)
         if user is not None:
             channels = channels.restrict(user, "view")

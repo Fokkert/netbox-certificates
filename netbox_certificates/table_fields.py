@@ -1,23 +1,14 @@
 """Optional inventory columns, excluding secrets and internal storage fields."""
 import django_tables2 as tables
 from django.db import models
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html_join
 from netbox.tables import columns
 
 
 SENSITIVE_FIELDS = {
-    "mattermost_token_encrypted", "encrypted_material", "encrypted_archive", "smtp_password_encrypted",
+    "mattermost_token_encrypted", "encrypted_material", "material", "public_key_pem", "smtp_password_encrypted",
     "webhook_url_encrypted", "webhook_headers_encrypted", "webhook_bearer_token_encrypted",
 }
-
-
-class PublicMaterialColumn(tables.Column):
-    def render(self, value, record, table):
-        from .permissions import object_allowed
-        request = getattr(table, "request", None)
-        if request is None or not object_allowed(request.user, record, "download"):
-            return "Restricted"
-        return format_html('<details><summary>View PEM</summary><pre>{}</pre></details>', value)
 
 
 class VisibleRelationshipColumn(tables.Column):
@@ -41,6 +32,7 @@ class VisibleRelationshipColumn(tables.Column):
 
 def complete_columns(table):
     """Expose safe model fields as optional columns without changing defaults."""
+    optional = getattr(table, "optional_fields", None)
     for field in table._meta.model._meta.get_fields():
         name = field.name
         if name in SENSITIVE_FIELDS or name.endswith("_encrypted") or name.startswith("_") or isinstance(field, models.BinaryField):
@@ -48,6 +40,8 @@ def complete_columns(table):
         if name in table.base_columns:
             if isinstance(table.base_columns[name], columns.ManyToManyColumn) and name != "tags":
                 table.base_columns[name] = VisibleRelationshipColumn(verbose_name=table.base_columns[name].verbose_name)
+            continue
+        if optional is not None and name not in optional:
             continue
         if field.is_relation:
             related = field.related_model
@@ -62,8 +56,6 @@ def complete_columns(table):
                 column = tables.Column(verbose_name=field.verbose_name)
             else:
                 continue
-        elif name == "material":
-            column = PublicMaterialColumn(verbose_name=field.verbose_name, orderable=False)
         elif isinstance(field, models.JSONField):
             column = tables.JSONColumn(verbose_name=field.verbose_name, orderable=False)
         elif field.choices:

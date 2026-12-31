@@ -206,22 +206,13 @@ def configure_fields(form):
                 elif isinstance(field, forms.ChoiceField):
                     field.choices = [("", "Use global default"), *field.choices]
             replacement = SettingsField(fields, **options)
-        elif name in {"severities", "statuses", "categories", "finding_codes", "tag_names", "owner_ids"}:
+        elif name in {"severities", "statuses", "finding_codes"}:
             if name == "severities":
                 values = list(FindingSeverityChoices)
             elif name == "statuses":
                 values = list(FindingStatusChoices)
                 if "finding_codes" in form.fields:
                     values = [(key, label) for key, label in values if key in ("active", "acknowledged")]
-            elif name == "tag_names":
-                from extras.models import Tag
-                values = [(v, v) for v in Tag.objects.values_list("name", flat=True)]
-            elif name == "owner_ids":
-                from users.models import Owner
-                values = list(Owner.objects.values_list("pk", "name"))
-            elif name == "categories":
-                from .finding_catalog import FINDING_CATEGORIES
-                values = choices(FINDING_CATEGORIES)
             else:
                 from .finding_catalog import FINDING_LABELS
                 values = list(FINDING_LABELS.items())
@@ -232,7 +223,7 @@ def configure_fields(form):
             if name == "finding_codes":
                 from .finding_catalog import condition_choices
                 values = condition_choices() + [(v, str(v)) for v in initial if v not in known]
-            replacement = forms.TypedMultipleChoiceField(choices=values, coerce=int if name == "owner_ids" else str, empty_value=None if "BulkEdit" in type(form).__name__ else [], **options)
+            replacement = forms.TypedMultipleChoiceField(choices=values, coerce=str, empty_value=None if "BulkEdit" in type(form).__name__ else [], **options)
         elif name == "webhook_headers":
             preserve = type(form).__name__ in {"AlertSettingsForm", "AlertChannelForm"}
             replacement = EntriesField(pairs=True, preserve_blank=preserve, help_text="Leave blank to keep saved headers; use Clear saved webhook headers to remove them." if preserve else "Add a name and value for each HTTP header.", **options)

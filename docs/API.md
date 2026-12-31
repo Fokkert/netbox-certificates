@@ -2,7 +2,9 @@
 
 The REST base path is `/api/plugins/certificates/`. Grant [view_plugin on Certificate](PERMISSIONS.md) and the object permissions for the requested operation. Private key downloads require View and download on the key. Use a write-enabled token for mutations and sensitive material operations. Consult the API schema on the target NetBox instance for request fields and available filters.
 
-The `extended_checks` preference defaults to false. Set it to true at `preferences/` to include the optional checks. New alert rules use `finding_codes` to target objects. Older rules can clear a saved object restriction with `"object_types": []`.
+The `extended_checks` preference defaults to false. Set it to true at `preferences/` to include the optional checks. Alert rules require one or more exact conditions in `finding_codes`. Remove `categories`, `object_types`, `services`, `groups`, `tag_names` and `owner_ids` from rule requests. Nonempty legacy filters cause a validation error to prevent unintentional delivery to a wider audience.
+
+Imports no longer support `preserve_archive`. The inventory API omits source filenames and input formats. Export requests can still choose the output format.
 
 ## Resources
 
@@ -36,7 +38,7 @@ curl --fail --silent --show-error \
 | `health-findings/{id}/acknowledge/`, `ignore/`, `resolve/` | Update finding status using the corresponding action |
 | `certificates/{id}/check-revocation/` | Request a revocation check |
 
-Set `finding_codes` to an array of exact conditions on an alert rule. For example, `["CERT_EXPIRING", "CERT_EXPIRED"]` selects the two expiry conditions. Additional filters narrow the matching findings. See [alert configuration](ALERTS.md) and [access controls](PERMISSIONS.md).
+Set `finding_codes` to an array of exact conditions on an alert rule. For example, `["CERT_EXPIRING", "CERT_EXPIRED"]` selects the two expiry conditions. Severity and finding status can narrow the matching findings. See [alert configuration](ALERTS.md) and [access controls](PERMISSIONS.md).
 
 ## GraphQL
 

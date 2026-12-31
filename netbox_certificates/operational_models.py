@@ -36,9 +36,8 @@ def validate_list_fields(instance, names):
     errors = {}
     for name in names:
         values = getattr(instance, name)
-        permitted = (str, int) if name == "owner_ids" else (str,)
-        if not isinstance(values, list) or any(not isinstance(value, permitted) for value in values):
-            errors[name] = "Enter a JSON list of values." if name == "owner_ids" else "Enter a JSON list of strings."
+        if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+            errors[name] = "Enter a JSON list of strings."
     if errors:
         raise ValidationError(errors)
 
@@ -406,23 +405,13 @@ class AlertRule(PrimaryModel):
     name = models.CharField(max_length=120, unique=True)
     enabled = models.BooleanField(default=True)
     finding_codes = models.JSONField(default=list, blank=True)
-    categories = models.JSONField(default=list, blank=True)
     severities = models.JSONField(default=list, blank=True)
     statuses = models.JSONField(default=default_alert_statuses, blank=True)
-    object_types = models.JSONField(default=list, blank=True)
-    tag_names = models.JSONField(default=list, blank=True)
-    owner_ids = models.JSONField(default=list, blank=True)
     cooldown_minutes = models.PositiveIntegerField(default=60)
     repeat_minutes = models.PositiveIntegerField(default=1440)
     notify_on_recovery = models.BooleanField(default=False)
 
     channels = models.ManyToManyField(AlertChannel, related_name="rules", blank=True)
-    services = models.ManyToManyField(Service, related_name="alert_rules", blank=True)
-    groups = models.ManyToManyField(
-        "netbox_certificates.ArtifactGroup",
-        related_name="alert_rules",
-        blank=True,
-    )
 
     class Meta:
         ordering = ("name",)
@@ -439,15 +428,15 @@ class AlertRule(PrimaryModel):
 
     def clean(self):
         super().clean()
-        validate_list_fields(self, ("finding_codes", "categories", "severities", "statuses", "object_types", "tag_names", "owner_ids"))
+        validate_list_fields(self, ("finding_codes", "severities", "statuses"))
         for field, choices in (("severities", FindingSeverityChoices), ("statuses", FindingStatusChoices)):
             if set(getattr(self, field)) - set(dict(choices)):
                 raise ValidationError({field: "Select valid choices."})
-        if any(isinstance(value, bool) or not str(value).isdigit() or not 0 < int(value) < 2**63 for value in self.owner_ids):
-            raise ValidationError({"owner_ids": "Owner IDs must be positive integers."})
+        from .finding_catalog import FINDING_CODES
+        if (self.enabled and not self.finding_codes) or set(self.finding_codes) - set(FINDING_CODES):
+            raise ValidationError({"finding_codes": "Select supported alert conditions."})
         if self.cooldown_minutes < 15 or self.cooldown_minutes > 5256000 or self.repeat_minutes > 5256000:
             raise ValidationError("Alert timing must be between 15 and 5256000 minutes (repeat may be 0).")
-
 
 
 class AlertSettings(EventRulesMixin):
@@ -472,7 +461,6 @@ class AlertSettings(EventRulesMixin):
     alert_interval_minutes = models.PositiveIntegerField(default=15)
     expiration_warning_days = models.PositiveIntegerField(default=30)
     import_chain_default = models.BooleanField(default=True)
-    preserve_archive_default = models.BooleanField(default=True)
     csr_rsa_bits = models.PositiveIntegerField(default=3072, choices=[(n, str(n)) for n in (2048, 3072, 4096, 8192)])
     vault_findings_per_page = models.PositiveIntegerField(default=50)
     vault_expiration_limit = models.PositiveIntegerField(default=50)

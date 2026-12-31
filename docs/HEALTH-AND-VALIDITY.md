@@ -10,7 +10,20 @@ Core scans cover certificate dates, weak certificate and private key algorithms,
 
 ## Reading the validity bar
 
-The percentage is the remaining portion of the certificate’s full validity interval. A 90-day certificate with 45 days left shows 50%. The label shows whole days, then less than one day. Future certificates show their full duration and **Not Yet Valid**. Expired certificates show zero. Missing or reversed dates show **Invalid dates**.
+The centered percentage shows how much of the certificate’s validity interval remains. A 90-day certificate with 45 days left shows 50% in light green. The lower right shows whole days left, with **<1 day** for the final partial day.
+
+| Remaining | Color |
+| --- | --- |
+| 70% to 100% | Dark green |
+| 40% to below 70% | Light green |
+| 15% to below 40% | Amber |
+| Below 15% | Red |
+
+Future certificates show their full duration. Expired certificates show zero. Missing or reversed dates show a dash. Check **Status** for the certificate’s current state.
+
+## Certificate Expiration widget
+
+On your NetBox dashboard, edit the **Certificate Expiration** widget and set **Days remaining**. The default is 30. Set 60 to list certificates expiring in less than 60 days. The list excludes expired certificates and certificates exactly at the cutoff. The expired count is separate. Each widget has its own window and only includes certificates you can view.
 
 ## Expiration
 

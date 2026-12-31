@@ -1,7 +1,7 @@
 """Rotate only this application's ciphertext under the configured active key."""
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from ...models import PrivateKey, Bundle, AlertChannel
+from ...models import PrivateKey, AlertChannel
 from ...activity import PrivateKeyAccessRecord
 from ...services.encryption import rotate_ciphertext, PrivateKeyEncryptionError
 
@@ -25,7 +25,7 @@ class Command(BaseCommand):
 
     def rotate(self, options):
         count = 0
-        for model, fields in ((PrivateKey, ("encrypted_material",)), (Bundle, ("encrypted_archive",)),
+        for model, fields in ((PrivateKey, ("encrypted_material",)),
             (AlertChannel, ("smtp_password_encrypted", "webhook_url_encrypted", "webhook_headers_encrypted", "mattermost_token_encrypted"))):
             for pk in model.objects.order_by("pk").values_list("pk", flat=True).iterator(chunk_size=200):
                 try:

@@ -26,7 +26,6 @@ class PreferencesSerializer(serializers.Serializer):
     alert_interval_minutes = serializers.ChoiceField(choices=INTERVALS, required=False)
     expiration_warning_days = serializers.IntegerField(min_value=30, max_value=3650, required=False)
     import_chain_default = serializers.BooleanField(required=False)
-    preserve_archive_default = serializers.BooleanField(required=False)
     csr_rsa_bits = serializers.ChoiceField(choices=[2048, 3072, 4096, 8192], required=False)
     last_health_scan = serializers.DateTimeField(read_only=True, allow_null=True)
     last_alert_evaluation = serializers.DateTimeField(read_only=True, allow_null=True)

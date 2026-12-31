@@ -4,12 +4,12 @@ Superusers configure global settings under **SSL Certificates → Administration
 
 | Page | Controls |
 | --- | --- |
-| Overview, imports & CSRs | List sizes, display options, chain import, archive preservation and default RSA size |
+| Overview, imports & CSRs | List sizes, display options, chain import and default RSA size |
 | Monitoring & expiration | Core scans, optional extended checks, live comparisons and warning window |
 | Revocation checks | Enablement, certificate scope, CRL and OCSP strategy, and check interval |
 | Notifications & schedules | Delivery, default alert rule, channels, rules, scheduled scans and history retention |
 
-The warning window applies to the Overview, dashboard widget, expiration summary and health scans. The individual certificate trigger also controls when delivery is due. The starting value for both is 30 days. A saved value takes precedence.
+The warning window applies to the Overview, expiration summary and health scans. Set **Days remaining** separately on each Certificate Expiration dashboard widget. The individual certificate trigger also controls when delivery is due. The starting value for both is 30 days. A saved value takes precedence.
 
 ## Override a default
 

@@ -6,13 +6,10 @@ from netbox_certificates.constants import EXPIRY_CRITICAL_DAYS, EXPIRY_WARNING_D
 
 def validity_progress(certificate, now=None):
     """Only count time inside the validity interval, including for future certificates."""
-    from .status import certificate_validity
-
     now = now or timezone.now()
-    status = certificate_validity(certificate, now=now)
-    if status == "invalid":
-        return {"label": "Invalid dates", "percent": None}
     start, end = certificate.valid_from, certificate.valid_to
+    if start is None or end is None or start >= end:
+        return {"percent": None}
     remaining = max(timedelta(0), end - max(start, now))
     percent = round(100 * (remaining / (end - start)), 1)
     days = remaining.days
@@ -20,12 +17,15 @@ def validity_progress(certificate, now=None):
         duration = "<1 day"
     else:
         duration = "1 day" if days == 1 else f"{days} days"
-    return {
-        "label": status.replace("_", " ").title(),
-        "duration": duration,
-        "percent": percent,
-        "color": {"expired": "danger", "expiring_soon": "warning", "not_yet_valid": "secondary"}.get(status, "success"),
-    }
+    if percent >= 70:
+        color = "#14753b"
+    elif percent >= 40:
+        color = "#84cc64"
+    elif percent >= 15:
+        color = "#f5b82e"
+    else:
+        color = "#dc3545"
+    return {"duration": duration, "percent": percent, "color": color}
 
 
 def remaining_seconds(certificate, now=None):

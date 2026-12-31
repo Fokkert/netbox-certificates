@@ -13,7 +13,9 @@ For a single default rule, use **Settings → Notifications & schedules → Emai
 
 ## Rule conditions
 
-Select one or more exact findings under **Send an alert for**. A rule matches any selected condition. Conditions determine the applicable object types automatically. Conditions marked extended require [extended checks](HEALTH-AND-VALIDITY.md). An older rule can retain a legacy object filter. Remove it on the edit page to accept all objects matched by the conditions. Leave the name blank to use the condition names. Filters such as severity, status, service and group further restrict delivery.
+Select one or more exact findings under **Send an alert for**. A rule matches any selected condition. Conditions determine the applicable object types automatically. Conditions marked extended require [extended checks](HEALTH-AND-VALIDITY.md). Leave the name blank to use the condition names. Severity and finding status can further restrict delivery. The NetBox owner and tags describe the rule itself. They do not select which objects trigger it.
+
+When upgrading to 2.7.0, [review paused rules](../UPGRADE.md) before enabling them. Service, group, object type, tag and owner filters have been removed.
 
 | Condition | Code | Trigger |
 | --- | --- | --- |
@@ -55,7 +57,7 @@ The error column identifies the failed operation and any available operating sys
 ## Missing scheduled alerts
 
 - Confirm the RQ worker is running and inspect **Settings → Notifications & schedules**. Scanning and alert evaluation run on separate intervals.
-- Find the underlying issue in **Logs → Health findings**. Check its status, severity and scope against the rule. For expiration alerts, also check the certificate’s trigger interval.
+- Find the underlying issue in **Logs → Health findings**. Check its condition, status and severity against the rule. For expiration alerts, also check the certificate’s trigger interval.
 - On the affected object, check the effective values on **Monitoring** and **Notifications**. A disabled master switch overrides local preferences.
 - Confirm the rule and channel are enabled. A zero repeat interval sends once per occurrence. Cooldown limits repeated notifications. Recovery requires the rule’s recovery option.
 

@@ -15,36 +15,6 @@ class CertificateStatusChoices(ChoiceSet):
     ]
 
 
-class SourceFormatChoices(ChoiceSet):
-    key = "CryptoArtifact.source_format"
-    PEM = "pem"
-    DER = "der"
-    PKCS12 = "pkcs12"
-    PKCS7 = "pkcs7"
-    UNKNOWN = "unknown"
-    CHOICES = [
-        (PEM, "PEM"),
-        (DER, "DER"),
-        (PKCS12, "PKCS#12 / PFX"),
-        (PKCS7, "PKCS#7"),
-        (UNKNOWN, "Unknown"),
-    ]
-
-
-class BundleFormatChoices(ChoiceSet):
-    key = "Bundle.archive_format"
-    MANUAL = "manual"
-    ZIP = "zip"
-    TAR = "tar"
-    RAR = "rar"
-    CHOICES = [
-        (MANUAL, "Manual / no archive"),
-        (ZIP, "ZIP"),
-        (TAR, "TAR/TAR.GZ/TGZ/TBZ/TXZ"),
-        (RAR, "RAR"),
-    ]
-
-
 class BundleStatusChoices(ChoiceSet):
     key = "Bundle.status"
     COMPLETE = "complete"
@@ -60,12 +30,10 @@ class LinkOriginChoices(ChoiceSet):
     AUTOMATIC = "automatic"
     MANUAL = "manual"
     BUNDLE = "bundle"
-    PFX = "pfx"
     CHOICES = [
         (AUTOMATIC, "Automatic"),
         (MANUAL, "Manual"),
         (BUNDLE, "Bundle import"),
-        (PFX, "PFX / PKCS#12 import"),
     ]
 
 

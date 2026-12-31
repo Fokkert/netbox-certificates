@@ -142,7 +142,6 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         config = AlertSettings.objects.select_for_update().get(pk=config.pk)
         rule = config.rule or AlertRule()
         rule.name = "Default - " + rule_title(data["finding_codes"])[:110]
-        rule.categories = []
         email = config.email_channel or AlertChannel(name="Default email", channel_type="email")
         webhook = config.webhook_channel or AlertChannel(name="Default webhook", channel_type="webhook")
         for field in ("enabled", "finding_codes", "severities", "cooldown_minutes", "repeat_minutes", "notify_on_recovery"):

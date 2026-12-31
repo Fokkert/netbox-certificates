@@ -235,7 +235,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
     class Meta:
         model = Certificate
         fields = ("validity", "lifecycle", "parsed_metadata", "revocation_status", "revocation_evidence", "revocation_checked_at", "revocation_verified_at", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides",
-            "id", "url", "display", "name", "status", "source_filename", "source_format", "material",
+            "id", "url", "display", "name", "status", "material",
             "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject", "issuer", "authority", "authority_details",
             "subject_alternative_names", "valid_from", "valid_to", "signature_algorithm", "key_type",
             "key_size", "curve", "is_ca", "parent_certificate", "supersedes", "remaining_days",
@@ -244,7 +244,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
         )
         brief_fields = ("id", "url", "display", "name", "status", "valid_to", "remaining_days", "groups")
         read_only_fields = (
-            "parsed_metadata", "revocation_status", "revocation_evidence", "revocation_checked_at", "revocation_verified_at", "status", "source_format", "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject",
+            "parsed_metadata", "revocation_status", "revocation_evidence", "revocation_checked_at", "revocation_verified_at", "status", "fingerprint_sha256", "public_key_fingerprint", "serial_number", "subject",
             "issuer", "authority_details", "subject_alternative_names", "valid_from", "valid_to", "signature_algorithm", "key_type",
             "key_size", "curve", "is_ca", "parent_certificate", "supersedes", "remaining_days", "group_details",
         )
@@ -262,7 +262,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
         if self.instance is None and not material:
             raise serializers.ValidationError({"material": "Certificate material is required."})
         if material:
-            try: parsed = _single(parse_blob(material.encode(), filename=attrs.get("source_filename") or "certificate.pem"), "certificate")
+            try: parsed = _single(parse_blob(material.encode(), filename="certificate.pem"), "certificate")
             except ArtifactParseError as exc: raise serializers.ValidationError({"material": str(exc)}) from exc
             if self.instance is not None and parsed.metadata["fingerprint_sha256"] != self.instance.fingerprint_sha256:
                 raise serializers.ValidationError({"material": "Stored material is immutable. Import replacement material as a new object."})
@@ -274,7 +274,7 @@ class CertificateSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin,
     def _prepare(self, data):
         parsed = getattr(self, "_parsed", None)
         if parsed:
-            data["material"] = parsed.data.decode("ascii"); data.update(parsed.metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
+            data["material"] = parsed.data.decode("ascii"); data.update(parsed.metadata); data.setdefault("name", parsed.name)
         return data
     def create(self, validated_data):
         with transaction.atomic():
@@ -289,16 +289,16 @@ class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, 
     group_details = serializers.SerializerMethodField()
     class Meta:
         model = PrivateKey
-        fields = ("status", "curve", "public_key_pem", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "source_filename", "source_format", "key_material", "input_password", "material_sha256", "public_key_fingerprint", "key_type", "key_size", "encrypted_on_import", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
+        fields = ("status", "curve", "public_key_pem", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "key_material", "input_password", "material_sha256", "public_key_fingerprint", "key_type", "key_size", "encrypted_on_import", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
         brief_fields = ("id", "url", "display", "name", "key_type", "public_key_fingerprint", "groups")
-        read_only_fields = ("source_format", "material_sha256", "public_key_fingerprint", "key_type", "key_size", "encrypted_on_import", "group_details")
+        read_only_fields = ("material_sha256", "public_key_fingerprint", "key_type", "key_size", "encrypted_on_import", "group_details")
     def get_group_details(self, obj): return _group_details(obj, self.context.get("request"))
     def validate(self, attrs):
         material = attrs.pop("key_material", None); password = attrs.pop("input_password", None) or None
         if self.instance is None and not material: raise serializers.ValidationError({"key_material": "Private key material is required."})
         if material:
             _require_superuser_write_token(self.context.get("request"), "Private-key material API access")
-            try: parsed = _single(parse_blob(material.encode(), password=password, filename=attrs.get("source_filename") or "private.key"), "private_key")
+            try: parsed = _single(parse_blob(material.encode(), password=password, filename="private.key"), "private_key")
             except ArtifactParseError as exc: raise serializers.ValidationError({"key_material": str(exc)}) from exc
             if self.instance is not None and parsed.metadata["public_key_fingerprint"] != self.instance.public_key_fingerprint:
                 raise serializers.ValidationError({"key_material": "Stored material is immutable. Import replacement material as a new object."})
@@ -309,7 +309,7 @@ class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, 
     def _prepare(self, data):
         parsed = getattr(self, "_parsed", None)
         if parsed:
-            data["encrypted_material"] = encrypt_private_key(parsed.data); data.update(parsed.metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
+            data["encrypted_material"] = encrypt_private_key(parsed.data); data.update(parsed.metadata); data.setdefault("name", parsed.name)
         return data
     def create(self, validated_data):
         with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
@@ -322,15 +322,15 @@ class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxM
     group_details = serializers.SerializerMethodField()
     class Meta:
         model = CSR
-        fields = ("template", "preferred_authority", "parsed_metadata", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "source_filename", "source_format", "material", "fingerprint_sha256", "public_key_fingerprint", "subject", "subject_alternative_names", "signature_algorithm", "key_type", "key_size", "curve", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
+        fields = ("template", "preferred_authority", "parsed_metadata", "requested_contact", "requested_contact_group", "monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "material", "fingerprint_sha256", "public_key_fingerprint", "subject", "subject_alternative_names", "signature_algorithm", "key_type", "key_size", "curve", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
         brief_fields = ("id", "url", "display", "name", "subject", "public_key_fingerprint", "groups")
-        read_only_fields = ("parsed_metadata", "source_format", "fingerprint_sha256", "public_key_fingerprint", "subject", "subject_alternative_names", "signature_algorithm", "key_type", "key_size", "curve", "group_details")
+        read_only_fields = ("parsed_metadata", "fingerprint_sha256", "public_key_fingerprint", "subject", "subject_alternative_names", "signature_algorithm", "key_type", "key_size", "curve", "group_details")
     def get_group_details(self, obj): return _group_details(obj, self.context.get("request"))
     def validate(self, attrs):
         material = attrs.pop("material", None)
         if self.instance is None and not material: raise serializers.ValidationError({"material": "CSR material is required."})
         if material:
-            try: parsed = _single(parse_blob(material.encode(), filename=attrs.get("source_filename") or "request.csr"), "csr")
+            try: parsed = _single(parse_blob(material.encode(), filename="request.csr"), "csr")
             except ArtifactParseError as exc: raise serializers.ValidationError({"material": str(exc)}) from exc
             if self.instance is not None and parsed.metadata["fingerprint_sha256"] != self.instance.fingerprint_sha256:
                 raise serializers.ValidationError({"material": "Stored material is immutable. Import replacement material as a new object."})
@@ -341,7 +341,7 @@ class CSRSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetBoxM
         return super().validate(attrs)
     def _prepare(self, data):
         parsed = getattr(self, "_parsed", None)
-        if parsed: data["material"] = parsed.data.decode("ascii"); data.update(parsed.metadata); data["source_format"] = parsed.source_format; data.setdefault("name", parsed.name)
+        if parsed: data["material"] = parsed.data.decode("ascii"); data.update(parsed.metadata); data.setdefault("name", parsed.name)
         return data
     def create(self, validated_data):
         with transaction.atomic(): obj = super().create(self._prepare(validated_data)); after_artifact_save(obj, user=getattr(self.context.get("request"), "user", None)); return obj
@@ -354,9 +354,9 @@ class BundleSerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, NetB
     group_details = serializers.SerializerMethodField()
     class Meta:
         model = Bundle
-        fields = ("monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "identity_fingerprint", "source_filename", "archive_format", "status", "certificate", "private_key", "csr", "chain_certificates", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
+        fields = ("monitoring_overrides", "notification_overrides", "id", "url", "display", "name", "identity_fingerprint", "status", "certificate", "private_key", "csr", "chain_certificates", "owner", "groups", "group_details", "description", "comments", "tags", "custom_fields", "created", "last_updated")
         brief_fields = ("id", "url", "display", "name", "status", "groups")
-        read_only_fields = ("identity_fingerprint", "source_filename", "archive_format", "status", "certificate", "private_key", "csr", "chain_certificates", "group_details")
+        read_only_fields = ("identity_fingerprint", "status", "certificate", "private_key", "csr", "chain_certificates", "group_details")
     def _visible(self, obj):
         if obj is None: return None
         request = self.context.get("request")

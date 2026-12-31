@@ -47,9 +47,15 @@ class ArtifactRelationshipTable(AcronymTableMixin, NetBoxTable):
         return self._render_objects(list(record.groups.all().order_by("name")))
 
 
-class CertificateTable(ArtifactRelationshipTable):
+class InventoryTable(ArtifactRelationshipTable):
+    # Restrict automatic additions to common NetBox fields and inventory relations.
+    optional_fields = {"id", "created", "last_updated", "owner", "comments", "tags", "services"}
+
+
+class CertificateTable(InventoryTable):
+    optional_fields = InventoryTable.optional_fields | {"supersedes", "superseded_by", "issued_certificates"}
     validity = tables.Column(orderable=False)
-    lifecycle = columns.ChoiceFieldColumn()
+    is_ca = tables.BooleanColumn(verbose_name="Is CA")
 
     def render_validity(self, record):
         from .templatetags.certificates import certificate_validity
@@ -96,14 +102,11 @@ class CertificateTable(ArtifactRelationshipTable):
 
     class Meta(NetBoxTable.Meta):
         model = Certificate
-        fields = (
-            "validity", "lifecycle",
-            "pk", "name", "status", "valid_from", "valid_to", "alert_trigger", "trigger_unit", "authority", "issuer", "is_ca",
-            "parent_certificate", "private_key", "csr", "bundles", "groups", "description", "actions",
-        )
         default_columns = (
-            "pk", "name", "validity", "lifecycle", "valid_to", "authority", "actions",
+            "pk", "name", "status", "description", "validity", "valid_from", "valid_to",
+            "is_ca", "parent_certificate", "private_key", "actions",
         )
+        fields = default_columns + ("alert_trigger", "trigger_unit", "authority", "csr", "bundles", "groups")
 
 
 class CertificateAuthorityTable(AcronymTableMixin, NetBoxTable):
@@ -123,7 +126,8 @@ class CertificateAuthorityTable(AcronymTableMixin, NetBoxTable):
         default_columns = ("pk", "name", "certificates")
 
 
-class PrivateKeyTable(ArtifactRelationshipTable):
+class PrivateKeyTable(InventoryTable):
+    optional_fields = InventoryTable.optional_fields | {"requested_contact", "requested_contact_group"}
     name = tables.Column(linkify=True)
     certificate = tables.Column(empty_values=(), orderable=False, verbose_name="Certificates")
     csr = tables.Column(empty_values=(), orderable=False, verbose_name="CSRs")
@@ -144,14 +148,14 @@ class PrivateKeyTable(ArtifactRelationshipTable):
 
     class Meta(NetBoxTable.Meta):
         model = PrivateKey
-        fields = (
-            "pk", "name", "key_type", "key_size", "public_key_fingerprint", "certificate", "csr",
-            "bundles", "groups", "description", "actions",
+        default_columns = (
+            "pk", "name", "description", "key_type", "key_size", "certificate", "csr", "bundles", "actions",
         )
-        default_columns = ("pk", "name", "key_type", "key_size", "certificate", "csr", "bundles", "groups")
+        fields = default_columns + ("status", "public_key_fingerprint", "material_sha256", "groups")
 
 
-class CSRTable(ArtifactRelationshipTable):
+class CSRTable(InventoryTable):
+    optional_fields = InventoryTable.optional_fields | {"template", "preferred_authority", "requested_contact", "requested_contact_group"}
     name = tables.Column(linkify=True)
     certificate = tables.Column(empty_values=(), orderable=False, verbose_name="Certificates")
     private_key = tables.Column(empty_values=(), orderable=False, verbose_name="Private Keys")
@@ -172,13 +176,10 @@ class CSRTable(ArtifactRelationshipTable):
 
     class Meta(NetBoxTable.Meta):
         model = CSR
-        fields = (
-            "pk", "name", "subject", "key_type", "key_size", "public_key_fingerprint", "certificate",
-            "private_key", "bundles", "groups", "description", "actions",
-        )
         default_columns = (
-            "pk", "name", "subject", "key_type", "key_size", "certificate", "private_key", "bundles", "groups",
+            "pk", "name", "description", "key_type", "key_size", "certificate", "private_key", "bundles", "actions",
         )
+        fields = default_columns + ("fingerprint_sha256", "public_key_fingerprint", "groups")
 
 
 class BundleTable(ArtifactRelationshipTable):
@@ -211,11 +212,11 @@ class BundleTable(ArtifactRelationshipTable):
     class Meta(NetBoxTable.Meta):
         model = Bundle
         fields = (
-            "pk", "name", "status", "archive_format", "certificate", "private_key", "csr",
+            "pk", "name", "status", "certificate", "private_key", "csr",
             "chain_certificates", "groups", "description", "actions",
         )
         default_columns = (
-            "pk", "name", "status", "archive_format", "certificate", "private_key", "csr",
+            "pk", "name", "status", "certificate", "private_key", "csr",
             "chain_certificates", "groups",
         )
 

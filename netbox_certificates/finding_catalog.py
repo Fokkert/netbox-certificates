@@ -61,7 +61,6 @@ CONDITIONS = {
     },
     "configuration": {"CERTIFICATE_SETTINGS_VIOLATION": "Certificate or CSR Fails Configured Requirements"},
 }
-FINDING_CATEGORIES = list(CONDITIONS)
 FINDING_LABELS = {code: title for group in CONDITIONS.values() for code, title in group.items()}
 FINDING_CODES = list(FINDING_LABELS)
 CORE_CODES = frozenset({
@@ -104,10 +103,7 @@ def condition_choices():
 
 
 def selected_codes(rule):
-    return [
-        code for category, group in CONDITIONS.items() if not rule.categories or category in rule.categories
-        for code in group if not rule.finding_codes or code in rule.finding_codes
-    ]
+    return [code for code in FINDING_CODES if code in rule.finding_codes]
 
 
 def condition_names(codes):

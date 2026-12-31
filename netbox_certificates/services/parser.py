@@ -26,7 +26,6 @@ class ArtifactParseError(ValueError):
 class ParsedArtifact:
     kind: ArtifactKind
     data: bytes
-    source_format: str
     name: str
     metadata: dict = field(default_factory=dict)
 
@@ -81,7 +80,7 @@ def _sans(exts) -> list[str]:
     return values
 
 
-def _certificate_parsed(cert: x509.Certificate, source_format: str) -> ParsedArtifact:
+def _certificate_parsed(cert: x509.Certificate) -> ParsedArtifact:
     pem = cert.public_bytes(serialization.Encoding.PEM)
     pub = cert.public_key()
     try:
@@ -107,10 +106,10 @@ def _certificate_parsed(cert: x509.Certificate, source_format: str) -> ParsedArt
         "status": calculate_certificate_status(nvb, nva),
         **_key_metadata(pub),
     }
-    return ParsedArtifact("certificate", pem, source_format, identity_name(cert.subject, meta["subject_alternative_names"], f"Certificate {meta['fingerprint_sha256'][:12]}"), meta)
+    return ParsedArtifact("certificate", pem, identity_name(cert.subject, meta["subject_alternative_names"], f"Certificate {meta['fingerprint_sha256'][:12]}"), meta)
 
 
-def _csr_parsed(csr: x509.CertificateSigningRequest, source_format: str) -> ParsedArtifact:
+def _csr_parsed(csr: x509.CertificateSigningRequest) -> ParsedArtifact:
     if not csr.is_signature_valid:
         raise ArtifactParseError("The CSR signature is invalid.")
     if not csr.is_signature_valid:
@@ -127,10 +126,10 @@ def _csr_parsed(csr: x509.CertificateSigningRequest, source_format: str) -> Pars
         "signature_algorithm": sig_alg,
         **_key_metadata(pub),
     }
-    return ParsedArtifact("csr", pem, source_format, identity_name(csr.subject, meta["subject_alternative_names"], f"CSR {meta['fingerprint_sha256'][:12]}"), meta)
+    return ParsedArtifact("csr", pem, identity_name(csr.subject, meta["subject_alternative_names"], f"CSR {meta['fingerprint_sha256'][:12]}"), meta)
 
 
-def _private_key_parsed(key, source_format: str, encrypted_on_import: bool) -> ParsedArtifact:
+def _private_key_parsed(key, encrypted_on_import: bool) -> ParsedArtifact:
     normalized = key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
@@ -145,7 +144,7 @@ def _private_key_parsed(key, source_format: str, encrypted_on_import: bool) -> P
         **_key_metadata(pub),
     }
     label = meta["public_key_fingerprint"][:12]
-    return ParsedArtifact("private_key", normalized, source_format, f"Unmatched private key ({label})", meta)
+    return ParsedArtifact("private_key", normalized, f"Unmatched private key ({label})", meta)
 
 
 def parse_blob(data: bytes, password: str | bytes | None = None, filename: str = "") -> list[ParsedArtifact]:
@@ -166,14 +165,14 @@ def parse_blob(data: bytes, password: str | bytes | None = None, filename: str =
             header = block.splitlines()[0].decode("ascii", "replace")
             try:
                 if "CERTIFICATE REQUEST" in header or "NEW CERTIFICATE REQUEST" in header:
-                    results.append(_csr_parsed(x509.load_pem_x509_csr(block), "pem"))
+                    results.append(_csr_parsed(x509.load_pem_x509_csr(block)))
                 elif header == "-----BEGIN CERTIFICATE-----":
-                    results.append(_certificate_parsed(x509.load_pem_x509_certificate(block), "pem"))
+                    results.append(_certificate_parsed(x509.load_pem_x509_certificate(block)))
                 elif "PKCS7" in header or "CMS" in header:
                     certs = pkcs7.load_pem_pkcs7_certificates(block)
                     if not certs:
                         raise ArtifactParseError("The PKCS#7/CMS PEM block contains no certificates.")
-                    results.extend(_certificate_parsed(cert, "pkcs7") for cert in certs)
+                    results.extend(_certificate_parsed(cert) for cert in certs)
                 elif "PRIVATE KEY" in header:
                     encrypted_input = "ENCRYPTED PRIVATE KEY" in header
                     try:
@@ -196,7 +195,7 @@ def parse_blob(data: bytes, password: str | bytes | None = None, filename: str =
                         raise ArtifactParseError("Invalid private key or incorrect password.") from exc
                     except UnsupportedAlgorithm as exc:
                         raise ArtifactParseError(f"Unsupported private-key algorithm: {exc}") from exc
-                    results.append(_private_key_parsed(key, "pem", encrypted_input))
+                    results.append(_private_key_parsed(key, encrypted_input))
                 else:
                     errors.append(f"Unsupported PEM block: {header}")
             except ArtifactParseError:
@@ -210,17 +209,17 @@ def parse_blob(data: bytes, password: str | bytes | None = None, filename: str =
         raise ArtifactParseError("No supported cryptographic object was found in the PEM input.")
 
     try:
-        return [_certificate_parsed(x509.load_der_x509_certificate(data), "der")]
+        return [_certificate_parsed(x509.load_der_x509_certificate(data))]
     except Exception:
         pass
     try:
-        return [_csr_parsed(x509.load_der_x509_csr(data), "der")]
+        return [_csr_parsed(x509.load_der_x509_csr(data))]
     except Exception:
         pass
     try:
         certs = pkcs7.load_der_pkcs7_certificates(data)
         if certs:
-            return [_certificate_parsed(cert, "pkcs7") for cert in certs]
+            return [_certificate_parsed(cert) for cert in certs]
     except Exception:
         pass
 
@@ -237,11 +236,11 @@ def parse_blob(data: bytes, password: str | bytes | None = None, filename: str =
             except Exception:
                 key = None
             else:
-                return [_private_key_parsed(key, "der", False)]
+                return [_private_key_parsed(key, False)]
     except (ValueError, UnsupportedAlgorithm):
         pass
     else:
-        return [_private_key_parsed(key, "der", password_b is not None)]
+        return [_private_key_parsed(key, password_b is not None)]
 
     p12_error = None
     try:
@@ -254,10 +253,10 @@ def parse_blob(data: bytes, password: str | bytes | None = None, filename: str =
             if public_key_fingerprint(key.public_key()) != public_key_fingerprint(cert.public_key()):
                 raise ArtifactParseError("The PKCS#12/PFX private key does not match the leaf certificate.")
         if key is not None:
-            results.append(_private_key_parsed(key, "pkcs12", password_b is not None))
+            results.append(_private_key_parsed(key, password_b is not None))
         if cert is not None:
-            results.append(_certificate_parsed(cert, "pkcs12"))
-        results.extend(_certificate_parsed(ca, "pkcs12") for ca in (cas or []))
+            results.append(_certificate_parsed(cert))
+        results.extend(_certificate_parsed(ca) for ca in (cas or []))
         if results:
             return results
         raise ArtifactParseError("The PKCS#12/PFX container contains no supported private key or certificate.")

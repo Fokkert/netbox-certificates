@@ -5,7 +5,7 @@ from django.db import transaction
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 
-from netbox_certificates.choices import BundleFormatChoices, BundleStatusChoices, LinkOriginChoices, LinkRelationChoices
+from netbox_certificates.choices import BundleStatusChoices, LinkOriginChoices, LinkRelationChoices
 from netbox_certificates.models import ArtifactLink, Bundle, Certificate, CSR, PrivateKey
 
 
@@ -214,7 +214,7 @@ def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC):
         bundle = partials.order_by("pk").first()
     if bundle is None:
         bundle = Bundle.objects.create(name=_automatic_bundle_name(certificate, private_key, csr), identity_fingerprint=identity,
-            archive_format=BundleFormatChoices.ZIP, certificate=certificate, private_key=private_key, csr=csr,
+            certificate=certificate, private_key=private_key, csr=csr,
             status=BundleStatusChoices.COMPLETE if len(members) == 3 else BundleStatusChoices.PARTIAL)
     else:
         changed = []

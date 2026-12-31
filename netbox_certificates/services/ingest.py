@@ -11,8 +11,6 @@ def apply_certificate(instance: Certificate, data: bytes, filename="", password=
         raise ArtifactParseError("Expected exactly one certificate object in this input.")
     p = certs[0]
     instance.name = instance.name or p.name
-    instance.source_filename = filename or instance.source_filename
-    instance.source_format = p.source_format
     instance.material = p.data.decode("ascii")
     for field, value in p.metadata.items():
         setattr(instance, field, value)
@@ -26,8 +24,6 @@ def apply_csr(instance: CSR, data: bytes, filename="", password=None):
         raise ArtifactParseError("Expected exactly one CSR object in this input.")
     p = csrs[0]
     instance.name = instance.name or p.name
-    instance.source_filename = filename or instance.source_filename
-    instance.source_format = p.source_format
     instance.material = p.data.decode("ascii")
     for field, value in p.metadata.items():
         setattr(instance, field, value)
@@ -41,8 +37,6 @@ def apply_private_key(instance: PrivateKey, data: bytes, filename="", password=N
         raise ArtifactParseError("Expected exactly one private key object in this input.")
     p = keys[0]
     instance.name = instance.name or p.name
-    instance.source_filename = filename or instance.source_filename
-    instance.source_format = p.source_format
     instance.encrypted_material = encrypt_private_key(p.data)
     for field, value in p.metadata.items():
         setattr(instance, field, value)

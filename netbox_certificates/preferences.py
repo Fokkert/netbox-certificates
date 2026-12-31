@@ -12,7 +12,7 @@ from .operational_models import AlertSettings
 
 PREFERENCE_FIELDS = (
     "extended_checks", "health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes",
-    "expiration_warning_days", "import_chain_default", "preserve_archive_default", "csr_rsa_bits",
+    "expiration_warning_days", "import_chain_default", "csr_rsa_bits",
     "vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence",
 )
 INTERVALS = [(n, f"Every {n} minutes") for n in (5, 15, 30, 60, 180, 360, 720, 1440)]
@@ -36,7 +36,6 @@ class PreferencesForm(forms.ModelForm):
     expiration_warning_days = forms.IntegerField(min_value=30, max_value=3650, label="Upcoming-expiration findings (days)",
         help_text="The overview warning window. A certificate's own alert trigger can still create an earlier finding.")
     import_chain_default = forms.BooleanField(required=False, label="Include certificate chains by default")
-    preserve_archive_default = forms.BooleanField(required=False, label="Preserve single-bundle source archives by default")
     csr_rsa_bits = forms.TypedChoiceField(choices=[(n, str(n)) for n in (2048, 3072, 4096, 8192)], coerce=int,
         label="Default RSA size for new CSR keys")
 
@@ -79,7 +78,7 @@ class PreferencesView(LoginRequiredMixin, View):
         groups = (
             ("Background processing", ("health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes")),
             ("Dashboard", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence", "expiration_warning_days")),
-            ("Import defaults", ("import_chain_default", "preserve_archive_default")),
+            ("Import defaults", ("import_chain_default",)),
             ("CSR defaults", ("csr_rsa_bits",)),
         )
         return render(request, "netbox_certificates/preferences.html", {

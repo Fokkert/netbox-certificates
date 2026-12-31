@@ -15,13 +15,13 @@
 <tr><th>Subject alternative names</th><td>{% for name in object.subject_alternative_names %}<div>{{ name }}</div>{% endfor %}</td></tr>{% endif %}
 {% if object.public_key_fingerprint %}
 <tr><th>Public key SHA256</th><td class="text-break">{{ object.public_key_fingerprint }}</td></tr>{% endif %}
-
-<tr><th>Source format</th><td>{{ object.source_format|upper }}</td></tr>
-
 <tr><th>Created</th><td>{{ object.created|date:"Y-m-d H:i:s" }}</td></tr>
 <tr><th>Updated</th><td>{{ object.last_updated|date:"Y-m-d H:i:s" }}</td></tr>
 
-<tr><th>Status</th><td>{{ object.get_status_display }}</td></tr>
+{% visible_reference object 'template' as template %}
+{% if template %}<tr><th>Template</th><td><a href="{{ template.get_absolute_url }}">{{ template }}</a></td></tr>{% endif %}
+{% visible_reference object 'preferred_authority' as authority %}
+{% if authority %}<tr><th>Preferred authority</th><td><a href="{{ authority.get_absolute_url }}">{{ authority }}</a></td></tr>{% endif %}
 </table></div>{% if object.description %}<div class="card mb-3"><div class="card-body">{{ object.description }}</div></div>{% endif %}{% include 'inc/panels/custom_fields.html' %}{% if object.comments %}{% include 'inc/panels/comments.html' %}{% endif %}</div>
 <div>{% include 'netbox_certificates/inc/requested.html' %}{% include 'inc/panels/tags.html' %}
 {% include 'netbox_certificates/inc/public_material.html' %}

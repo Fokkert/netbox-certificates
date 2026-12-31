@@ -84,8 +84,6 @@ def serialize_object(obj, user=None):
         values["bundle_ids"] = _visible_ids(obj.bundles, user)
     if isinstance(obj, AlertRule):
         values["channel_ids"] = _visible_ids(obj.channels, user)
-        values["service_ids"] = _visible_ids(obj.services, user)
-        values["group_ids"] = _visible_ids(obj.groups, user)
 
     relationships = {}
     if isinstance(obj, (ArtifactGroup, Service)):

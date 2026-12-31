@@ -115,23 +115,23 @@ def is_archive(data: bytes):
     return data.startswith(b"Rar!\x1a\x07")
 
 
-def _create_artifact(parsed: ParsedArtifact, filename: str, owner=None):
+def _create_artifact(parsed: ParsedArtifact, owner=None):
     metadata = parsed.metadata.copy()
     if parsed.kind == "certificate":
-        obj = Certificate.objects.create(name=parsed.name, source_filename=filename, source_format=parsed.source_format, material=parsed.data.decode("ascii"), owner=owner, **metadata)
+        obj = Certificate.objects.create(name=parsed.name, material=parsed.data.decode("ascii"), owner=owner, **metadata)
     elif parsed.kind == "csr":
-        obj = CSR.objects.create(name=parsed.name, source_filename=filename, source_format=parsed.source_format, material=parsed.data.decode("ascii"), owner=owner, **metadata)
+        obj = CSR.objects.create(name=parsed.name, material=parsed.data.decode("ascii"), owner=owner, **metadata)
     elif parsed.kind == "private_key":
         metadata.pop("curve", None)
-        obj = PrivateKey.objects.create(name=parsed.name, source_filename=filename, source_format=parsed.source_format, encrypted_material=encrypt_private_key(parsed.data), owner=owner, **metadata)
+        obj = PrivateKey.objects.create(name=parsed.name, encrypted_material=encrypt_private_key(parsed.data), owner=owner, **metadata)
     else:
         raise BundleImportError(f"Unsupported parsed artifact type: {parsed.kind!r}")
     link_matching_artifacts(obj, origin=LinkOriginChoices.BUNDLE)
     return obj
 
 
-def import_bundle(*, name, archive_bytes, source_filename, allowed_kinds, archive_password=None, container_password=None, description="", comments="", owner=None, preserve_archive=True, import_chain=False, user=None, groups=None):
-    fmt, members = extract_archive(archive_bytes, source_filename, archive_password=archive_password)
+def import_bundle(*, name, archive_bytes, source_filename, allowed_kinds, archive_password=None, container_password=None, description="", comments="", owner=None, import_chain=False, user=None, groups=None):
+    _, members = extract_archive(archive_bytes, source_filename, archive_password=archive_password)
     report = {"files": [], "ignored": [], "errors": [], "reused_chain": []}
     parsed_items = []
     for member in members:
@@ -213,7 +213,7 @@ def import_bundle(*, name, archive_bytes, source_filename, allowed_kinds, archiv
                 if id(parsed) in reuse_ids:
                     obj = Certificate.objects.get(pk=reuse_ids[id(parsed)])
                 else:
-                    obj = _create_artifact(parsed, filename, owner=owner)
+                    obj = _create_artifact(parsed, owner=owner)
                     _check_created_permission(user, obj)
                 parsed_to_obj[id(parsed)] = obj
                 if isinstance(obj, Certificate): cert_objs.append(obj)
@@ -232,11 +232,7 @@ def import_bundle(*, name, archive_bytes, source_filename, allowed_kinds, archiv
             bundle = Bundle.objects.create(
                 name=bundle_name,
                 identity_fingerprint=identity_fingerprint,
-                source_filename=source_filename,
-                archive_format=fmt,
                 status=BundleStatusChoices.COMPLETE if all((leaf_obj, key_obj, csr_obj)) else BundleStatusChoices.PARTIAL,
-                encrypted_archive=encrypt_private_key(archive_bytes) if preserve_archive else None,
-                import_report=report,
                 certificate=leaf_obj,
                 private_key=key_obj,
                 csr=csr_obj,

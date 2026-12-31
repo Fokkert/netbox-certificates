@@ -2,20 +2,26 @@
 
 Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Keep the same application name and key on every node.
 
-## Changes that affect existing users
+## Before upgrading to 2.7.0
+
+- **Back up first.** Migration 0013 permanently removes original uploaded archives, import reports, filenames and file formats. It removes corresponding import fields from this plugin’s NetBox change snapshots while preserving the change events. It also replaces the PFX link origin with Automatic. Parsed certificates, CSRs and encrypted keys remain available. The migration cannot be reversed. Restore the backup to roll back.
+- **Review affected rules.** Record the scope of any rules filtered by service, group, object type, tag name or owner ID. The upgrade pauses these rules to avoid sending unexpected notifications. It converts category filters to explicit conditions and pauses rules without any matching conditions. Check the destinations and conditions before enabling a paused rule. It will apply to all matching findings.
+- **Check the dashboard.** Each Certificate Expiration widget starts with a 30-day window. Edit the widget to set another threshold. The global warning window continues to control the overview and scanner.
+- **Check saved table preferences.** Fresh layouts use the new column order. Existing selections still apply where the columns are available. Reset a table’s column configuration to use the new defaults.
+
+## Upgrading from versions before 2.6.0
 
 - Assign **Certificate → view_plugin** to each group that needs plugin access. Existing object grants still control which records members see. Superusers have access automatically.
 - Review existing **Private Key → download** grants before restarting. They now allow key export for visible keys, including keys inside bundles. Grant **use** separately for CSR signing.
 - The default scan covers essential findings. To keep scanning for chain, CSR, policy, duplicate and reuse issues, enable **Run extended checks** in **Settings → Monitoring & expiration**. Check existing rules for conditions marked extended.
-- Older alert rules retain their object filters. Review the legacy scope before clearing it.
 
 ## Update a systemd installation
 
-Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.6.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
+Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.7.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
 
 ```bash
 sudo systemctl stop netbox netbox-rq
-sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.6.0
+sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.7.0
 ```
 
 Run the following commands in order. Stop on any error and correct it before starting the services.

@@ -15,11 +15,9 @@ from netbox.forms import PrimaryModelForm, PrimaryModelBulkEditForm, PrimaryMode
 from .choices import (
     AlertRepeatModeChoices,
     AlertTriggerUnitChoices,
-    BundleFormatChoices,
     BundleStatusChoices,
     CertificateStatusChoices,
     LinkRelationChoices,
-    SourceFormatChoices,
 )
 from .constants import ALERT_CHECK_INTERVAL_CHOICES
 from .models import ArtifactGroup, Bundle, Certificate, CertificateAuthority, CertificateTemplate, CSR, PrivateKey
@@ -64,7 +62,7 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
                 cleaned["material"] = self.instance.material
             return cleaned
         try:
-            parsed = parse_blob(material.encode(), filename=self.instance.source_filename or "certificate.pem")
+            parsed = parse_blob(material.encode(), filename="certificate.pem")
             if any(p.kind != "certificate" for p in parsed):
                 raise ArtifactParseError("Certificate entry accepts certificate PEM blocks only.")
             leaf, chain = choose_leaf(parsed)
@@ -83,8 +81,6 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
             return cleaned
         self._leaf = leaf
         self._chain = chain if cleaned.get("import_chain") else []
-        self.instance.source_filename = self.instance.source_filename or "certificate.pem"
-        self.instance.source_format = leaf.source_format
         self.instance.material = leaf.data.decode("ascii")
         self.instance.name = self.instance.name or leaf.name
         for field, value in leaf.metadata.items():
@@ -98,7 +94,6 @@ class CertificateForm(AcronymFormMixin, PrimaryModelForm):
             if getattr(self, "_chain", None):
                 chain_objects, _, _ = create_or_reuse_chain(
                     self._chain,
-                    filename=self.instance.source_filename or "certificate.pem",
                     user=self.user,
                     owner=getattr(obj, "owner", None),
                     groups=obj.groups.all(),
@@ -141,7 +136,7 @@ class CSRForm(AcronymFormMixin, PrimaryModelForm):
             return cleaned
         if material:
             try:
-                apply_csr(self.instance, material.encode(), filename=self.instance.source_filename or "request.csr")
+                apply_csr(self.instance, material.encode(), filename="request.csr")
             except ArtifactParseError as exc:
                 self.add_error("material", str(exc))
             else:
@@ -186,7 +181,7 @@ class PrivateKeyForm(AcronymFormMixin, PrimaryModelForm):
             self.add_error("key_material", "Private key material is required when creating a key.")
         if material:
             try:
-                apply_private_key(self.instance, material.encode(), filename=self.instance.source_filename or "private.key", password=cleaned.get("input_password") or None)
+                apply_private_key(self.instance, material.encode(), filename="private.key", password=cleaned.get("input_password") or None)
             except ArtifactParseError as exc:
                 self.add_error("key_material", str(exc))
             else:
@@ -438,8 +433,6 @@ class CertificateArtifactFilterForm(CompletePrimaryModelFilterForm):
     model = Certificate
     name = forms.CharField(required=False, label="Name contains")
     status = forms.MultipleChoiceField(choices=CertificateStatusChoices, required=False, label="Status")
-    source_filename = forms.CharField(required=False, label="Source filename contains")
-    source_format = forms.MultipleChoiceField(choices=SourceFormatChoices, required=False, label="Source Format")
     material = forms.CharField(required=False, label="Certificate material contains")
     fingerprint_sha256 = forms.CharField(required=False, label="SHA-256 fingerprint contains")
     public_key_fingerprint = forms.CharField(required=False, label="Public key fingerprint contains")
@@ -469,7 +462,7 @@ class CertificateArtifactFilterForm(CompletePrimaryModelFilterForm):
     fieldsets = (
         FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
-        FieldSet("status", "lifecycle", "source_filename", "source_format", "material", name="Source"),
+        FieldSet("status", "lifecycle", "material", name="Inventory"),
         FieldSet("fingerprint_sha256", "public_key_fingerprint", "serial_number", name="Fingerprints & Serial"),
         FieldSet("subject", "issuer", "authority", "subject_alternative_names", name="X.509 Identity"),
         FieldSet("valid_from", "valid_from_after", "valid_from_before", "valid_to", "valid_to_after", "valid_to_before", "expires_in_days", "expired", name="Validity"),
@@ -497,8 +490,6 @@ class PrivateKeyArtifactFilterForm(CompletePrimaryModelFilterForm):
     requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     model = PrivateKey
     name = forms.CharField(required=False, label="Name contains")
-    source_filename = forms.CharField(required=False, label="Source filename contains")
-    source_format = forms.MultipleChoiceField(choices=SourceFormatChoices, required=False, label="Source Format")
     has_encrypted_material = forms.ChoiceField(choices=BOOLEAN_FILTER_CHOICES, required=False, label="Stored key material")
     material_sha256 = forms.CharField(required=False, label="Material SHA-256 contains")
     public_key_fingerprint = forms.CharField(required=False, label="Public key fingerprint contains")
@@ -509,7 +500,7 @@ class PrivateKeyArtifactFilterForm(CompletePrimaryModelFilterForm):
     fieldsets = (
         FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
-        FieldSet("source_filename", "source_format", "has_encrypted_material", "encrypted_on_import", name="Source & Storage"),
+        FieldSet("has_encrypted_material", "encrypted_on_import", name="Storage"),
         FieldSet("material_sha256", "public_key_fingerprint", "key_type", "key_size", name="Cryptography"),
         FieldSet("groups", "owner", "tags", "description", "comments", "custom_field_data", name="NetBox Metadata"),
         FieldSet("created", "created_after", "created_before", "last_updated", "last_updated_after", "last_updated_before", name="Timestamps"),
@@ -521,8 +512,6 @@ class CSRArtifactFilterForm(CompletePrimaryModelFilterForm):
     requested_contact_group_id = DynamicModelMultipleChoiceField(queryset=ContactGroup.objects.all(), required=False, label="Requester (Contact Group)")
     model = CSR
     name = forms.CharField(required=False, label="Name contains")
-    source_filename = forms.CharField(required=False, label="Source filename contains")
-    source_format = forms.MultipleChoiceField(choices=SourceFormatChoices, required=False, label="Source Format")
     material = forms.CharField(required=False, label="CSR material contains")
     fingerprint_sha256 = forms.CharField(required=False, label="SHA-256 fingerprint contains")
     public_key_fingerprint = forms.CharField(required=False, label="Public key fingerprint contains")
@@ -536,7 +525,7 @@ class CSRArtifactFilterForm(CompletePrimaryModelFilterForm):
     fieldsets = (
         FieldSet("requested_contact_id", "requested_contact_group_id", name="Requester"),
         FieldSet("q", "id", "name", name="Identity"),
-        FieldSet("source_filename", "source_format", "material", name="Source"),
+        FieldSet("material", name="Inventory"),
         FieldSet("fingerprint_sha256", "public_key_fingerprint", name="Fingerprints"),
         FieldSet("subject", "subject_alternative_names", name="Requested Identity"),
         FieldSet("signature_algorithm", "key_type", "key_size", "curve", name="Cryptography"),
@@ -549,11 +538,7 @@ class BundleArtifactFilterForm(CompletePrimaryModelFilterForm):
     model = Bundle
     name = forms.CharField(required=False, label="Name contains")
     identity_fingerprint = forms.CharField(required=False, label="Identity fingerprint contains")
-    source_filename = forms.CharField(required=False, label="Source filename contains")
-    archive_format = forms.MultipleChoiceField(choices=BundleFormatChoices, required=False, label="Archive Format")
     status = forms.MultipleChoiceField(choices=BundleStatusChoices, required=False, label="Status")
-    has_encrypted_archive = forms.ChoiceField(choices=BOOLEAN_FILTER_CHOICES, required=False, label="Preserved archive")
-    import_report = forms.CharField(required=False, label="Import report contains")
     certificate = DynamicModelMultipleChoiceField(queryset=Certificate.objects.all(), required=False, label="Certificate")
     private_key = DynamicModelMultipleChoiceField(queryset=PrivateKey.objects.all(), required=False, label="Private Key")
     csr = DynamicModelMultipleChoiceField(queryset=CSR.objects.all(), required=False, label="CSR")
@@ -561,7 +546,7 @@ class BundleArtifactFilterForm(CompletePrimaryModelFilterForm):
     groups = DynamicModelMultipleChoiceField(queryset=ArtifactGroup.objects.all(), required=False, label="Groups")
     fieldsets = (
         FieldSet("q", "id", "name", "identity_fingerprint", name="Identity"),
-        FieldSet("source_filename", "archive_format", "status", "has_encrypted_archive", "import_report", name="Archive & Import"),
+        FieldSet("status", name="Bundle"),
         FieldSet("certificate", "private_key", "csr", "chain_certificates", "groups", name="Members & Relationships"),
         FieldSet("owner", "tags", "description", "comments", "custom_field_data", name="NetBox Metadata"),
         FieldSet("created", "created_after", "created_before", "last_updated", "last_updated_after", "last_updated_before", name="Timestamps"),
@@ -654,13 +639,12 @@ class UnifiedImportForm(AcronymFormMixin, forms.Form):
     password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False), label="Object Password")
     archive_password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False), label="Archive Password")
     import_chain = forms.BooleanField(required=False, initial=True, label="Import certificate chain")
-    preserve_archive = forms.BooleanField(required=False, initial=True, label="Preserve original Bundle archive", help_text="Retains single-bundle source archives, encrypted at rest. Mixed inventory archives are imported as individual objects and relationships.")
+
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         from .preferences import get_preferences
         defaults = get_preferences()
         self.fields["import_chain"].initial = defaults.import_chain_default
-        self.fields["preserve_archive"].initial = defaults.preserve_archive_default
 
 
 class BundleExportForm(AcronymFormMixin, forms.Form):

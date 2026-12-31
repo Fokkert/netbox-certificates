@@ -22,7 +22,7 @@ After all objects are saved, the importer links matching certificates/keys/CSRs 
 
 `import_chain=true` includes CA certificates embedded alongside leaf material. The UI enables this by default. Turn it off to omit those accompanying certificates; a standalone CA file is still imported. The CA-only action always validates the full input.
 
-Original archives are encrypted and retained only when the source archive represents a single primary public-key identity and `preserve_archive=true`. A mixed inventory archive is not copied into every bundle.
+The importer retains normalized certificate and CSR material, encrypted private keys and parsed inventory metadata. Uploaded files, source filenames, input formats and archive reports are discarded. Exports assemble new files from the stored objects. Keep any original files you need separately.
 
 ## Limits
 
@@ -43,6 +43,6 @@ A successful request returns created objects, reused identities, reconciled bund
 
 ## Defaults and immutable material
 
-The **Overview, imports & CSRs** settings page controls the initial chain-import and source-archive-preservation options in both UI and API. Explicit request options override these defaults. Existing cryptographic objects retain their material: import renewal/replacement material as new objects, allowing fingerprint matching, issuer verification, and automatic Supersedes reconciliation to maintain relationships. Friendly names and organizational metadata remain editable.
+The **Overview, imports & CSRs** settings page controls the initial chain-import option in both UI and API. Explicit request options override these defaults. Existing cryptographic objects retain their material: import renewal/replacement material as new objects, allowing fingerprint matching, issuer verification, and automatic Supersedes reconciliation to maintain relationships. Friendly names and organizational metadata remain editable.
 
 The Overview CA card opens the filtered Certificates list. Its **Import CA Certificates** action retains strict CA-only validation. CA import/export API routes remain available.

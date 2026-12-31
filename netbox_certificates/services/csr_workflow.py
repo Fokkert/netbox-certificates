@@ -40,10 +40,10 @@ def save_generated_csr(data, user):
     if new_key:
         parsed = parse_blob(generated_key, filename="generated.key")[0]
         parsed.name = data["common_name"][:188] + " Private key"
-        key = _create(parsed, "generated.key", owner=data.get("owner"))
+        key = _create(parsed, owner=data.get("owner"))
     parsed = parse_blob(csr_pem, filename="generated.csr")[0]
     parsed.name = data.get("name") or data["common_name"]
-    csr = _create(parsed, "generated.csr", owner=data.get("owner"))
+    csr = _create(parsed, owner=data.get("owner"))
     if data.get("template"):
         if not object_allowed(user, data["template"]):
             raise PermissionDenied("Template is not visible.")

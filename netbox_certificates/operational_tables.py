@@ -119,13 +119,11 @@ class AlertRuleTable(AcronymTableMixin, PrimaryModelTable):
     actions = columns.ActionsColumn(actions=("edit", "delete"))
     name = tables.Column(linkify=True)
     channels = columns.ManyToManyColumn(linkify_item=True)
-    services = columns.ManyToManyColumn(linkify_item=True)
-    groups = columns.ManyToManyColumn(linkify_item=True)
 
     class Meta(PrimaryModelTable.Meta):
         model = AlertRule
         fields = (
-            "pk", "id", "name", "enabled", "conditions", "channels", "services", "groups",
+            "pk", "id", "name", "enabled", "conditions", "channels",
             "cooldown_minutes", "repeat_minutes", "notify_on_recovery",
             "description", "owner", "tags", "last_updated",
         )

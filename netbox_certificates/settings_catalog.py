@@ -2,7 +2,7 @@
 GROUPS = {
     "general": (
         ("Overview", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence")),
-        ("Import defaults", ("import_chain_default", "preserve_archive_default")),
+        ("Import defaults", ("import_chain_default",)),
         ("CSR generation", ("csr_rsa_bits",)),
     ),
     "health": (

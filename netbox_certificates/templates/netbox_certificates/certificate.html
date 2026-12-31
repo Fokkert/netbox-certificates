@@ -4,6 +4,7 @@
 <div class="nbcert-detail-grid">
 <div><div class="card mb-3"><h2 class="card-header">Certificate</h2><table class="table attr-table">
 <tr><th>Name</th><td>{{ object.name }}</td></tr>
+<tr><th>Status</th><td>{{ object.get_status_display }}</td></tr>
 <tr><th>Validity</th><td>{% certificate_validity object %}</td></tr>
 <tr><th>Lifecycle</th><td>{{ object.get_lifecycle_display }}</td></tr>{% visible_reference object 'authority' as ca %}{% if ca %}
 <tr><th>Certificate Authority</th><td><a href="{{ ca.get_absolute_url }}">{{ ca }}</a></td></tr>{% endif %}{% if object.subject != None and object.subject != "" %}
@@ -22,15 +23,15 @@
 <tr><th>Subject alternative names</th><td>{% for name in object.subject_alternative_names %}<div>{{ name }}</div>{% endfor %}</td></tr>{% endif %}
 {% if object.public_key_fingerprint %}
 <tr><th>Public key SHA256</th><td class="text-break">{{ object.public_key_fingerprint }}</td></tr>{% endif %}
-
-<tr><th>Source format</th><td>{{ object.source_format|upper }}</td></tr>
-
 <tr><th>Created</th><td>{{ object.created|date:"Y-m-d H:i:s" }}</td></tr>
 <tr><th>Updated</th><td>{{ object.last_updated|date:"Y-m-d H:i:s" }}</td></tr>
 
 <tr><th>CA certificate</th><td>{{ object.is_ca|yesno:"Yes,No" }}</td></tr>
 <tr><th>Revocation status</th><td>{{ object.revocation_status|metadata_label }}</td></tr>{% if object.revocation_checked_at %}
 <tr><th>Last revocation check</th><td>{{ object.revocation_checked_at|date:"Y-m-d H:i:s" }}</td></tr>{% endif %}
+{% if object.revocation_verified_at %}<tr><th>Revocation verified</th><td>{{ object.revocation_verified_at }}</td></tr>{% endif %}
+{% if object.revocation_evidence %}<tr><th>Revocation evidence</th><td class="text-break">{{ object.revocation_evidence }}</td></tr>{% endif %}
+{% if object.alert_trigger %}<tr><th>Alert trigger</th><td>{{ object.alert_trigger }} {{ object.get_trigger_unit_display }}</td></tr>{% endif %}
 {% if visible_parent %}
 <tr><th>Issuer certificate</th><td><a href="{{ visible_parent.get_absolute_url }}">{{ visible_parent }}</a></td></tr>{% endif %}{% if visible_supersedes %}
 <tr><th>Supersedes</th><td><a href="{{ visible_supersedes.get_absolute_url }}">{{ visible_supersedes }}</a></td></tr>{% endif %}

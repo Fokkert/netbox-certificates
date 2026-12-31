@@ -219,21 +219,18 @@ class AlertChannelSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
 
 
 class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
+    def to_internal_value(self, data):
+        # Never silently turn a scoped request from an older client into a global rule.
+        removed = {"services", "groups", "owner_ids", "tag_names", "object_types", "categories"}
+        if isinstance(data, dict) and any(data.get(key) for key in removed):
+            raise serializers.ValidationError({"finding_codes": "Select conditions without legacy scope filters."})
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
-        from ..finding_catalog import FINDING_CODES, FINDING_CATEGORIES, CONDITIONS
-        if attrs.get("object_types") and attrs["object_types"] != getattr(self.instance, "object_types", []):
-            raise serializers.ValidationError({"object_types": "Choose finding_codes to target objects. Clear legacy filters with []."})
-        if "finding_codes" in attrs:
-            attrs.setdefault("categories", [])
+        from ..finding_catalog import FINDING_CODES
         codes = attrs.get("finding_codes", getattr(self.instance, "finding_codes", []))
-        categories = attrs.get("categories", getattr(self.instance, "categories", []))
-        for key, values, choices in (("finding_codes", codes, FINDING_CODES), ("categories", categories, FINDING_CATEGORIES)):
-            if not isinstance(values, list) or any(value not in choices for value in values):
-                raise serializers.ValidationError({key: "Select supported alert conditions."})
-        if not codes and (self.instance is None or "finding_codes" in attrs):
-            raise serializers.ValidationError({"finding_codes": "Select at least one alert condition."})
-        if categories and any(not any(code in CONDITIONS[group] for group in categories) for code in codes):
-            raise serializers.ValidationError({"categories": "The selected categories exclude a requested condition."})
+        if not isinstance(codes, list) or not codes or any(value not in FINDING_CODES for value in codes):
+            raise serializers.ValidationError({"finding_codes": "Select at least one supported alert condition."})
         if attrs.get("enabled", getattr(self.instance, "enabled", True)):
             if "channels" in attrs:
                 has_channel = any(channel.enabled for channel in attrs["channels"])
@@ -246,10 +243,10 @@ class AlertRuleSerializer(VisibleRelationshipsMixin, PrimaryModelSerializer):
     class Meta:
         model = AlertRule
         fields = (
-            "id", "url", "display_url", "display", "name", "enabled", "finding_codes", "categories",
-            "severities", "statuses", "object_types", "tag_names", "owner_ids",
+            "id", "url", "display_url", "display", "name", "enabled", "finding_codes",
+            "severities", "statuses",
             "cooldown_minutes", "repeat_minutes",
-            "notify_on_recovery", "channels", "services", "groups",
+            "notify_on_recovery", "channels",
             "owner", "description", "comments", "tags", "custom_fields",
             "created", "last_updated",
         )

@@ -10,10 +10,8 @@ from users.models import Owner
 
 from .choices import (
     AlertTriggerUnitChoices,
-    BundleFormatChoices,
     BundleStatusChoices,
     CertificateStatusChoices,
-    SourceFormatChoices,
 )
 from .models import ArtifactGroup, Bundle, Certificate, CertificateAuthority, CSR, PrivateKey
 
@@ -60,8 +58,6 @@ class CertificateFilterSet(GroupedPrimaryModelFilterSet):
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
     status = django_filters.MultipleChoiceFilter(choices=CertificateStatusChoices)
-    source_filename = django_filters.CharFilter(lookup_expr="icontains")
-    source_format = django_filters.MultipleChoiceFilter(choices=SourceFormatChoices)
     material = django_filters.CharFilter(lookup_expr="icontains")
     fingerprint_sha256 = django_filters.CharFilter(lookup_expr="icontains")
     public_key_fingerprint = django_filters.CharFilter(lookup_expr="icontains")
@@ -98,7 +94,6 @@ class CertificateFilterSet(GroupedPrimaryModelFilterSet):
             return queryset
         return queryset.filter(
             Q(name__icontains=value)
-            | Q(source_filename__icontains=value)
             | Q(subject__icontains=value)
             | Q(issuer__icontains=value)
             | Q(serial_number__icontains=value)
@@ -158,8 +153,6 @@ class PrivateKeyFilterSet(GroupedPrimaryModelFilterSet):
     requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
-    source_filename = django_filters.CharFilter(lookup_expr="icontains")
-    source_format = django_filters.MultipleChoiceFilter(choices=SourceFormatChoices)
     has_encrypted_material = django_filters.BooleanFilter(method="filter_has_encrypted_material")
     material_sha256 = django_filters.CharFilter(lookup_expr="icontains")
     public_key_fingerprint = django_filters.CharFilter(lookup_expr="icontains")
@@ -177,7 +170,6 @@ class PrivateKeyFilterSet(GroupedPrimaryModelFilterSet):
             return queryset
         return queryset.filter(
             Q(name__icontains=value)
-            | Q(source_filename__icontains=value)
             | Q(material_sha256__icontains=value)
             | Q(public_key_fingerprint__icontains=value)
             | Q(key_type__icontains=value)
@@ -194,8 +186,6 @@ class CSRFilterSet(GroupedPrimaryModelFilterSet):
     requested_contact_group_id = django_filters.ModelMultipleChoiceFilter(field_name="requested_contact_group", queryset=ContactGroup.objects.all())
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
-    source_filename = django_filters.CharFilter(lookup_expr="icontains")
-    source_format = django_filters.MultipleChoiceFilter(choices=SourceFormatChoices)
     material = django_filters.CharFilter(lookup_expr="icontains")
     fingerprint_sha256 = django_filters.CharFilter(lookup_expr="icontains")
     public_key_fingerprint = django_filters.CharFilter(lookup_expr="icontains")
@@ -216,7 +206,6 @@ class CSRFilterSet(GroupedPrimaryModelFilterSet):
             return queryset
         return queryset.filter(
             Q(name__icontains=value)
-            | Q(source_filename__icontains=value)
             | Q(subject__icontains=value)
             | Q(fingerprint_sha256__icontains=value)
             | Q(public_key_fingerprint__icontains=value)
@@ -238,11 +227,7 @@ class BundleFilterSet(GroupedPrimaryModelFilterSet):
     q = django_filters.CharFilter(method="search")
     name = django_filters.CharFilter(lookup_expr="icontains")
     identity_fingerprint = django_filters.CharFilter(lookup_expr="icontains")
-    source_filename = django_filters.CharFilter(lookup_expr="icontains")
-    archive_format = django_filters.MultipleChoiceFilter(choices=BundleFormatChoices)
     status = django_filters.MultipleChoiceFilter(choices=BundleStatusChoices)
-    has_encrypted_archive = django_filters.BooleanFilter(method="filter_has_encrypted_archive")
-    import_report = django_filters.CharFilter(method="filter_import_report")
     certificate = django_filters.ModelMultipleChoiceFilter(queryset=Certificate.objects.all(), distinct=True)
     private_key = django_filters.ModelMultipleChoiceFilter(queryset=PrivateKey.objects.all(), distinct=True)
     csr = django_filters.ModelMultipleChoiceFilter(queryset=CSR.objects.all(), distinct=True)
@@ -258,25 +243,8 @@ class BundleFilterSet(GroupedPrimaryModelFilterSet):
             return queryset
         return queryset.filter(
             Q(name__icontains=value)
-            | Q(source_filename__icontains=value)
             | Q(identity_fingerprint__icontains=value)
         ).distinct()
-
-    def filter_has_encrypted_archive(self, queryset, name, value):
-        if value is None:
-            return queryset
-        if value:
-            return queryset.filter(encrypted_archive__isnull=False).exclude(encrypted_archive=b"")
-        return queryset.filter(Q(encrypted_archive__isnull=True) | Q(encrypted_archive=b""))
-
-    def filter_import_report(self, queryset, name, value):
-        value = (value or "").strip()
-        if not value:
-            return queryset
-        return queryset.annotate(_import_report_text=Cast("import_report", TextField())).filter(
-            _import_report_text__icontains=value
-        )
-
 
 class ArtifactGroupFilterSet(PrimaryModelFieldFilterSet):
     group_type = django_filters.ChoiceFilter(choices=ArtifactGroup._meta.get_field("group_type").choices)

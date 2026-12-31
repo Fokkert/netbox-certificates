@@ -13,7 +13,7 @@ from ..models import Bundle, Certificate, CSR, PrivateKey
 from ..permissions import object_allowed
 from .bundles import extract_archive, is_archive, BundleImportError
 from .duplicates import artifact_identity, find_duplicate
-from .encryption import PrivateKeyEncryptionError, encrypt_private_key
+from .encryption import PrivateKeyEncryptionError
 from .importing import ArtifactImportError, _create, _check_created_permission, _check_reused_group_permissions, _assign_groups
 from .linker import find_matching_bundle, link_matching_artifacts, resolve_certificate_parent, ensure_automatic_bundle, sync_bundle_links
 from .parser import ArtifactParseError, parse_blob
@@ -39,7 +39,7 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
     expanded_bytes = 0
     member_count = 0
 
-    def read(item, depth=0, source_archive=None):
+    def read(item, depth=0):
         nonlocal expanded_bytes, member_count
         if depth > 3:
             raise UnifiedImportError("Archives may be nested at most three levels.")
@@ -62,7 +62,7 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
                 path = PurePosixPath(member.name.replace("\\", "/"))
                 if path.is_absolute() or ".." in path.parts:
                     raise UnifiedImportError("Archive member paths must be relative and cannot contain '..'.")
-                read(UploadItem(member.name, member.data), depth + 1, source_archive or item)
+                read(UploadItem(member.name, member.data), depth + 1)
             return
         base = PurePosixPath(item.name).name.lower()
         if depth and ((item.name.startswith("metadata/") and base.endswith(".json")) or base in {"manifest.json", "metadata.json", "readme", "readme.txt", "readme.md"} or base == ".ds_store" or item.name.startswith("__MACOSX/")):
@@ -76,7 +76,6 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
         for obj in parsed:
             if has_leaf and obj.kind == "certificate" and obj.metadata.get("is_ca") and not import_chain:
                 continue
-            obj._import_archive = source_archive
             records.append((item.name, obj))
             if len(records) > MAX_ARCHIVE_FILES:
                 raise UnifiedImportError("Too many cryptographic objects in this request.")
@@ -97,7 +96,7 @@ def validate_import_records(records, allowed_kinds, *, ca_only=False):
 
 
 def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None, password=None,
-                   archive_password=None, import_chain=False, preserve_archive=True, description="", comments="", ca_only=False):
+                   archive_password=None, import_chain=False, description="", comments="", ca_only=False):
     records, ignored = parse_uploads(uploads, password=password, archive_password=archive_password, import_chain=import_chain or ca_only)
     validate_import_records(records, allowed_kinds, ca_only=ca_only)
     models = {"certificate": Certificate, "private_key": PrivateKey, "csr": CSR}
@@ -107,16 +106,9 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
     if any(group.group_type not in import_types | {"mixed"} for group in (groups or [])):
         raise UnifiedImportError("Selected groups must match an object type in this import.")
     created, reused, bundles, seen, anchors = [], [], [], set(), {}
-    sources, source_fingerprints = {}, {}
-    for _, parsed in records:
-        source = getattr(parsed, "_import_archive", None)
-        if source and (parsed.kind != "certificate" or not parsed.metadata.get("is_ca")):
-            fingerprint = parsed.metadata["public_key_fingerprint"]
-            sources[fingerprint] = source
-            source_fingerprints.setdefault(id(source), set()).add(fingerprint)
     try:
         with transaction.atomic():
-            for filename, parsed in records:
+            for _, parsed in records:
                 identity = artifact_identity(parsed.kind, parsed.metadata)
                 if identity in seen:
                     continue
@@ -128,7 +120,7 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
                         raise PermissionDenied("Matching material exists but is not visible to your account.")
                     reused.append(obj)
                 else:
-                    obj = _create(parsed, PurePosixPath(filename).name[:255], owner=owner)
+                    obj = _create(parsed, owner=owner)
                     obj.description, obj.comments = description, comments
                     obj.full_clean()
                     obj.save()
@@ -153,7 +145,6 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
                 certificates = list(Certificate.objects.filter(public_key_fingerprint=fingerprint).order_by("pk"))
                 for anchor in certificates or [obj]:
                     expanded[(fingerprint, anchor._meta.model_name, anchor.pk)] = anchor
-            claimed_sources = set()
             for (fingerprint, _, _), obj in (expanded.items() if not ca_only else []):
                 for model in models.values():
                     if user is not None and any(not object_allowed(user, peer) for peer in model.objects.filter(public_key_fingerprint=fingerprint)):
@@ -170,11 +161,6 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
                     continue
                 if bundle.pk not in previous_ids:
                     bundle.owner, bundle.description, bundle.comments = owner, description, comments
-                    source = sources.get(fingerprint)
-                    if preserve_archive and source and id(source) not in claimed_sources and len(source_fingerprints[id(source)]) == 1 and len([a for a in expanded if a[0] == fingerprint]) == 1:
-                        claimed_sources.add(id(source))
-                        bundle.encrypted_archive = encrypt_private_key(source.data)
-                        bundle.source_filename = PurePosixPath(source.name).name[:255]
                     bundle.save()
                 if bundle.certificate is not None:
                     bundle.chain_certificates.add(*ordered_chain(bundle.certificate))

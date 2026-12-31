@@ -20,17 +20,28 @@ Logical CAs survive deletion of their associated certificate records. Automatic 
 association uses locally verified certificate signatures; ambiguous results stay unassigned.
 
 Certificates sharing an SPKI retain distinct bundles. Partial bundles fill missing
-compatible members without replacing an earlier certificate or preserved archive.
+compatible members without replacing an earlier certificate.
 Issuer material is never retrieved through AIA. Passive renewal inference is disabled.
 
-Parsed certificate/CSR material and public-key metadata are read-only. Private key,
-archive and channel secrets use the same Fernet keyring. Material is absent from
+Parsed certificate/CSR material and public-key metadata are read-only. Private keys and channel secrets use the same Fernet keyring. Material is absent from
 ordinary API/GraphQL responses and native snapshots. Exports retain separate permissions.
 
 Private settings and history tables record service checks, revocation checks,
 sensitive accesses and administrative changes. Settings audit stores changed field
 names, not values. Service/revocation cleanup is bounded; zero retention days means
 retain indefinitely. Key-access/settings audit is retained independently.
+
+## Inventory lists
+
+NetBox uses these default columns in order. Customize each table to add relationships or standard fields such as ID, Created and Last updated.
+
+| List | Default columns |
+| --- | --- |
+| Certificates | Name, Status, Description, Validity, Valid From, Expires At, Is CA, Parent Certificate, Private Key |
+| Private Keys | Name, Description, Key Type, Key Size, Certificates, CSRs, Bundles |
+| CSRs | Name, Description, Key Type, Key Size, Certificates, Private Keys, Bundles |
+
+Alert Trigger and Trigger Unit are optional certificate columns. Fingerprints and SHA256 hashes are available on keys and CSRs. Open an object to inspect cryptographic details. Material cannot be selected as a table column.
 
 ## Inspect a record
 

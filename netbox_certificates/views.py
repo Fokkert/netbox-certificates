@@ -435,7 +435,6 @@ class UnifiedImportView(LoginRequiredMixin, View):
                 password=form.cleaned_data.get("password") or None,
                 archive_password=form.cleaned_data.get("archive_password") or None,
                 import_chain=form.cleaned_data.get("import_chain", True),
-                preserve_archive=form.cleaned_data.get("preserve_archive", True),
                 description=form.cleaned_data.get("description", ""),
                 comments=form.cleaned_data.get("comments", ""),
             )

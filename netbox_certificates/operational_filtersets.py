@@ -228,15 +228,9 @@ class AlertChannelFilterSet(PrimaryModelFilterSet):
 class AlertRuleFilterSet(PrimaryModelFilterSet):
     q = django_filters.CharFilter(method="search")
     finding_codes = django_filters.CharFilter(method="filter_json")
-    categories = django_filters.CharFilter(method="filter_json")
     severities = django_filters.CharFilter(method="filter_json")
     statuses = django_filters.CharFilter(method="filter_json")
-    object_types = django_filters.CharFilter(method="filter_json")
-    tag_names = django_filters.CharFilter(method="filter_json")
-    owner_ids = django_filters.CharFilter(method="filter_json")
     channel_id = django_filters.ModelMultipleChoiceFilter(field_name="channels", queryset=AlertChannel.objects.all())
-    service_id = django_filters.ModelMultipleChoiceFilter(field_name="services", queryset=Service.objects.all())
-    group_id = django_filters.ModelMultipleChoiceFilter(field_name="groups", queryset=ArtifactGroup.objects.all())
 
     class Meta:
         model = AlertRule

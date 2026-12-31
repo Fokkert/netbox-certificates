@@ -8,7 +8,7 @@ SSL/TLS certificate lifecycle management, deployment monitoring and expiration a
 
 | Plugin | NetBox version range | Python |
 | --- | --- | --- |
-| 2.6.0 | 4.5.9 through 4.7.6 | 3.12 or 3.13, subject to the installed NetBox version |
+| 2.7.0 | 4.5.9 through 4.7.6 | 3.12 or 3.13, subject to the installed NetBox version |
 
 The plugin uses the NetBox database and RQ worker. See [compatibility](COMPATIBILITY.md) for installation limits and data interchange requirements.
 
@@ -29,11 +29,11 @@ For a new systemd installation, these commands assume NetBox lives in `/opt/netb
 
 ### 1. Install the plugin
 
-Add `netbox-certificates==2.6.0` to `/opt/netbox/local_requirements.txt` so the package survives NetBox upgrades. Then run
+Add `netbox-certificates==2.7.0` to `/opt/netbox/local_requirements.txt` so the package survives NetBox upgrades. Then run
 
 ```bash
 cd /opt/netbox
-sudo venv/bin/python -m pip install netbox-certificates==2.6.0
+sudo venv/bin/python -m pip install netbox-certificates==2.7.0
 ```
 
 ### 2. Create the encryption key once

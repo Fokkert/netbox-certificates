@@ -1,6 +1,6 @@
 # Security
 
-Private keys, preserved private archives, SMTP passwords, webhook credentials and
+Private keys, SMTP passwords, webhook credentials and
 Mattermost tokens are encrypted with the configured Fernet keyring. Store the active
 key outside Git and back it up separately from the database. Public certificate and
 CSR material is not secret; access to its downloads still uses explicit permissions.

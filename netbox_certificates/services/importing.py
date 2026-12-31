@@ -3,7 +3,6 @@ from __future__ import annotations
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 
-from netbox_certificates.choices import LinkOriginChoices
 from netbox_certificates.models import Certificate, CSR, PrivateKey
 from netbox_certificates.permissions import object_allowed
 from .duplicates import find_duplicate
@@ -57,12 +56,10 @@ def _validated_create(model, **fields):
     return obj
 
 
-def _create(parsed, filename, owner=None):
+def _create(parsed, owner=None):
     metadata = parsed.metadata.copy()
     common = {
         "name": parsed.name,
-        "source_filename": filename,
-        "source_format": parsed.source_format,
         "owner": owner,
     }
     if parsed.kind == "certificate":
@@ -92,7 +89,7 @@ def _check_reused_group_permissions(reused, groups, user):
             raise PermissionDenied("Change permission is required to assign groups to an existing object.")
 
 
-def create_or_reuse_chain(parsed_chain, *, filename, user=None, owner=None, groups=None):
+def create_or_reuse_chain(parsed_chain, *, user=None, owner=None, groups=None):
     created, reused, objects = [], [], []
     for parsed in parsed_chain:
         if parsed.kind != "certificate" or not parsed.metadata.get("is_ca"):
@@ -104,7 +101,7 @@ def create_or_reuse_chain(parsed_chain, *, filename, user=None, owner=None, grou
                 raise PermissionDenied("A matching CA certificate already exists but is not visible to you.")
             reused.append(obj)
         else:
-            obj = _create(parsed, filename, owner=owner)
+            obj = _create(parsed, owner=owner)
             _check_created_permission(user, obj)
             created.append(obj)
             after_artifact_save(obj)
@@ -132,11 +129,10 @@ def import_parsed(parsed_items, *, filename, user=None, import_chain=False, owne
                     obj = existing
                     reused.append(obj)
                 else:
-                    obj = _create(parsed, filename, owner=owner)
+                    obj = _create(parsed, owner=owner)
                     _check_created_permission(user, obj)
                     created.append(obj)
-                    origin = LinkOriginChoices.PFX if parsed.source_format == "pkcs12" else LinkOriginChoices.AUTOMATIC
-                    after_artifact_save(obj, origin=origin)
+                    after_artifact_save(obj)
                 objects_by_parsed_id[id(parsed)] = obj
             leaf_obj = objects_by_parsed_id.get(id(leaf)) if leaf is not None else None
             chain_objs = [objects_by_parsed_id[id(p)] for p in chain_parsed if id(p) in objects_by_parsed_id]

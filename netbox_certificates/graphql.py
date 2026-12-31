@@ -25,9 +25,6 @@ _SENSITIVE_FIELD_NAMES = {
     "encrypted_material",
     "raw_material",
     "password",
-    "preserved_archive",
-    "preserved_archive_encrypted",
-    "encrypted_archive",
     "archive_encrypted",
     "smtp_password_encrypted",
     "webhook_url_encrypted",
@@ -82,7 +79,7 @@ class CSRType(NetBoxObjectType):
 
 @strawberry_django.type(Bundle, fields=_safe_fields(Bundle), name="NCMBundle")
 class BundleType(NetBoxObjectType):
-    """Bundle metadata/relationships only; preserved archive bytes are excluded."""
+    """Bundle metadata/relationships only."""
 
 
 @strawberry_django.type(Service, fields=_safe_fields(Service), name="NCMService")

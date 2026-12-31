@@ -561,17 +561,14 @@ class AlertRuleView(V1ObjectView):
     queryset = AlertRule.objects.all()
     detail_fields = (
         "name", "enabled", "severities", "statuses",
-        "tag_names", "owner_ids",
         "cooldown_minutes", "repeat_minutes", "notify_on_recovery", "channels",
-        "services", "groups", "owner", "description", "comments",
+        "owner", "description", "comments",
     )
 
     def get_extra_context(self, request, instance):
         from .finding_catalog import trigger_summary
         context = super().get_extra_context(request, instance)
         context["detail_rows"].insert(2, ("Triggers", trigger_summary(instance)))
-        if instance.object_types:
-            context["detail_rows"].insert(3, ("Legacy object filter", ", ".join(map(str, instance.object_types))))
         return context
 
 
@@ -589,11 +586,6 @@ class AlertRuleBulkEditView(generic.BulkEditView):
     filterset = AlertRuleFilterSet
     table = AlertRuleTable
     form = AlertRuleBulkEditForm
-
-    def pre_save_operations(self, form, obj):
-        # An explicit selection replaces the entire trigger scope.
-        if "finding_codes" in form.changed_data and form.cleaned_data.get("finding_codes"):
-            obj.categories = []
 
 
 class AlertRuleBulkRenameView(generic.BulkRenameView):

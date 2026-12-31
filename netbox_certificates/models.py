@@ -17,12 +17,10 @@ from .choices import (
     AlertMethodChoices,
     AlertRepeatModeChoices,
     AlertTriggerUnitChoices,
-    BundleFormatChoices,
     BundleStatusChoices,
     CertificateStatusChoices,
     LinkOriginChoices,
     LinkRelationChoices,
-    SourceFormatChoices,
 )
 
 
@@ -134,8 +132,6 @@ class Certificate(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel
     revocation_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
     name = models.CharField(max_length=200)
     status = models.CharField(max_length=32, choices=CertificateStatusChoices, default=CertificateStatusChoices.INVALID, editable=False)
-    source_filename = models.CharField(max_length=255, blank=True)
-    source_format = models.CharField(max_length=32, choices=SourceFormatChoices, default=SourceFormatChoices.PEM, editable=False)
     material = models.TextField(verbose_name=_("certificate material"))
     fingerprint_sha256 = models.CharField(max_length=64, unique=True, editable=False)
     public_key_fingerprint = models.CharField(max_length=64, db_index=True, editable=False)
@@ -200,8 +196,6 @@ class PrivateKey(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel)
     public_key_pem = models.TextField(blank=True, editable=False)
     status = models.CharField(max_length=16, default="active", choices=[("active", "Active"), ("retired", "Retired"), ("compromised", "Compromised")])
     name = models.CharField(max_length=200)
-    source_filename = models.CharField(max_length=255, blank=True)
-    source_format = models.CharField(max_length=32, choices=SourceFormatChoices, default=SourceFormatChoices.PEM, editable=False)
     encrypted_material = models.BinaryField(editable=False)
     material_sha256 = models.CharField(max_length=64, editable=False)
     public_key_fingerprint = models.CharField(max_length=64, unique=True, editable=False)
@@ -228,8 +222,6 @@ class CSR(SecretSafeModel, RequestedModel, MonitoringModel, PrimaryModel):
     preferred_authority = models.ForeignKey(CertificateAuthority, on_delete=models.SET_NULL, null=True, blank=True, related_name="csrs")
     template = models.ForeignKey("netbox_certificates.CertificateTemplate", on_delete=models.SET_NULL, null=True, blank=True, related_name="csrs")
     name = models.CharField(max_length=200)
-    source_filename = models.CharField(max_length=255, blank=True)
-    source_format = models.CharField(max_length=32, choices=SourceFormatChoices, default=SourceFormatChoices.PEM, editable=False)
     material = models.TextField(verbose_name=_("CSR material"))
     fingerprint_sha256 = models.CharField(max_length=64, unique=True, editable=False)
     public_key_fingerprint = models.CharField(max_length=64, db_index=True, editable=False)
@@ -275,11 +267,7 @@ class Bundle(SecretSafeModel, MonitoringModel, PrimaryModel):
     identity_fingerprint = models.CharField(
         max_length=64, blank=True, null=True, unique=True, editable=False, db_index=True
     )
-    source_filename = models.CharField(max_length=255, blank=True)
-    archive_format = models.CharField(max_length=32, choices=BundleFormatChoices, default=BundleFormatChoices.ZIP, editable=False)
     status = models.CharField(max_length=32, choices=BundleStatusChoices, default=BundleStatusChoices.PARTIAL, editable=False)
-    encrypted_archive = models.BinaryField(blank=True, null=True, editable=False)
-    import_report = models.JSONField(default=dict, blank=True, editable=False)
     certificate = models.ForeignKey(
         Certificate, on_delete=models.SET_NULL, blank=True, null=True, related_name="primary_in_bundles", editable=False
     )
