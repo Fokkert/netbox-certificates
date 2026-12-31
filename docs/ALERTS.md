@@ -9,7 +9,7 @@ A health scan creates or updates findings. An alert rule selects findings and se
 3. Under **Settings → Notifications & schedules**, review enabled rules and turn on notifications. Keep the NetBox RQ worker running.
 4. Review delivery status under **Administration → Logs → Alert deliveries & key access**. A delivered status means the destination accepted the request. Mailbox receipt depends on downstream mail routing.
 
-For a single default rule, use **Settings → Notifications & schedules → Email & webhook delivery**. Overlapping rules can produce duplicate notifications.
+Create rules on **Alert Rules** and destinations on **Alert Channels**. Check for overlapping rules before enabling delivery.
 
 ## Rule conditions
 
@@ -47,7 +47,7 @@ Open **Alert Channels** and inspect the destination before testing. Use a test r
 
 For a basic expiry reminder, select **Expiring Certificate** and **Expired Certificate** on an alert rule. Assign an enabled channel, include active findings, and set the cooldown. Set the repeat interval to 0 if you want one notification per occurrence. Enable recovery if the destination should receive a follow-up when the finding resolves. Save the rule and check [delivery history](LOGS.md#alert-deliveries-and-key-access).
 
-If you use **Email & webhook delivery**, expand the relevant destination before filling in its fields. The test buttons save the form and send a test. Review existing rules before creating a second route to the same recipients.
+Test the destination from its channel page. Review recent attempts in Logs.
 
 ## Interpret failed deliveries
 
@@ -69,7 +69,7 @@ The error column identifies the failed operation and any available operating sys
 - On the affected object, check the effective values on **Monitoring** and **Notifications**. A disabled master switch overrides local preferences.
 - Confirm the rule and channel are enabled. A zero repeat interval sends once per occurrence. Cooldown limits repeated notifications. Recovery requires the rule’s recovery option.
 
-Scheduled deliveries can retry transient failures. A mail server may accept a message even when the connection drops before acknowledgement. Check the relay log before manually resending.
+Each eligible evaluation retries failed deliveries. Only successful sends consume the repeat interval. Per-attempt transient retries respect the configured retry count and backoff. A destination can accept a message before a timeout, so duplicates remain possible. Expiration escalates the warning without a recovery notification. Unassigned retired certificates no longer produce new expiry reminders.
 
 ## Integrations
 

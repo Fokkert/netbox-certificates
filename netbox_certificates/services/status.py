@@ -32,12 +32,12 @@ def refresh_certificate_statuses(queryset=None):
 
     queryset = queryset if queryset is not None else Certificate.objects.all()
     now = timezone.now()
-    changed = []
-    for cert in queryset.only("pk", "status", "valid_from", "valid_to"):
-        wanted = calculate_certificate_status(cert.valid_from, cert.valid_to, now=now)
-        if cert.status != wanted:
-            cert.status = wanted
-            changed.append(cert)
-    if changed:
-        Certificate.objects.bulk_update(changed, ("status",), batch_size=500)
-    return len(changed)
+    from django.db.models import Case, F, Q, Value, When, CharField
+    wanted = Case(
+        When(Q(valid_from__isnull=True) | Q(valid_to__isnull=True) | Q(valid_from__gte=F("valid_to")),
+             then=Value(CertificateStatusChoices.INVALID)),
+        When(valid_to__lte=now, then=Value(CertificateStatusChoices.EXPIRED)),
+        When(valid_from__gt=now, then=Value(CertificateStatusChoices.NOT_YET_VALID)),
+        default=Value(CertificateStatusChoices.ACTIVE), output_field=CharField(),
+    )
+    return queryset.exclude(status=wanted).update(status=wanted)

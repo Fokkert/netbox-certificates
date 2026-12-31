@@ -157,10 +157,9 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
         if not cleaned.get("sni_name"):
             cleaned["sni_name"] = cleaned.get("hostname") or ""
         if not cleaned.get("port"):
-            defaults = {"https": 443, "tls": 443, "ldaps": 636, "smtps": 465, "imaps": 993,
-                        "pop3s": 995, "mqtts": 8883, "postgresql": 5432, "mysql": 3306}
+            from .services.endpoint_check import DEFAULT_PORTS, endpoint_port
             try:
-                cleaned["port"] = parsed.port or defaults.get(cleaned.get("protocol"), 443)
+                cleaned["port"] = endpoint_port(parsed, DEFAULT_PORTS.get(parsed.scheme or cleaned.get("protocol")))
             except ValueError:
                 self.add_error("primary_url", "The URL port must be between 1 and 65535.")
         return cleaned

@@ -36,10 +36,19 @@
 <section class="nbcert-panel nbcert-scan-panel"><div class="nbcert-eyebrow">Inventory health</div><h2>Run a fresh check</h2><p class="text-muted">Run {% if scan_settings.extended_checks %}core and extended checks{% else %}core checks{% endif %} and any enabled live service checks.</p><form method="post" action="{% url 'plugins:netbox_certificates:health_refresh' %}">{% csrf_token %}<button class="btn btn-primary w-100" type="submit"><i class="mdi mdi-shield-search"></i> Run health scan</button></form><small class="d-block mt-3 text-muted">Last scheduled scan: {{ scan_settings.last_health_scan|date:"Y-m-d H:i"|default:"Not yet recorded" }}</small></section>
 {% endif %}
 {% if perms.netbox_certificates.view_certificate %}
-<section class="nbcert-panel"><div class="nbcert-panel-heading"><h2>Inventory status</h2></div><div class="nbcert-status-group"><h3>Lifecycle</h3>{% for row in lifecycle_counts %}<div><span>{{ row.lifecycle|metadata_label }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No certificates</p>{% endfor %}</div><div class="nbcert-status-group"><h3>Revocation</h3>{% for row in revocation_counts %}<div><span>{{ row.revocation_status|metadata_label }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No results yet</p>{% endfor %}</div></section>
+<section class="nbcert-panel"><div class="nbcert-panel-heading"><h2>Inventory status</h2></div><div class="nbcert-status-group"><h3>Lifecycle</h3>{% for row in lifecycle_counts %}<div><span>{{ row.lifecycle|metadata_label }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No certificates</p>{% endfor %}</div><div class="nbcert-status-group"><h3>Revocation</h3>
+{% if monitor_revocation %}
+<div><span>Eligible, never checked</span><strong>{{ monitor_revocation.pending }}</strong></div>
+<div><span>Overdue for recheck</span><strong>{{ monitor_revocation.overdue }}</strong></div>
+{% endif %}{% for row in revocation_counts %}<div><span>{{ row.revocation_status|metadata_label }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No results yet</p>{% endfor %}</div></section>
 {% endif %}
 {% if perms.netbox_certificates.view_alertevent %}
-<section class="nbcert-panel"><div class="nbcert-panel-heading"><h2>Notification delivery</h2></div><div class="nbcert-status-group">{% for row in delivery_counts %}<div><span>{{ row.status|title }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No deliveries yet</p>{% endfor %}</div><a class="nbcert-panel-link" href="{% url 'plugins:netbox_certificates:logs' %}">Delivery logs & diagnostics <i class="mdi mdi-arrow-right"></i></a></section>
+<section class="nbcert-panel"><div class="nbcert-panel-heading"><h2>Notification delivery</h2></div>
+<div class="nbcert-status-group">
+  <div><span>Last evaluation</span><strong>{{ scan_settings.last_alert_evaluation|date:"M j, H:i"|default:"Never" }}</strong></div>
+  <div><span>Last delivery</span><strong>{{ monitor_delivery.delivered|date:"M j, H:i"|default:"Never" }}</strong></div>
+  <div><span>Failures in 24 hours</span><strong {% if monitor_delivery.failures %}class="text-danger"{% endif %}>{{ monitor_delivery.failures }}</strong></div>
+</div><div class="nbcert-status-group">{% for row in delivery_counts %}<div><span>{{ row.status|title }}</span><strong>{{ row.total }}</strong></div>{% empty %}<p class="text-muted">No deliveries yet</p>{% endfor %}</div><a class="nbcert-panel-link" href="{% url 'plugins:netbox_certificates:logs' %}">Delivery logs & diagnostics <i class="mdi mdi-arrow-right"></i></a></section>
 {% endif %}
 {% if perms.netbox_certificates.view_service %}
 <section class="nbcert-panel"><div class="nbcert-panel-heading"><h2>Recent endpoint checks</h2></div><div class="nbcert-recent-list">{% for check in recent_checks %}<div><strong>{{ check.service_name }}</strong><span>{{ check.result|title }} · {{ check.duration_ms }} ms</span><small>{{ check.created|date:"Y-m-d H:i" }}</small></div>{% empty %}<p class="text-muted">No checks recorded yet.</p>{% endfor %}</div></section>

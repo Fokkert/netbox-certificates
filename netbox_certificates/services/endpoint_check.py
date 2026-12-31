@@ -10,12 +10,20 @@ DIRECT_TLS = {"https", "tls", "ssl", "ldaps", "smtps", "imaps", "pop3s", "mqtts"
 SUPPORTED_PROTOCOLS = DIRECT_TLS | {"postgresql", "mysql"}
 
 
+DEFAULT_PORTS = {"https": 443, "tls": 443, "ssl": 443, "ldaps": 636, "smtps": 465,
+                 "imaps": 993, "pop3s": 995, "mqtts": 8883, "postgresql": 5432, "mysql": 3306}
+
+
+def endpoint_port(parsed, configured=None):
+    return parsed.port or configured or DEFAULT_PORTS.get(parsed.scheme, 443)
+
+
 def endpoint(service):
     parsed = urlsplit(service.primary_url or "")
     host = parsed.hostname or service.hostname
     if not host:
         raise ValueError("A URL or hostname is required for certificate checks.")
-    return host, parsed.port or service.port
+    return host, endpoint_port(parsed, service.port)
 
 
 def _receive(connection, size):

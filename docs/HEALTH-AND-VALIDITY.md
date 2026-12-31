@@ -38,3 +38,9 @@ Configure the warning window under **Settings → Monitoring & expiration**. The
 3. Acknowledge findings under investigation. Use Ignore for intentional exceptions. Correct the underlying issue and rescan to verify resolution.
 
 Use [certificate requirements](POLICIES.md) to configure local checks and [alert rules](ALERTS.md) to route specific findings.
+
+## Monitoring coverage
+
+Overview shows recent delivery failures and the last evaluation and successful delivery for authorized readers. With revocation monitoring enabled, certificate readers see counts of eligible never-checked and overdue certificates within their scope. The hourly job processes every due certificate, starting with never-checked records. Database fetches are batched without a per-run certificate count limit. A long queue can still exceed a worker timeout.
+
+When checking both methods, a verified revoked result takes precedence, followed by good, unknown, stale and error. Consult the per-method logs for incomplete checks. Last verified evidence may predate an unsuccessful attempt. A repeated detection updates the last observation. The occurrence counter increases when a resolved problem returns.

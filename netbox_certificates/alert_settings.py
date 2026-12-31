@@ -1,22 +1,22 @@
-"""A single configuration screen backed by the existing delivery engine."""
+"""Compatibility adapter for the original alert settings API."""
 from .finding_catalog import DEFAULT_CONDITIONS, condition_choices, selected_codes, rule_title
 
 from django import forms
-from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.shortcuts import redirect, render
-from django.views import View
 
 from .labels import AcronymFormMixin
 from .constants import WEBHOOK_METHOD_CHOICES
 from .validation import OptionalObjectJSONField, validate_hostname, validate_endpoint_url, validate_headers
 from .operational_choices import FindingSeverityChoices
 from .operational_forms import LineListField
-from .operational_models import AlertChannel, AlertEvent, AlertRule, AlertSettings
-from .services.encryption import SecretConfigurationError, encrypt_text, encrypt_json
+from .operational_models import AlertChannel, AlertRule, AlertSettings
+from .services.encryption import encrypt_text, encrypt_json
+
+
+POLICY_FIELDS = ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days",
+                 "require_san", "allow_wildcards", "forbid_key_reuse")
 
 
 class AlertSettingsForm(AcronymFormMixin, forms.Form):
@@ -72,7 +72,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         self.test_method = test_method
         initial = {}
         if config:
-            for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
+            for name in POLICY_FIELDS:
                 if hasattr(config, name):
                     initial[name] = getattr(config, name)
             rule, email, webhook = config.rule, config.email_channel, config.webhook_channel
@@ -93,7 +93,7 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
         if not policy_fields:
-            for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
+            for name in POLICY_FIELDS:
                 self.fields.pop(name, None)
 
     def clean(self):
@@ -136,10 +136,16 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         return data
 
     @transaction.atomic
-    def save(self):
+    def save(self, *, policy_only=False):
         data = self.cleaned_data
         config, _ = AlertSettings.objects.get_or_create(pk=1)
         config = AlertSettings.objects.select_for_update().get(pk=config.pk)
+        if policy_only:
+            for name in POLICY_FIELDS:
+                setattr(config, name, data[name])
+            config.full_clean()
+            config.save(update_fields=POLICY_FIELDS)
+            return config
         rule = config.rule or AlertRule()
         rule.name = "Default - " + rule_title(data["finding_codes"])[:110]
         email = config.email_channel or AlertChannel(name="Default email", channel_type="email")
@@ -174,65 +180,8 @@ class AlertSettingsForm(AcronymFormMixin, forms.Form):
         rule.channels.set([email, webhook])
         config.rule, config.email_channel, config.webhook_channel = rule, email, webhook
         if self.policy_fields:
-            for name in ("service_checks_enabled", "minimum_rsa_bits", "max_validity_days", "require_san", "allow_wildcards", "forbid_key_reuse"):
+            for name in POLICY_FIELDS:
                 setattr(config, name, data[name])
         config.full_clean()
         config.save()
         return config
-
-
-class AlertSettingsView(LoginRequiredMixin, View):
-    template_name = "netbox_certificates/alert_settings.html"
-
-    def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated and not request.user.is_superuser:
-            raise PermissionDenied("Global alert settings require a NetBox superuser.")
-        return super().dispatch(request, *args, **kwargs)
-
-    def get(self, request):
-        config = AlertSettings.objects.select_related("rule", "email_channel", "webhook_channel").first()
-        return self.page(request, AlertSettingsForm(config=config))
-
-    def page(self, request, form):
-        sections = [
-            ("Default alert rule", ("enabled", "finding_codes", "severities", "cooldown_minutes", "repeat_days", "notify_on_recovery")),
-            ("Email alerts", ("email_enabled", "recipients", "smtp_host", "smtp_port", "smtp_username", "smtp_password", "clear_smtp_password", "smtp_security", "smtp_verify_tls", "from_email", "subject_prefix")),
-            ("Webhook alerts", ("webhook_enabled", "webhook_method", "webhook_url", "webhook_headers", "clear_webhook_headers", "webhook_verify_tls")),
-        ]
-        return render(request, self.template_name, {
-            "form": form,
-            "sections": [
-                (label, [form[name] for name in names],
-                 form[names[0]].value() or any(form[name].errors for name in names))
-                for label, names in sections
-            ],
-            "recent_events": AlertEvent.objects.select_related("channel", "finding").order_by("-created")[:20],
-            "other_rule_count": AlertRule.objects.filter(enabled=True).exclude(pk=getattr(getattr(form.config, "rule", None), "pk", None)).count(),
-        })
-
-    def post(self, request):
-        config = AlertSettings.objects.select_related("rule", "email_channel", "webhook_channel").first()
-        action = request.POST.get("_action", "save")
-        test_method = {"test_email": "email", "test_webhook": "webhook"}.get(action)
-        form = AlertSettingsForm(request.POST, config=config, test_method=test_method)
-        if form.is_valid():
-            try:
-                config = form.save()
-            except SecretConfigurationError as exc:
-                form.add_error(None, str(exc))
-            except ValidationError as exc:
-                form.add_error(None, exc.messages)
-            else:
-                messages.success(request, "Alert settings saved.")
-                if test_method:
-                    from .services.alerts import send_test_channel
-                    channel = config.email_channel if test_method == "email" else config.webhook_channel
-                    try:
-                        send_test_channel(channel)
-                    except Exception as exc:
-                        from netbox_certificates.services.delivery_errors import diagnostic
-                        messages.error(request, f"Settings saved. {diagnostic(exc)}")
-                    else:
-                        messages.success(request, f"Test {test_method} sent successfully.")
-                return redirect("plugins:netbox_certificates:alert_settings")
-        return self.page(request, form)

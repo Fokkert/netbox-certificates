@@ -9,7 +9,7 @@ class ServiceCheckRecord(models.Model):
     service_id = models.PositiveBigIntegerField(db_index=True)
     service_name = models.CharField(max_length=160)
     url = models.CharField(max_length=2048, blank=True)
-    result = models.CharField(max_length=16, choices=[("match", "Match"), ("mismatch", "Mismatch"), ("failed", "Connection failed")])
+    result = models.CharField(max_length=16, choices=[("match", "Match"), ("mismatch", "Mismatch"), ("failed", "Connection failed"), ("unconfigured", "No expected certificate")])
     duration_ms = models.PositiveIntegerField(default=0)
     fingerprint = models.CharField(max_length=64, blank=True)
 

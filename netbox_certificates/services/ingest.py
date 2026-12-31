@@ -73,9 +73,10 @@ def after_artifact_save(instance, origin=None, user=None):
     link_matching_artifacts(instance, origin=origin)
     if isinstance(instance, Certificate):
         resolve_certificate_parent(instance)
-        for child in Certificate.objects.exclude(pk=instance.pk).filter(parent_certificate__isnull=True):
-            resolve_certificate_parent(child)
-        sync_all_certificate_authorities()
+        if instance.is_ca:
+            for child in Certificate.objects.exclude(pk=instance.pk).filter(parent_certificate__isnull=True).iterator():
+                resolve_certificate_parent(child)
+        sync_all_certificate_authorities(certificates=[instance])
     if isinstance(instance, (PrivateKey, CSR)):
         certificates = Certificate.objects.filter(public_key_fingerprint=instance.public_key_fingerprint)
         if certificates.exists():

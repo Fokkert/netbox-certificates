@@ -1,4 +1,5 @@
 """Native inventory views for logical authorities and CSR templates."""
+from .empty_exports import EmptyListExportMixin
 from .labels import AcronymFormMixin, AcronymTableMixin
 from .table_fields import complete_columns
 import django_tables2 as tables
@@ -33,7 +34,7 @@ class CertificateAuthorityFilterSet(NetBoxModelFilterSet):
     def search(self, queryset, name, value):
         return queryset.filter(name__icontains=value)
 
-class CertificateAuthorityListView(generic.ObjectListView):
+class CertificateAuthorityListView(EmptyListExportMixin, generic.ObjectListView):
     queryset = CertificateAuthority.objects.all()
     table = CertificateAuthorityTable
     filterset = CertificateAuthorityFilterSet
@@ -76,7 +77,7 @@ class CertificateTemplateFilterSet(NetBoxModelFilterSet):
     def search(self, queryset, name, value):
         return queryset.filter(name__icontains=value)
 
-class CertificateTemplateListView(generic.ObjectListView):
+class CertificateTemplateListView(EmptyListExportMixin, generic.ObjectListView):
     queryset = CertificateTemplate.objects.all()
     table = CertificateTemplateTable
     filterset = CertificateTemplateFilterSet

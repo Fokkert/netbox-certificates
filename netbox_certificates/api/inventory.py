@@ -7,10 +7,12 @@ from .access import PluginAPIView
 
 from ..inventory_export import TYPE_LABELS, export_inventory
 from ..services.encryption import PrivateKeyEncryptionError
+from ..services.pkcs12_export import PFXExportError
 from .views import _require_sensitive_token
 
 
 class InventoryExportSerializer(serializers.Serializer):
+    preview = serializers.BooleanField(default=False)
     types = serializers.ListField(child=serializers.ChoiceField(choices=list(TYPE_LABELS)), allow_empty=False)
 
 
@@ -24,5 +26,7 @@ class InventoryExportAPIView(PluginAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             return export_inventory(request, list(dict.fromkeys(serializer.validated_data["types"])))
+        except PFXExportError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
         except PrivateKeyEncryptionError as exc:
             raise ValidationError({"detail": "Stored key material could not be decrypted. No archive was returned."}) from exc

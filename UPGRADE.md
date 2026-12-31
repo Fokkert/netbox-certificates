@@ -2,9 +2,14 @@
 
 Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Keep the same application name and key on every node.
 
-## From 2.7.0 to 2.7.1
+## From 2.7.x to 2.8.0
 
-This update adds no database migrations or configuration keys. Keep your existing encryption key and settings. Collect static files so the settings layout and X.509 table use the new styles. Readers now see remaining days inside the bar. The fill and color still use the fraction of the validity period left.
+Keep the existing encryption key. No data migration is needed from 2.7.1. Before upgrading, review these changes with operators and API clients.
+
+- Use **Preview and validate** on transfers. New archives omit manifests, versions and assignments. Group and service imports preserve existing links. Scripts that read manifests, import organizational fields or consume import responses must switch to the [new transfer format](docs/API.md).
+- Review **View** and **download** grants for each certificate, chain certificate, CSR and key inside exported bundles. Both UI and API enforce these permissions. A write-enabled token and appropriate object permissions allow delegated API private-key imports.
+- Check **Alert Rules** and **Alert Channels** for existing defaults. The redundant settings screen is gone. Failed deliveries are tried again on subsequent eligible evaluations. Check broken destinations before starting workers.
+- When revocation monitoring is enabled, all due records are eligible each run. Check worker capacity and responder load. Verify custom ports in Services and review the new monitoring counts in Overview.
 
 ## From versions before 2.7.0
 
@@ -21,11 +26,11 @@ This update adds no database migrations or configuration keys. Keep your existin
 
 ## Update a systemd installation
 
-Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.7.1`. Schedule a maintenance window and stop both services before updating the virtual environment.
+Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.8.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
 
 ```bash
 sudo systemctl stop netbox netbox-rq
-sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.7.1
+sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.8.0
 ```
 
 Run the following commands in order. Stop on any error and correct it before starting the services.

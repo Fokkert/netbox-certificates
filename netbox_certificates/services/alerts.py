@@ -35,6 +35,10 @@ def _matches(rule, finding):
         return False
 
     if finding.status == FindingStatusChoices.RESOLVED:
+        if finding.details.get("resolution") == "superseded":
+            return False
+        if finding.code == "CERT_EXPIRING" and obj.valid_to and obj.valid_to <= timezone.now():
+            return False
         if not rule.notify_on_recovery:
             return False
     elif rule.statuses and finding.status not in rule.statuses:
@@ -59,9 +63,8 @@ def _recent_event(rule, channel, finding):
     delivered = delivered.filter(created__gte=finding.first_detected)
     if finding.status == FindingStatusChoices.RESOLVED:
         # Only send a recovery to a destination that received this occurrence.
-        return not delivered.exists() or delivered.filter(
-            payload_summary__finding_status=FindingStatusChoices.RESOLVED
-        ).exists()
+        last = delivered.order_by("-created", "-pk").values_list("payload_summary", flat=True).first()
+        return not last or last.get("finding_status") == FindingStatusChoices.RESOLVED
 
     delivered = delivered.exclude(payload_summary__finding_status=FindingStatusChoices.RESOLVED)
 
@@ -232,23 +235,6 @@ def _deliver(channel, rule, finding):
     return payload
 
 
-def _failed_event_blocked(rule, channel, finding):
-    """Stop repeated failing deliveries until configuration or finding state changes."""
-    since = max(value for value in (finding.first_detected, rule.last_updated, channel.last_updated) if value)
-    failures = AlertEvent.objects.filter(rule=rule, channel=channel, finding=finding,
-        status=AlertEventStatusChoices.FAILED, created__gte=since,
-        payload_summary__finding_status=finding.status)
-    last = failures.order_by("-created").first()
-    if last is None:
-        return False
-    # A configuration/TLS/policy failure must be corrected before an automatic retry.
-    if last.error.split(":", 1)[0] in {"ValueError", "ValidationError", "DestinationDenied", "SSLError", "SSLCertVerificationError", "SMTPAuthenticationError", "DeliveryConfigurationError", "PrivateKeyEncryptionError"}:
-        return True
-    if failures.count() >= 3:
-        return True
-    return last.created >= timezone.now() - timedelta(minutes=max(15, rule.cooldown_minutes))
-
-
 @monitoring_snapshot
 def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
     from .delivery import delivery_claim, deliver_with_retries
@@ -274,6 +260,10 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
         from ..permissions import action_queryset
         rules = rules.filter(pk__in=action_queryset(AlertRule, user, "test").values("pk"))
         findings = findings.restrict(user, "view")
+    # Retry on every eligible evaluation, even after a long outage. Only
+    # successful deliveries consume a repeat interval. Recheck under the claim.
+    from django.db.models import Max, Q
+    from itertools import islice
     for rule in rules:
         channels = rule.channels.filter(enabled=True)
         if user is not None:
@@ -281,38 +271,59 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
         channels = list(channels)
         if not channels:
             continue
-        for finding in findings:
-            if not _matches(rule, finding):
-                continue
-            for channel in channels:
-                with delivery_claim(rule, channel, finding) as acquired:
-                    recovery = finding.status == FindingStatusChoices.RESOLVED
-                    if not acquired or (not bypass_cooldown and _failed_event_blocked(rule, channel, finding)):
+        eligible = findings.filter(code__in=rule.finding_codes)
+        if not rule.notify_on_recovery:
+            eligible = eligible.exclude(status="resolved")
+        else:
+            sent = AlertEvent.objects.filter(rule=rule, channel__in=channels, status="delivered")
+            eligible = eligible.filter(~Q(status="resolved") | Q(pk__in=sent.values("finding_id")))
+        stream = eligible.prefetch_related("affected_object").iterator(chunk_size=200)
+        while batch := list(islice(stream, 200)):
+            # Skip known successes before opening a transaction per delivery.
+            recent = {}
+            if not bypass_cooldown:
+                successes = AlertEvent.objects.filter(rule=rule, channel__in=channels,
+                    finding__in=batch, status="delivered").exclude(payload_summary__finding_status="resolved")
+                recent = {(row["finding_id"], row["channel_id"]): row["latest"]
+                          for row in successes.values("finding_id", "channel_id").annotate(latest=Max("created"))}
+            for finding in batch:
+                if not _matches(rule, finding):
+                    continue
+                for channel in channels:
+                    last = recent.get((finding.pk, channel.pk))
+                    interval = max(rule.repeat_minutes or 0, rule.cooldown_minutes or 0)
+                    if (finding.status != "resolved" and last and last >= finding.first_detected
+                            and (rule.repeat_minutes == 0 or last >= timezone.now() - timedelta(minutes=interval))):
                         skipped += 1
                         continue
-                    if (recovery or not bypass_cooldown) and _recent_event(rule, channel, finding):
-                        skipped += 1
-                        continue
-                    event = AlertEvent(rule=rule, channel=channel, finding=finding,
-                                       status=AlertEventStatusChoices.FAILED)
-                    attempts, error = deliver_with_retries(_deliver, channel, rule, finding)
-                    event.attempt_count = attempts
-                    event.last_attempted_at = timezone.now()
-                    event.payload_summary = {
-                        "finding_code": finding.code,
-                        "finding_status": finding.status,
-                        "severity": finding.severity,
-                        "object_type": finding.object_type.model,
-                        "object_id": finding.object_id,
-                    }
-                    if error is None:
-                        event.status = AlertEventStatusChoices.DELIVERED
-                        event.delivered_at = timezone.now()
-                        delivered += 1
-                    else:
-                        event.error = error
-                        failed += 1
-                    event.save()
-                    emit("alert_failed" if error else "alert_delivered", event,
-                         outcome="failed" if error else "success")
+                    with delivery_claim(rule, channel, finding) as acquired:
+                        recovery = finding.status == FindingStatusChoices.RESOLVED
+                        if not acquired:
+                            skipped += 1
+                            continue
+                        if (recovery or not bypass_cooldown) and _recent_event(rule, channel, finding):
+                            skipped += 1
+                            continue
+                        event = AlertEvent(rule=rule, channel=channel, finding=finding,
+                                           status=AlertEventStatusChoices.FAILED)
+                        attempts, error = deliver_with_retries(_deliver, channel, rule, finding)
+                        event.attempt_count = attempts
+                        event.last_attempted_at = timezone.now()
+                        event.payload_summary = {
+                            "finding_code": finding.code,
+                            "finding_status": finding.status,
+                            "severity": finding.severity,
+                            "object_type": finding.object_type.model,
+                            "object_id": finding.object_id,
+                        }
+                        if error is None:
+                            event.status = AlertEventStatusChoices.DELIVERED
+                            event.delivered_at = timezone.now()
+                            delivered += 1
+                        else:
+                            event.error = error
+                            failed += 1
+                        event.save()
+                        emit("alert_failed" if error else "alert_delivered", event,
+                             outcome="failed" if error else "success")
     return {"delivered": delivered, "failed": failed, "skipped": skipped}

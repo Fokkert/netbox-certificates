@@ -1,12 +1,7 @@
 from __future__ import annotations
-from django.utils.http import content_disposition_header
-from .export_names import bundle_export_name, pfx_export_name
 from .empty_exports import EmptyListExportMixin
 from .labels import display_label
 
-import io
-import tarfile
-import zipfile
 from functools import partial
 
 from django.contrib import messages
@@ -18,7 +13,6 @@ from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views import View
 from netbox.object_actions import AddObject, BulkDelete, BulkEdit, BulkExport, BulkRename
 from netbox.views import generic
@@ -30,20 +24,18 @@ from .constants import MAX_UPLOAD_BYTES
 from .filtersets import ArtifactGroupFilterSet, BundleFilterSet, CertificateFilterSet, CSRFilterSet, PrivateKeyFilterSet
 from .forms import (
     ArtifactGroupBulkEditForm, ArtifactGroupFilterForm, ArtifactGroupForm, ArtifactLinkForm, ArtifactLinkTypeForm,
-    BundleArtifactFilterForm, BundleBulkEditForm, BundleExportForm, BundleForm,
+    BundleArtifactFilterForm, BundleBulkEditForm, BundleForm,
     CertificateArtifactFilterForm, CertificateBulkEditForm, CertificateForm, CSRArtifactFilterForm, CSRBulkEditForm, CSRForm, CSRGenerateForm,
     PrivateKeyArtifactFilterForm, PrivateKeyBulkEditForm, PrivateKeyForm, UnifiedImportForm,
 )
 from .models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CSR, PrivateKey
-from .permissions import IMPORT_PERMISSIONS, require_key_download, action_queryset as _action_queryset, object_allowed as _object_allowed
-from .services.chain import ordered_chain, validate_chain
+from .permissions import IMPORT_PERMISSIONS, action_queryset as _action_queryset, object_allowed as _object_allowed
+from .services.chain import validate_chain
 from .services.csr import CSRGenerationError
 from .services.encryption import PrivateKeyEncryptionError, decrypt_private_key
 from .services.expiry import expiry_state
 from .services.inventory import build_inventory
 from .services.parser import ArtifactParseError
-from .services.pkcs12_export import PFXExportError, build_pfx
-from .services.status import refresh_certificate_statuses
 from .services.unified_import import UnifiedImportError, UploadItem, import_objects
 from .tables import ArtifactGroupTable, BundleTable, CertificateTable, CSRTable, PrivateKeyTable
 
@@ -427,20 +419,20 @@ class UnifiedImportView(LoginRequiredMixin, View):
         try:
             result = import_objects(
                 ca_only=self.ca_only,
+                preview=request.POST.get("preview") == "1",
                 uploads=items,
                 allowed_kinds=allowed_kinds,
                 user=request.user,
-                owner=form.cleaned_data.get("owner"),
-                groups=form.cleaned_data.get("groups"),
                 password=form.cleaned_data.get("password") or None,
                 archive_password=form.cleaned_data.get("archive_password") or None,
                 import_chain=form.cleaned_data.get("import_chain", True),
-                description=form.cleaned_data.get("description", ""),
-                comments=form.cleaned_data.get("comments", ""),
             )
         except (UnifiedImportError, PermissionDenied) as exc:
             form.add_error("files", str(exc))
             return render(request, self.template_name, self._context(request, form))
+        if result["mode"] == "preview":
+            from .preview import import_preview
+            return import_preview(request, result["counts"])
         if result["mode"] == "bundle":
             messages.success(request, f"Imported Bundle {result['bundle']} and linked all detected members.")
             return redirect("plugins:netbox_certificates:bundle_list")
@@ -500,29 +492,6 @@ def _artifact_download_filename(obj, extension):
     return f"{prefix}-{_artifact_token(obj)}{extension}"
 
 
-def _bundle_download_filename(obj, archive_format="zip"):
-    extension = {"zip": ".zip", "tar": ".tar"}.get(archive_format)
-    if extension is None: raise Http404("Unsupported archive format.")
-    return bundle_export_name(obj, extension)
-
-
-def _archive_bytes(files, archive_format):
-    output = io.BytesIO()
-    if archive_format == "zip":
-        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for filename, data in files:
-                info = zipfile.ZipInfo(filename); info.external_attr = 0o600 << 16
-                archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
-        return output.getvalue(), "application/zip"
-    if archive_format == "tar":
-        with tarfile.open(fileobj=output, mode="w") as archive:
-            for filename, data in files:
-                info = tarfile.TarInfo(name=filename); info.size, info.mtime, info.mode = len(data), 0, 0o600
-                archive.addfile(info, io.BytesIO(data))
-        return output.getvalue(), "application/x-tar"
-    raise Http404("Unsupported archive format.")
-
-
 class DownloadArtifactView(LoginRequiredMixin, View):
     def get(self, request, kind, pk):
         if kind not in {"certificate", "privatekey", "csr"}: raise Http404("Unknown downloadable artifact type.")
@@ -539,57 +508,6 @@ class DownloadArtifactView(LoginRequiredMixin, View):
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Cache-Control"] = "no-store, no-cache, must-revalidate, private"; response["Pragma"] = "no-cache"; response["X-Content-Type-Options"] = "nosniff"
         return response
-
-
-class BundleExportView(LoginRequiredMixin, View):
-    template_name = "netbox_certificates/bundle_export.html"
-    def _bundle(self, request, pk, action="export"):
-        try: return _action_queryset(Bundle, request.user, action).select_related("certificate", "private_key", "csr").prefetch_related("chain_certificates").get(pk=pk)
-        except Bundle.DoesNotExist: raise Http404("Bundle not found.")
-    def _page_bundle(self, request, pk):
-        for action in ("export", "export_pfx"):
-            try: return self._bundle(request, pk, action)
-            except Http404: pass
-        raise Http404("Bundle not found.")
-    def get(self, request, pk):
-        bundle = self._page_bundle(request, pk)
-        return render(request, self.template_name, {"object": bundle, "form": BundleExportForm(), "return_url": bundle.get_absolute_url(), "success_url": reverse("plugins:netbox_certificates:bundle_list")})
-    def post(self, request, pk):
-        page_bundle = self._page_bundle(request, pk); form = BundleExportForm(request.POST)
-        context = lambda bundle: {"object": bundle, "form": form, "return_url": bundle.get_absolute_url(), "success_url": reverse("plugins:netbox_certificates:bundle_list")}
-        if not form.is_valid(): return render(request, self.template_name, context(page_bundle))
-        d = form.cleaned_data; bundle = self._bundle(request, pk, "export_pfx" if d.get("export_pfx") else "export")
-        require_key_download(request.user, bundle)
-        if sum(member is not None for member in (bundle.certificate, bundle.private_key, bundle.csr)) < 2:
-            form.add_error(None, "A Bundle must contain at least two matching primary objects before export."); return render(request, self.template_name, context(bundle))
-        try:
-            if d.get("export_pfx"):
-                if bundle.certificate is None or bundle.private_key is None: raise PFXExportError("PFX export requires a certificate and matching private key.")
-                chain = []
-                if d.get("include_chain"):
-                    chain = ordered_chain(bundle.certificate); chain.extend(c for c in bundle.chain_certificates.all() if c.pk not in {x.pk for x in chain})
-                files = [(pfx_export_name(bundle), build_pfx(bundle, d["pfx_password"], chain_certificates=chain))]
-                if bundle.csr: files.append((_artifact_download_filename(bundle.csr, ".csr"), bundle.csr.material.encode("ascii")))
-            else:
-                files = []
-                if bundle.certificate: files.append((_artifact_download_filename(bundle.certificate, ".crt"), bundle.certificate.material.encode("ascii")))
-                if bundle.private_key: files.append((_artifact_download_filename(bundle.private_key, ".key"), decrypt_private_key(bundle.private_key.encrypted_material, private_key=bundle.private_key)))
-                if bundle.csr: files.append((_artifact_download_filename(bundle.csr, ".csr"), bundle.csr.material.encode("ascii")))
-                if d.get("include_chain"):
-                    chain = ordered_chain(bundle.certificate) if bundle.certificate else []; seen = {c.pk for c in chain}; chain.extend(c for c in bundle.chain_certificates.all() if c.pk not in seen)
-                    used = {name for name, _ in files}
-                    for cert in chain:
-                        filename = _artifact_download_filename(cert, ".crt")
-                        if filename not in used: files.append((filename, cert.material.encode("ascii"))); used.add(filename)
-            data, content_type = _archive_bytes(files, d["archive_format"])
-        except (PFXExportError, PrivateKeyEncryptionError) as exc:
-            form.add_error(None, str(exc)); return render(request, self.template_name, context(bundle))
-        response = HttpResponse(data, content_type=content_type)
-        response["Content-Disposition"] = content_disposition_header(True, _bundle_download_filename(bundle, d["archive_format"]))
-        response["Cache-Control"] = "no-store, no-cache, must-revalidate, private"; response["Pragma"] = "no-cache"; response["X-Content-Type-Options"] = "nosniff"
-        return response
-
-
 
 
 class InventoryView(CertificateStatusRefreshMixin, LoginRequiredMixin, View):

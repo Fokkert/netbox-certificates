@@ -9,7 +9,8 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, Q
+from datetime import timedelta
+from django.db.models import Count, Max, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -400,6 +401,19 @@ class HealthFindingListView(VaultInventoryMixin, LoginRequiredMixin, View):
         priority = Case(*[When(severity=value, then=Value(i)) for i, value in enumerate(("critical", "high", "warning", "medium", "info"))], default=Value(5), output_field=IntegerField())
         context["priority_findings"] = monitored.filter(status__in=("active", "acknowledged")).order_by(priority, "-last_detected")[:8]
         context["scan_settings"] = settings
+        if request.user.has_perm("netbox_certificates.view_alertevent"):
+            from django.utils.timezone import now
+            events = action_queryset(AlertEvent, request.user, "view")
+            context["monitor_delivery"] = events.aggregate(
+                delivered=Max("delivered_at"),
+                failures=Count("pk", filter=Q(status="failed", created__gte=now() - timedelta(days=1))),
+            )
+        if settings.monitoring_enabled and settings.revocation_enabled and request.user.has_perm("netbox_certificates.view_certificate"):
+            from .jobs import due_revocations
+            context["monitor_revocation"] = due_revocations(certificates, settings).aggregate(
+                pending=Count("pk", filter=Q(revocation_checked_at__isnull=True)),
+                overdue=Count("pk", filter=Q(revocation_checked_at__isnull=False)),
+            )
 
         health=context["health_counts"]
         context["health_buckets"]={"Critical":health["critical"]+health["high"],"Warning":health["medium"]+health["warning"],"Information":health["info"]}
@@ -704,8 +718,6 @@ class AlertChannelTestView(LoginRequiredMixin, View):
             messages.error(request, diagnostic(exc) + " See Logs > Alert deliveries.")
         else:
             messages.success(request, "Alert channel test delivered successfully.")
-        if request.POST.get("return_to_settings") and request.user.is_superuser:
-            return redirect("plugins:netbox_certificates:alert_settings")
         return redirect(channel.get_absolute_url())
 
 

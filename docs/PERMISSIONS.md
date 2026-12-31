@@ -33,7 +33,7 @@ Bulk operations apply the same ObjectPermission-restricted querysets.
 | CSR | `download` |
 | Bundle | `export`, `export_pfx` |
 
-Certificate and CSR views include public PEM. Key downloads require both View and download on the same key. If a bundle contains an unauthorized key, the entire archive is refused.
+Bundle transfers require View and download on each included certificate, chain certificate, CSR and key, in addition to the applicable Bundle actions. The whole transfer is refused if an included member is unauthorized.
 
 ## Management actions
 
@@ -43,8 +43,8 @@ Certificate and CSR views include public PEM. Key downloads require both View an
 | Service | `archive_export` |
 | Object Link | `archive_export` |
 | Health Finding | `run_healthscan`, `acknowledge`, `ignore`, `resolve`, `archive_export` |
-| Alert Channel | `archive_export` |
-| Alert Rule | `archive_export` |
+| Alert Channel | `archive_export`, `test` |
+| Alert Rule | `archive_export`, `test` |
 | Alert Event | `archive_export` |
 
 Django permission codenames include the following examples.

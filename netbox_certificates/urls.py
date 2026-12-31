@@ -6,7 +6,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from . import bulk_export, metadata_export, models, views, operational_views
-from .alert_settings import AlertSettingsView
+from django.views.generic import RedirectView
 
 app_name = "netbox_certificates"
 
@@ -115,7 +115,7 @@ urlpatterns = (
     # OPERATIONS
     path("import/", views.UnifiedImportView.as_view(), name="import_objects"),
     path("generate-csr/", views.CSRGenerateView.as_view(), name="csr_generate"),
-    path("alerts/", AlertSettingsView.as_view(), name="alert_settings"),
+    path("alerts/", RedirectView.as_view(pattern_name="plugins:netbox_certificates:alertrule_list"), name="alert_settings"),
     path("alerts/rules/", operational_views.AlertRuleListView.as_view(), name="alertrule_list"),
     path("alerts/add/", operational_views.AlertRuleEditView.as_view(), name="alertrule_add"),
     path("alerts/edit/", operational_views.AlertRuleBulkEditView.as_view(), name="alertrule_bulk_edit"),

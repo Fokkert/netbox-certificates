@@ -33,7 +33,7 @@ curl --fail --silent --show-error \
 | `import-objects/` | Parse multipart `files`, verify permission checks and import the batch |
 | `certificate-authorities/import/` | Import CA certificates only |
 | `export-inventory/` | Download selected inventory types as a ZIP archive |
-| `import-metadata/` | Restore versioned group and service records from multipart `upload` |
+| `import-metadata/` | Merge group or service properties from multipart `upload` and preserve assignments |
 | `health-findings/refresh/` | Run a health scan |
 | `health-findings/{id}/acknowledge/`, `ignore/`, `resolve/` | Update finding status using the corresponding action |
 | `certificates/{id}/check-revocation/` | Request a revocation check |
@@ -43,3 +43,7 @@ Set `finding_codes` to an array of exact conditions on an alert rule. For exampl
 ## GraphQL
 
 The NetBox GraphQL schema exposes plugin queries prefixed with `ncm_` and types prefixed with `NCM`. Use the schema explorer for available relationships and field names. Private key material and encrypted delivery credentials are excluded. Use the dedicated, permission-controlled operations for material export.
+
+## Preview and transfer changes in 2.8
+
+Send `preview=true` in multipart import or inventory export requests and bundle export options. For collection export links append `?preview=1`. Preview responses provide counts or file sizes without returning material. Submit again without preview to commit or download. Actual cryptographic imports return numeric `created`, `reused`, `bundles` and `skipped` counts. Configure owner, groups and comments with separate object edits. Object transfers omit links and plugin versions. The normal resource API continues to expose authorized relationships.

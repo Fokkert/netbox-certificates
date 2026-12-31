@@ -39,7 +39,11 @@ class ObjectRestoreView(LoginRequiredMixin, View):
         form = MetadataImportForm(request.POST, request.FILES)
         if form.is_valid():
             try:
-                result = import_metadata(read_upload(form.cleaned_data["upload"]), request.user, kind=kind)
+                preview = request.POST.get("preview") == "1"
+                result = import_metadata(read_upload(form.cleaned_data["upload"]), request.user, kind=kind, preview=preview)
+                if preview:
+                    from .preview import import_preview
+                    return import_preview(request, result["counts"])
                 messages.success(request, f"Restored {result['imported']} objects.")
                 for warning in result["warnings"]:
                     messages.warning(request, warning)

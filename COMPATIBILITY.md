@@ -4,6 +4,6 @@ The [compatibility matrix](README.md#compatibility-matrix) defines the NetBox an
 
 ## Data interchange
 
-Plugin archives and service or group metadata require an exact match between the export's `plugin_version` and the installed version. Versionless plugin metadata and incompatible manifests are rejected. A manifest includes the file index and SHA-256 checksums for integrity checking.
+Version 2.8 exports omit plugin versions, manifests and object associations. The importer accepts previous plugin archives, checks legacy file lists and checksums when present, and ignores their version and relationships. Older versions may reject new group and service files. Upgrade the destination first.
 
 Standard PEM, DER, PKCS#7 and PKCS#12 files do not identify an exporting application. They are validated as cryptographic material. Only import files from trusted sources. Use database backups and the encryption key for disaster recovery.

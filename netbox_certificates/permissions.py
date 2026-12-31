@@ -13,7 +13,10 @@ def can_access_plugin(user):
     return bool(user and user.is_authenticated and user.is_active and user.has_perm(PLUGIN_PERMISSION))
 
 
-def require_key_download(user, bundle):
+def require_bundle_download(user, bundle, chain):
+    members = [bundle.certificate, bundle.csr, *chain]
+    if any(member and not object_allowed(user, member, "download") for member in members):
+        raise PermissionDenied("Download permission is required for every exported certificate and CSR.")
     if bundle.private_key_id and not object_allowed(user, bundle.private_key, "download"):
         raise PermissionDenied("Download permission is required for each private key in the export.")
 

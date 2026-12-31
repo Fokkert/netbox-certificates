@@ -37,7 +37,7 @@
 </form>
 {% if is_certificate %}
 <div class="card mt-4"><h2 class="card-header">Revocation diagnostics</h2><div class="card-body">
-<dl class="row"><dt class="col-sm-3">Latest result</dt><dd class="col-sm-9">{{ object.revocation_status }}</dd>
+<dl class="row"><dt class="col-sm-3">Overall result</dt><dd class="col-sm-9">{{ object.revocation_status }}</dd>
 {% if object.revocation_checked_at %}<dt class="col-sm-3">Last attempt</dt><dd class="col-sm-9">{{ object.revocation_checked_at }}</dd>{% endif %}
 {% if object.revocation_verified_at %}<dt class="col-sm-3">Last verified evidence</dt><dd class="col-sm-9">{{ object.revocation_verified_at }}</dd>{% endif %}
 {% if next_revocation_check %}<dt class="col-sm-3">Next eligible check</dt><dd class="col-sm-9">{{ next_revocation_check }}</dd>{% endif %}

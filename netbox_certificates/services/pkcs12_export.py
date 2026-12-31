@@ -29,7 +29,7 @@ def build_pfx(bundle, password: str, chain_certificates=None, *, allow_unencrypt
         except Exception as exc:
             raise PFXExportError(f"Unable to parse chain certificate {obj}: {exc}") from exc
     return pkcs12.serialize_key_and_certificates(
-        name=bundle.certificate.name.encode("utf-8"), key=key, cert=cert, cas=cas or None,
+        name=None, key=key, cert=cert, cas=cas or None,
         encryption_algorithm=(serialization.BestAvailableEncryption(password.encode("utf-8"))
                               if password else serialization.NoEncryption()),
     )

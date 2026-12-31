@@ -1,85 +1,20 @@
 # Exports
 
-## Portable backups and Groups/Services imports
+## Preview a transfer
 
-Services and Groups have Backup and Restore buttons on their respective lists. Restores merge matching names and resolve available relationships, skipping missing members. See [Groups and Services restore](BACKUPS.md).
+Open **Export inventory** and select the object types. **Preview and validate** opens a separate tab with counts and the total uncompressed file size. Review the results and return to the original tab to export. Permissions and data are checked again on download. Previewing private keys can generate access audit records because it verifies decryption.
 
-## Native metadata export
+Filtered material and object archive links show the preview first. Use **Download archive** to continue. Direct single-file downloads return the selected material. Table CSV exports include only permitted object properties. Custom NetBox export templates receive scalar values, so templates using relationships must be updated.
 
-List pages use NetBox's native export mechanism for table and metadata exports.
+## What leaves NetBox
 
-## Material export
+- Certificates, CA certificates, CSRs and keys are exported as material. ZIP and TAR archives omit manifests, database identifiers, plugin versions, original upload names, tags, owner references and relationship lists.
+- Bundle options let you include certificate chains, separate keys or PFX files. Use a strong PFX password and a protected destination for any archive containing keys. The PFX option protects the PFX file only. ZIP and TAR containers themselves are unencrypted.
+- Services and groups use JSON object properties. Exported service properties include hostname, SNI, port and URLs. Treat them as internal data. Alert settings secrets, delivery recipients, linked endpoints, arbitrary notes and custom fields are omitted. Other report types contain a limited set of scalar fields and cannot be restored as inventory.
+- Cryptographic files retain their intrinsic contents including names, issuer and validity. Local matching can independently identify related material when it is imported.
 
-Material export is available for:
+## Scope and validation
 
-- Certificates
-- CA Certificates
-- Private Keys
-- CSRs
-- Bundles
+The exporter applies [permissions](PERMISSIONS.md) and current filters. A bundle requires access to every included member. A failed permission check or key decryption prevents partial archive delivery. The inventory exporter processes rows in chunks and spools larger output to temporary storage.
 
-The exporter first restricts the queryset by ObjectPermissions and the applicable sensitive-action checks, then applies the current FilterSet.
-
-List-view presentation parameters such as pagination, ordering, and column state are excluded from FilterSet validation. Saved-filter identifiers are preserved and resolved before export.
-
-## Manifests
-
-Multi-file exports include `manifest.json`.
-
-Material manifests contain:
-
-- plugin version
-- export timestamp
-- object type
-- object count
-- active filters
-- object IDs
-- filenames
-- SHA-256 checksums
-- available certificate/public-key fingerprints
-- sensitivity metadata
-
-Single Bundle ZIP/TAR exports also include a manifest. Direct single-file Certificate, CSR, or Private Key downloads do not add a separate manifest.
-
-## Metadata archives
-
-Metadata-oriented objects export:
-
-```text
-manifest.json
-objects.json
-```
-
-Cryptographic material and encrypted secret fields are excluded.
-
-## Sensitive exports
-
-Authorized Private Key and private-key-containing Bundle exports contain decrypted key material. Downloaded files and archives must be handled as secrets.
-
-Responses use cache-prevention headers and restrictive archive member modes.
-
-## Empty results and validation
-
-An authorized export with no matching records returns HTTP 200 with a warning, without an attachment. UI users see "There are no objects available to export with the current filters and permissions."; API clients receive `{"warning": "There are no objects available to export with the current filters and permissions.", "count": 0}`. This includes empty CA, Health, filtered, and mixed inventory exports. Invalid filters still return HTTP 400 with field-specific errors; missing permission returns HTTP 403.
-
-## Bundle choices
-
-Single and bulk bundle export forms ask whether to convert the certificate and key into PFX, whether to protect the PFX with a password, and whether to include the certificate chain. Unprotected PFX requires explicit selection; a protected PFX needs a password. Single exports offer ZIP/TAR; bulk material exports use ZIP. PFX replaces the separate certificate/key files and still includes the CSR when present. Chain inclusion is honored in both PFX and separate-file modes.
-
-The REST API exposes equivalent filtered exports; see [API](API.md). Material API access requires a write-enabled API token. All key exports require [View and download](PERMISSIONS.md) on each key, including keys in bundle, PFX and inventory archives.
-
-## Bundle filenames
-
-Single Bundle exports use the certificate's name: `example.com's Bundle.zip` or `example.com's Bundle.tar`. The archive directory is `example.com's Bundle/` and its PFX file is `example.com.pfx`. The API Bundle export uses the same archive/PFX naming. Bulk exports keep the outer `bundles-material.zip` filename and use these named directories inside it. Duplicate directory names receive `(2)`, `(3)`, etc., including case-insensitive collisions.
-
-If a Bundle has no certificate, its Bundle name is used. Unsafe path characters are replaced; blank names fall back to the Bundle ID. Standalone certificate/key/CSR filenames, manifests, permission checks, PFX passwords, and chain options keep their existing behavior.
-
-## Mixed inventory ZIP
-
-Use **Export inventory** on Overview, or API `POST export-inventory/`. Choose any combination of crypto types and metadata types. Material includes the matching bundle chain and separate PEM files; use the individual/bulk Bundle exporter for PFX choices. The mixed exporter iterates records in chunks and spools the ZIP to disk beyond 8 MiB. It includes per-file SHA-256 checksums and object references in a manifest. All types use their existing scoped export permissions; any unauthorized selection rejects the request.
-
-Non-crypto records are JSON snapshots under `metadata/`, without encrypted secrets or private material. Related IDs are visibility-scoped. Reimporting this ZIP restores/reuses crypto objects and reconstructs their crypto relationships, but skips metadata snapshots; it is not a complete database restore. The importer has documented upload/expansion limits, so exceptionally large exports may need to be split into filtered batches before reimport.
-
-## Export format
-
-A plugin archive includes a manifest with the plugin version and file checksums. Only matching plugin versions can exchange versioned archives and metadata. See [import validation](IMPORTS.md) before transferring data.
+Use [Imports](IMPORTS.md) for cryptographic material and [Groups and services](BACKUPS.md) for object properties. Large inventories may need filtered batches for reimport. Use a database backup for disaster recovery.

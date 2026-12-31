@@ -188,7 +188,7 @@ def find_matching_bundle(fingerprint, members=None):
 
 
 @transaction.atomic
-def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC):
+def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC, *, imported_together=False):
     fingerprint = getattr(obj, "public_key_fingerprint", None)
     if not fingerprint:
         return None
@@ -203,6 +203,14 @@ def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC):
         certificate = obj
     elif isinstance(obj, CSR) and certificate is None:
         csr = obj
+    # A shared key is a candidate match, not proof of issuance. Never
+    # backfill older certificates with requests imported after them.
+    if certificate and csr and (
+        (not imported_together and csr.created and certificate.created and csr.created > certificate.created)
+        or CSR.objects.filter(public_key_fingerprint=fingerprint).exclude(pk=csr.pk).exists()
+        or Certificate.objects.filter(public_key_fingerprint=fingerprint).exclude(pk=certificate.pk).exists()
+    ):
+        csr = None
     members = [v for v in (certificate, private_key, csr) if v]
     if len(members) < 2:
         return None

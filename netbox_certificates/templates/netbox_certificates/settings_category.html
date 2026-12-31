@@ -11,13 +11,7 @@
          href="{% url 'plugins:netbox_certificates:settings_category' category=card.key %}">{{ card.title }}</a>
     {% endfor %}
   </nav>
-  {% if category == 'notifications' %}
-    <section class="card card-body mb-3">
-      <h2 class="card-title mb-2">Alert setup</h2>
-      <p class="text-secondary">Create a channel for each destination, then assign channels to alert rules. For a single default rule, use Email &amp; webhook delivery.</p>
-      {% include 'netbox_certificates/inc/alert_links.html' %}
-    </section>
-  {% elif category == 'revocation' and not config.monitoring_enabled %}
+  {% if category == 'revocation' and not config.monitoring_enabled %}
     <div class="alert alert-warning">To run revocation checks, turn on health scans under
       <a href="{% url 'plugins:netbox_certificates:settings_category' category='health' %}">Monitoring &amp; expiration</a>.
     </div>

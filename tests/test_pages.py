@@ -55,7 +55,7 @@ class PageTests(TestCase):
     def test_settings_categories_and_history(self):
         self.assertRedirects(self.client.get(reverse("plugins:netbox_certificates:preferences")),
                              reverse("plugins:netbox_certificates:settings"))
-        for name in ("settings", "settings_history", "alert_settings"):
+        for name in ("settings", "settings_history"):
             response = self.client.get(reverse(f"plugins:netbox_certificates:{name}"))
             self.assertEqual(response.status_code, 200)
         for category in ("general", "health", "revocation", "notifications"):

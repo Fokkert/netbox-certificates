@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 
 from cryptography import x509
 from django.contrib.contenttypes.models import ContentType
-from django.db import transaction
 from django.db.models import Q, F
 from django.utils import timezone
 
@@ -63,46 +62,41 @@ def _finding(code, category, severity, obj, summary, *, related=None, details=No
         return None
     now = timezone.now()
     fingerprint = _stable_fingerprint(code, obj, related=related, evidence=evidence)
-    previous = HealthFinding.objects.filter(fingerprint=fingerprint).values("severity", "status").first()
     object_type = ContentType.objects.get_for_model(obj, for_concrete_model=False)
     related_type = (
         ContentType.objects.get_for_model(related, for_concrete_model=False)
         if related is not None
         else None
     )
-    finding, created = HealthFinding.objects.update_or_create(
-        fingerprint=fingerprint,
-        defaults={
-            "code": code,
-            "category": category,
-            "severity": severity,
-            "object_type": object_type,
-            "object_id": obj.pk,
-            "related_type": related_type,
-            "related_object_id": related.pk if related is not None else None,
-            "summary": summary,
-            "details": details or {},
-            "evidence": evidence or {},
-            "last_detected": now,
-            "resolved_at": None,
-        },
-    )
+    values = {
+        "code": code,
+        "category": category,
+        "severity": severity,
+        "object_type": object_type,
+        "object_id": obj.pk,
+        "related_type": related_type,
+        "related_object_id": related.pk if related is not None else None,
+        "summary": summary,
+        "details": details or {},
+        "evidence": evidence or {},
+        "last_detected": now,
+    }
+    finding, created = HealthFinding.objects.get_or_create(fingerprint=fingerprint, defaults=values)
+    from .events import emit
     if created:
-        finding.first_detected = now
-    if finding.status == FindingStatusChoices.RESOLVED:
-        finding.status = ACTIVE
-        finding.first_detected = now
-    if not created:
-        finding.occurrence_count = F("occurrence_count") + 1
-    finding.save()
-    if not created:
-        finding.refresh_from_db(fields=("occurrence_count",))
-    if created:
-        from .events import emit
-        emit("finding_detected",finding)
-    elif previous and (previous["severity"] != severity or previous["status"] != finding.status):
-        from .events import emit
-        emit("finding_changed", finding, outcome=finding.status)
+        emit("finding_detected", finding)
+    else:
+        reopened = finding.status == FindingStatusChoices.RESOLVED
+        changed = reopened or finding.severity != severity
+        if reopened:
+            values.update(status=ACTIVE, resolved_at=None, first_detected=now,
+                          occurrence_count=F("occurrence_count") + 1)
+        # Preserve concurrent acknowledgements and never overwrite a newer observation.
+        updated = HealthFinding.objects.filter(pk=finding.pk, status=finding.status,
+                                               last_detected__lte=now).update(**values)
+        if updated and changed:
+            finding.refresh_from_db()
+            emit("finding_changed", finding, outcome=finding.status)
     return finding
 
 
@@ -281,7 +275,10 @@ def _verify_parent_signature(cert):
 
 
 def _certificate_findings(cert, now, warning_days=30, *, extended=False):
-    if enabled(cert, "expiration"):
+    if enabled(cert, "expiration") and (
+        cert.lifecycle != "retired" or cert.services.exists() or
+        Bundle.objects.filter(certificate=cert, services__isnull=False).exists()
+    ):
         not_before, not_after = _validity(cert)
         if not_before and now < not_before:
             _finding("CERT_NOT_YET_VALID", "validity", FindingSeverityChoices.HIGH, cert, "Certificate is not yet valid.")
@@ -791,16 +788,19 @@ def _service_findings(service, *, extended=False):
                 evidence={"public_key_fingerprint": fp},
             )
 
-def _live_service_findings(service, settings):
+def _live_service_findings(service, settings, verified):
     if not settings.service_checks_enabled or not service.enabled or not service.certificate_check_enabled or not enabled(service, "service"):
         return
-    from .endpoint_check import certificate_fingerprint, normalize_fingerprint
+    from .endpoint_check import certificate_fingerprint, normalize_fingerprint, endpoint_port
     from types import SimpleNamespace
     from urllib.parse import urlsplit
     certificates = list(service.certificates.all())
     certificates += [b.certificate for b in service.bundles.all() if b.certificate_id]
     expected = {normalize_fingerprint(c.fingerprint_sha256) for c in certificates if c.fingerprint_sha256}
     if not expected:
+        record_check(service_id=service.pk, service_name=service.name,
+                     url=service.primary_url or f"{service.hostname}:{service.port}",
+                     result="unconfigured", duration_ms=0, fingerprint="")
         return
     urls = [service.primary_url or ""]
     if service.check_additional_urls:
@@ -810,7 +810,7 @@ def _live_service_findings(service, settings):
         if parsed.username or parsed.password:
             continue
         endpoint = SimpleNamespace(primary_url=url, hostname=service.hostname,
-            port=parsed.port or ({"https":443,"ldaps":636,"smtps":465,"imaps":993,"pop3s":995,"postgresql":5432,"mysql":3306}.get(parsed.scheme) if url else None) or service.port,
+            port=endpoint_port(parsed, service.port if url == (service.primary_url or "") else None),
             protocol=parsed.scheme or service.protocol, sni_name=service.sni_name)
         started = time.monotonic()
         actual, result = "", "failed"
@@ -819,10 +819,10 @@ def _live_service_findings(service, settings):
             actual = certificate_fingerprint(endpoint)
             result = "match" if actual in expected else "mismatch"
         except (OSError, ValueError):
-            HealthFinding.objects.filter(fingerprint=_stable_fingerprint("SERVICE_CERTIFICATE_MISMATCH", service, evidence={"url":scope})).exclude(status=FindingStatusChoices.RESOLVED).update(last_detected=timezone.now())
             _finding("SERVICE_CERTIFICATE_CHECK_FAILED", "service", FindingSeverityChoices.WARNING, service,
                 "Could not read the Service's live certificate.", evidence={"url":scope,"reason":"connection_failed"})
         else:
+            verified[(service.pk, scope)] = result
             if result == "mismatch":
                 _finding("SERVICE_CERTIFICATE_MISMATCH", "service", FindingSeverityChoices.CRITICAL, service,
                     "The live Service certificate differs from its linked certificates in NetBox.",
@@ -834,7 +834,6 @@ def _live_service_findings(service, settings):
 
 @capture_checks
 @monitoring_snapshot
-@transaction.atomic
 def refresh_health_findings():
     settings = current_settings()
     current = monitored_findings(HealthFinding.objects.all(), settings)
@@ -863,9 +862,10 @@ def refresh_health_findings():
         relations.extend(["csrs", "bundles__csr"])
     for bundle in Bundle.objects.select_related(*members).iterator():
         _bundle_findings(bundle, extended=extended)
+    verified = {}
     for service in Service.objects.filter(enabled=True).prefetch_related(*relations).iterator(chunk_size=200):
         _service_findings(service, extended=extended)
-        _live_service_findings(service, settings)
+        _live_service_findings(service, settings, verified)
 
     if extended:
         for csr in CSR.objects.all().iterator():
@@ -917,15 +917,28 @@ def refresh_health_findings():
     stale = current.exclude(
         status=FindingStatusChoices.RESOLVED,
     ).filter(last_detected__lt=started)
-    for finding in stale.exclude(category="revocation").select_related("object_type"):
+    for finding in stale.exclude(category="revocation").select_related("object_type").prefetch_related("affected_object").iterator(chunk_size=200):
         obj = finding.affected_object
         check = check_name(finding.code, finding.category, obj)
         if obj is None or not enabled(obj, check):
             continue
         if finding.code in LIVE_CODES and (not settings.service_checks_enabled or not getattr(obj,"certificate_check_enabled",False)):
             continue
+        if finding.code in LIVE_CODES:
+            result = verified.get((finding.object_id, finding.evidence.get("url")))
+            if not result or (finding.code == "SERVICE_CERTIFICATE_MISMATCH" and result != "match"):
+                continue
+            if result == "mismatch":
+                finding.details["resolution"] = "superseded"
+        if finding.code in {"CERT_EXPIRING", "CERT_EXPIRED", "CERT_NOT_YET_VALID"} and (
+            obj.lifecycle == "retired" or (obj.valid_to and obj.valid_to <= timezone.now())
+        ):
+            finding.details["resolution"] = "superseded"
         finding.status = FindingStatusChoices.RESOLVED
-        finding.save(update_fields=("status","resolved_at"))
+        finding.resolved_at = timezone.now()
+        if not HealthFinding.objects.filter(pk=finding.pk, last_detected__lt=started).exclude(
+                status="resolved").update(status="resolved", resolved_at=finding.resolved_at, details=finding.details):
+            continue
         from .events import emit
         emit("finding_changed",finding,outcome="resolved")
 

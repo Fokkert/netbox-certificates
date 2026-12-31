@@ -9,7 +9,6 @@ from .csr_generation import CSRGenerationSerializer
 from .import_options import ImportOptionsSerializer, ImportRequestSerializer
 from django.utils.http import content_disposition_header
 from django.db.models import F
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.decorators import action
@@ -19,17 +18,16 @@ from rest_framework.permissions import IsAuthenticated
 from .access import PluginAPIView, PluginViewSet
 
 from netbox_certificates.constants import MAX_UPLOAD_BYTES
-from netbox_certificates.export_names import bundle_export_name, pfx_export_name
+from netbox_certificates.export_names import bundle_export_name
 from netbox_certificates.filtersets import ArtifactGroupFilterSet, BundleFilterSet, CertificateAuthorityFilterSet, CertificateFilterSet, CSRFilterSet, PrivateKeyFilterSet
 from netbox_certificates.models import ArtifactGroup, ArtifactLink, Bundle, Certificate, CertificateAuthority, CSR, PrivateKey
-from netbox_certificates.permissions import require_key_download, action_queryset, object_allowed
-from netbox_certificates.services.chain import ordered_chain
+from netbox_certificates.permissions import action_queryset, object_allowed
 from netbox_certificates.services.csr import CSRGenerationError
 from netbox_certificates.services.encryption import PrivateKeyEncryptionError, decrypt_private_key
 from netbox_certificates.services.expiry import expiry_state
 from netbox_certificates.services.inventory import build_inventory
 from netbox_certificates.services.parser import ArtifactParseError
-from netbox_certificates.services.pkcs12_export import PFXExportError, build_pfx
+from netbox_certificates.services.pkcs12_export import PFXExportError
 from netbox_certificates.services.unified_import import UnifiedImportError, UploadItem, import_objects
 
 from .serializers import ArtifactGroupSerializer, ArtifactLinkSerializer, BundleSerializer, CertificateAuthoritySerializer, CertificateSerializer, CSRSerializer, PrivateKeySerializer
@@ -201,32 +199,22 @@ class BundleViewSet(PluginViewSet):
         except Bundle.DoesNotExist: raise PermissionDenied("Bundle export permission denied.")
         if pfx and not object_allowed(request.user, bundle, "export"):
             raise PermissionDenied("Bundle export permission denied.")
-        require_key_download(request.user, bundle)
-        if sum(member is not None for member in (bundle.certificate, bundle.private_key, bundle.csr)) < 2: raise ValidationError("A Bundle must contain at least two matching primary objects before export.")
-        fmt, include_chain = str(request.data.get("format", "zip")).lower(), _bool_value(request.data.get("include_chain"), False)
-        if pfx:
-            if bundle.certificate is None or bundle.private_key is None: raise ValidationError("PFX export requires a certificate and matching private key.")
-            chain = []
-            if include_chain:
-                chain = ordered_chain(bundle.certificate); chain.extend(c for c in bundle.chain_certificates.all() if c.pk not in {x.pk for x in chain})
-            try: pfx_data = build_pfx(bundle, str(request.data.get("password", "")), chain_certificates=chain,
-                                      allow_unencrypted=_bool_value(request.data.get("allow_unencrypted_pfx"), False))
-            except PFXExportError as exc: raise ValidationError({"pfx": str(exc)}) from exc
-            files = [(pfx_export_name(bundle), pfx_data)]
-            if bundle.csr: files.append((_artifact_filename(bundle.csr, ".csr"), bundle.csr.material.encode("ascii")))
-        else:
-            files = []
-            if bundle.certificate: files.append((_artifact_filename(bundle.certificate, ".crt"), bundle.certificate.material.encode("ascii")))
-            if bundle.private_key:
-                try: key_data = decrypt_private_key(bundle.private_key.encrypted_material, private_key=bundle.private_key)
-                except PrivateKeyEncryptionError as exc: raise APIException("Stored private key could not be decrypted.") from exc
-                files.append((_artifact_filename(bundle.private_key, ".key"), key_data))
-            if bundle.csr: files.append((_artifact_filename(bundle.csr, ".csr"), bundle.csr.material.encode("ascii")))
-            if include_chain:
-                chain = ordered_chain(bundle.certificate) if bundle.certificate else []; seen = {c.pk for c in chain}; chain.extend(c for c in bundle.chain_certificates.all() if c.pk not in seen); names = {n for n, _ in files}
-                for cert in chain:
-                    filename = _artifact_filename(cert, ".crt")
-                    if filename not in names: files.append((filename, cert.material.encode("ascii"))); names.add(filename)
+        from ..bulk_export import _bundle_members
+        fmt = str(request.data.get("format", "zip")).lower()
+        try:
+            members = _bundle_members(
+                bundle, user=request.user, directory="bundle", export_pfx=pfx,
+                include_chain=_bool_value(request.data.get("include_chain"), False),
+                password=str(request.data.get("password", "")),
+                protect_pfx=not _bool_value(request.data.get("allow_unencrypted_pfx"), False),
+            )
+        except (PFXExportError, PrivateKeyEncryptionError) as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        files = [(name.removeprefix("bundle/"), data) for name, data, _ in members]
+        if fmt not in {"zip", "tar"}:
+            raise ValidationError({"format": "Use zip or tar."})
+        if _bool_value(request.data.get("preview"), False):
+            return Response({"files": len(files), "bytes": sum(len(data) for _, data in files)})
         data, content_type, ext = _archive(files, fmt)
         return _secure_response(data, _bundle_filename(bundle, ext), content_type)
 
@@ -277,9 +265,10 @@ class UnifiedImportAPIView(PluginAPIView):
         total = sum(upload.size for upload in uploads)
         if total > MAX_UPLOAD_BYTES:
             raise ValidationError({"files": [f"Combined upload is too large ({total} bytes); limit is {MAX_UPLOAD_BYTES} bytes."]})
-        allowed_kinds = {kind for kind, permission in {"certificate": "netbox_certificates.add_certificate", "csr": "netbox_certificates.add_csr"}.items() if request.user.has_perm(permission)}
-        auth = getattr(request, "auth", None)
-        if getattr(request.user, "is_superuser", False) and auth is not None and getattr(auth, "write_enabled", False) and request.user.has_perm("netbox_certificates.add_privatekey"): allowed_kinds.add("private_key")
+        from ..permissions import IMPORT_PERMISSIONS
+        allowed_kinds = {kind for kind, perm in IMPORT_PERMISSIONS.items() if request.user.has_perm(perm)}
+        if not allowed_kinds:
+            raise PermissionDenied("Import requires add permission.")
         options = ImportOptionsSerializer(data=request.data, context={"request": request})
         options.is_valid(raise_exception=True)
         values = options.validated_data
@@ -289,13 +278,8 @@ class UnifiedImportAPIView(PluginAPIView):
             result = import_objects(uploads=items, allowed_kinds=allowed_kinds, user=request.user, **values)
         except UnifiedImportError as exc:
             raise ValidationError({"files": [str(exc)]}) from exc
-        if result["mode"] == "bundle":
-            return Response({"mode": "bundle", "bundle": BundleSerializer(result["bundle"], context={"request": request}).data}, status=status.HTTP_201_CREATED)
-        created = []
-        for obj in result.get("created", []):
-            if isinstance(obj, Certificate): data = CertificateSerializer(obj, context={"request": request}).data
-            elif isinstance(obj, PrivateKey): data = PrivateKeySerializer(obj, context={"request": request}).data
-            elif isinstance(obj, Bundle): data = BundleSerializer(obj, context={"request": request}).data
-            else: data = CSRSerializer(obj, context={"request": request}).data
-            created.append({"type": obj._meta.model_name, "object": data})
-        return Response({"mode": "objects", "created": created, "reused": [{"type": obj._meta.model_name, "id": obj.pk} for obj in result.get("reused", [])], "ignored_files": result.get("ignored_files", []), "bundle_ids": [obj.pk for obj in result.get("bundles", [])]}, status=status.HTTP_201_CREATED)
+        if result["mode"] == "preview":
+            return Response(result)
+        return Response({"mode": "objects", "created": len(result["created"]),
+                         "reused": len(result["reused"]), "bundles": len(result["bundles"]),
+                         "skipped": len(result["ignored_files"])}, status=status.HTTP_201_CREATED)

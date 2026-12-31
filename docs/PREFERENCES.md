@@ -50,7 +50,7 @@ Enable **Run extended checks** to add chain, reuse, CSR, duplicate, completeness
 
 ## Notifications and schedules
 
-Use **Alert channels** for reusable email, Mattermost or webhook destinations. **Alert rules** determine which conditions go to which channels. **Email & webhook delivery** configures a single default rule with those destinations. Check for overlapping rules before enabling delivery.
+Manage destinations on **Alert Channels** and conditions on **Alert Rules**. Settings controls global notification scheduling and retention.
 
 The global notification switch controls automated delivery. Alert evaluation uses stored findings. Scheduling scans and evaluating alerts have independent intervals. Keep both enabled for automatic monitoring based on fresh results.
 

@@ -188,13 +188,16 @@ def check(certificate, *, actor="system", methods=None):
     from ..models import Certificate
     from .monitoring_settings import enabled
     from .health import _finding
-    from ..operational_models import AlertSettings
-    settings = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+    from .monitoring_settings import current_settings
+    settings = current_settings()
     fallback = methods is None and settings.revocation_strategy.startswith("prefer_")
     if methods is None:
         methods = {"both": ("crl", "ocsp"), "crl": ("crl",), "ocsp": ("ocsp",),
             "prefer_crl": ("crl", "ocsp"), "prefer_ocsp": ("ocsp", "crl")}[settings.revocation_strategy]
     results = []
+    # A verified result takes precedence over unavailable or inconclusive methods.
+    priority = {"error": 0, "stale": 1, "unknown": 2, "good": 3, "revoked": 4}
+    best = -1
     for method in methods:
         if method not in {"crl", "ocsp"}:
             raise ValueError("Unsupported revocation method")
@@ -240,8 +243,9 @@ def check(certificate, *, actor="system", methods=None):
             current.revocation_checked_at = datetime.now(timezone.utc)
             if result == "revoked":
                 current.lifecycle = "revoked"
-            if current.revocation_status != "revoked" or result == "revoked":
+            if priority[result] > best and current.revocation_status != "revoked":
                 current.revocation_status = result
+                best = priority[result]
             if result == "revoked" or (result == "good" and current.revocation_status != "revoked"):
                 current.revocation_evidence = {"method":method, "result":result, **evidence}
                 current.revocation_verified_at = current.revocation_checked_at

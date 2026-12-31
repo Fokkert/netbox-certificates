@@ -1,6 +1,7 @@
-from django.db.models import Q
 """Atomic, content-detected mixed inventory imports with bounded archive expansion."""
 from dataclasses import dataclass
+from contextlib import contextmanager
+from django.db.models import Q
 import zipfile
 import tarfile
 from pathlib import PurePosixPath
@@ -14,8 +15,8 @@ from ..permissions import object_allowed
 from .bundles import extract_archive, is_archive, BundleImportError
 from .duplicates import artifact_identity, find_duplicate
 from .encryption import PrivateKeyEncryptionError
-from .importing import ArtifactImportError, _create, _check_created_permission, _check_reused_group_permissions, _assign_groups
-from .linker import find_matching_bundle, link_matching_artifacts, resolve_certificate_parent, ensure_automatic_bundle, sync_bundle_links
+from .importing import ArtifactImportError, _create, _check_created_permission
+from .linker import find_matching_bundle, link_matching_artifacts, resolve_certificate_parent, ensure_automatic_bundle
 from .parser import ArtifactParseError, parse_blob
 
 
@@ -65,7 +66,7 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
                 read(UploadItem(member.name, member.data), depth + 1)
             return
         base = PurePosixPath(item.name).name.lower()
-        if depth and ((item.name.startswith("metadata/") and base.endswith(".json")) or base in {"manifest.json", "metadata.json", "readme", "readme.txt", "readme.md"} or base == ".ds_store" or item.name.startswith("__MACOSX/")):
+        if depth and ((item.name.startswith(("metadata/", "objects/")) and base.endswith(".json")) or base in {"manifest.json", "metadata.json", "readme", "readme.txt", "readme.md"} or base == ".ds_store" or item.name.startswith("__MACOSX/")):
             ignored.append(item.name)
             return
         try:
@@ -83,7 +84,7 @@ def parse_uploads(uploads, *, password=None, archive_password=None, import_chain
     for item in uploads:
         read(item)
     if not records:
-        raise UnifiedImportError("No certificate, CSR, or private key was found. Nothing was imported. Use Backup and Restore for exported Groups, Services, or full plugin backups.")
+        raise UnifiedImportError("No certificate, CSR, or private key was found. Nothing was imported. Import groups or services from their list pages.")
     return records, ignored
 
 
@@ -95,19 +96,27 @@ def validate_import_records(records, allowed_kinds, *, ca_only=False):
             raise UnifiedImportError(f"{filename}: you do not have permission to import this artifact type.")
 
 
-def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None, password=None,
-                   archive_password=None, import_chain=False, description="", comments="", ca_only=False):
+@contextmanager
+def _isolated_preview(preview):
+    if not preview:
+        yield
+        return
+    from netbox.context import events_queue
+    token = events_queue.set({})
+    try:
+        yield
+    finally:
+        events_queue.reset(token)
+
+
+def import_objects(*, uploads, allowed_kinds, user=None, password=None,
+                   archive_password=None, import_chain=False, ca_only=False, preview=False):
     records, ignored = parse_uploads(uploads, password=password, archive_password=archive_password, import_chain=import_chain or ca_only)
     validate_import_records(records, allowed_kinds, ca_only=ca_only)
     models = {"certificate": Certificate, "private_key": PrivateKey, "csr": CSR}
-    import_types = {models[parsed.kind]._meta.model_name for _, parsed in records}
-    if not ca_only:
-        import_types.add("bundle")
-    if any(group.group_type not in import_types | {"mixed"} for group in (groups or [])):
-        raise UnifiedImportError("Selected groups must match an object type in this import.")
     created, reused, bundles, seen, anchors = [], [], [], set(), {}
     try:
-        with transaction.atomic():
+        with _isolated_preview(preview), transaction.atomic():
             for _, parsed in records:
                 identity = artifact_identity(parsed.kind, parsed.metadata)
                 if identity in seen:
@@ -120,16 +129,11 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
                         raise PermissionDenied("Matching material exists but is not visible to your account.")
                     reused.append(obj)
                 else:
-                    obj = _create(parsed, owner=owner)
-                    obj.description, obj.comments = description, comments
-                    obj.full_clean()
-                    obj.save()
+                    obj = _create(parsed)
                     created.append(obj)
                 fingerprint = getattr(obj, "public_key_fingerprint", None)
                 if fingerprint:
                     anchors[(fingerprint, obj._meta.model_name, obj.pk)] = obj
-            _check_reused_group_permissions(reused, groups, user)
-            _assign_groups(created + reused, groups)
             for obj in created:
                 _check_created_permission(user, obj)
             # Reconcile after all writes so order and container boundaries do not
@@ -138,38 +142,52 @@ def import_objects(*, uploads, allowed_kinds, user=None, owner=None, groups=None
             from .chain import ordered_chain
             for obj in created:
                 link_matching_artifacts(obj)
-            for certificate in Certificate.objects.filter(parent_certificate__isnull=True).iterator(chunk_size=200):
+            new_certs = [item for item in created if isinstance(item, Certificate)]
+            parents = new_certs
+            if any(item.is_ca for item in new_certs):
+                parents = Certificate.objects.filter(parent_certificate__isnull=True).iterator(chunk_size=200)
+            for certificate in parents:
                 resolve_certificate_parent(certificate)
             expanded = {}
             for (fingerprint, _, _), obj in anchors.items():
                 certificates = list(Certificate.objects.filter(public_key_fingerprint=fingerprint).order_by("pk"))
                 for anchor in certificates or [obj]:
                     expanded[(fingerprint, anchor._meta.model_name, anchor.pk)] = anchor
+            new_requests = {item.public_key_fingerprint for item in created if isinstance(item, CSR)}
             for (fingerprint, _, _), obj in (expanded.items() if not ca_only else []):
                 for model in models.values():
                     if user is not None and any(not object_allowed(user, peer) for peer in model.objects.filter(public_key_fingerprint=fingerprint)):
                         raise PermissionDenied("Matching relationships include material that is not visible to your account.")
-                previous_ids = set(Bundle.objects.values_list("pk", flat=True))
                 related_bundles = Bundle.objects.filter(Q(certificate__public_key_fingerprint=fingerprint) | Q(private_key__public_key_fingerprint=fingerprint) | Q(csr__public_key_fingerprint=fingerprint))
                 if user is not None and any(not object_allowed(user, peer, "change") for peer in related_bundles):
                     raise PermissionDenied("Change permission is required for related Bundles.")
+                previous_ids = set(related_bundles.values_list("pk", flat=True))
                 previous = find_matching_bundle(fingerprint, [obj])
                 if previous and user is not None and not object_allowed(user, previous, "change"):
                     raise PermissionDenied("Change permission is required to reconcile an existing Bundle.")
-                bundle = ensure_automatic_bundle(obj)
+                bundle = ensure_automatic_bundle(obj, imported_together=obj in new_certs and fingerprint in new_requests)
                 if bundle is None:
                     continue
-                if bundle.pk not in previous_ids:
-                    bundle.owner, bundle.description, bundle.comments = owner, description, comments
-                    bundle.save()
                 if bundle.certificate is not None:
-                    bundle.chain_certificates.add(*ordered_chain(bundle.certificate))
-                _assign_groups([bundle], groups)
-                if previous is None:
+                    chain = ordered_chain(bundle.certificate)
+                    if chain:
+                        bundle.chain_certificates.add(*chain)
+                if bundle.pk not in previous_ids:
                     _check_created_permission(user, bundle)
-                sync_bundle_links(bundle)
                 bundles.append(bundle)
-            sync_all_certificate_authorities()
+            if new_certs:
+                sync_all_certificate_authorities(certificates=new_certs)
+            if preview:
+                # Exercise exactly the same validation and scoped add permissions.
+                # Savepoint rollback also discards all on_commit notifications.
+                transaction.set_rollback(True)
+                return {"mode": "preview", "counts": {
+                    "create": len(created), "reuse": len(reused),
+                    **{str(model._meta.verbose_name_plural): sum(isinstance(item, model) for item in created + reused)
+                       for model in models.values()},
+                    "bundles reconciled": len(bundles), "duplicates in upload": len(records) - len(seen),
+                    "skipped files": len(ignored),
+                }}
             from .events import emit
             for obj in created:
                 emit("material_imported", obj, user=user)

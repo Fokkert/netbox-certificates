@@ -50,7 +50,7 @@ Choose the membership type before adding members. A Certificates group can conta
 
 For example, create a parent for a project and two children, one for certificates and one for services. Assign each record to the matching child. Use group filters to find the records later. Group membership organizes inventory. Configure user access with NetBox permissions and select alert conditions in Alert Rules.
 
-Use [Backup and Restore](BACKUPS.md) when transferring groups or service assignments. Restore inventory references before importing the metadata that depends on them.
+Use [group and service transfers](BACKUPS.md) to copy properties. Assign members on the destination.
 
 ## Services
 

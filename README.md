@@ -8,7 +8,7 @@ Manage TLS certificates, signing requests, keys and service assignments in NetBo
 
 | Plugin | NetBox | Python |
 | --- | --- | --- |
-| 2.7.1 | 4.5.9 through 4.7.6 | 3.12 or 3.13, subject to the installed NetBox version |
+| 2.8.0 | 4.5.9 through 4.7.6 | 3.12 or 3.13, subject to the installed NetBox version |
 
 The plugin uses the NetBox database and RQ worker. Check [compatibility and data interchange](COMPATIBILITY.md) before moving an inventory.
 

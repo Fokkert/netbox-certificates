@@ -17,6 +17,7 @@ from .views import _require_superuser_token
 
 
 class MetadataImportSerializer(serializers.Serializer):
+    preview = serializers.BooleanField(default=False)
     upload = serializers.FileField()
     kind = serializers.ChoiceField(choices=["service", "artifactgroup"], required=False)
 
@@ -35,6 +36,6 @@ class MetadataImportAPIView(PluginAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             return Response(import_metadata(read_upload(serializer.validated_data["upload"]), request.user,
-                                            kind=serializer.validated_data.get("kind")))
+                                            preview=serializer.validated_data["preview"], kind=serializer.validated_data.get("kind")))
         except BackupError as exc:
             raise ValidationError(str(exc)) from exc

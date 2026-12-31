@@ -12,6 +12,7 @@ from .views import _require_sensitive_token
 
 
 class MaterialExportOptionsSerializer(serializers.Serializer):
+    preview = serializers.BooleanField(default=False)
     include_chain = serializers.BooleanField(default=True)
     export_pfx = serializers.BooleanField(default=False)
     protect_pfx = serializers.BooleanField(default=True)
@@ -41,7 +42,7 @@ class MaterialExportMixin:
         options = MaterialExportOptionsSerializer(data=request.data if request.method == "POST" else {})
         options.is_valid(raise_exception=True)
         view = BulkMaterialExportView()
-        view.bundle_options = options.validated_data
+        view.bundle_options = {k: v for k, v in options.validated_data.items() if k != "preview"}
         if getattr(self, "ca_only", False):
             view.forced_filters = {"is_ca": "true"}
         try:

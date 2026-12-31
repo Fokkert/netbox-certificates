@@ -22,3 +22,7 @@ Run a scan from **Administration → Logs → Health findings**, then open **Ser
 | Connection failed | The comparison could not be completed. Verify the hostname, port, protocol and network path from NetBox. |
 
 A fingerprint match does not validate trust, hostname coverage or expiration. Inspect those separately. Use [service backups](BACKUPS.md) to move assignments between installations after importing the referenced material.
+
+## Ports and incomplete observations
+
+An explicit port in the primary URL takes precedence, followed by the configured service port and the protocol default. Additional URLs use their own explicit port or scheme default. Missing expected material is logged as unconfigured. The scanner leaves an existing mismatch open until a successful comparison confirms a match. A connection failure leaves the last observed mismatch timestamp unchanged.

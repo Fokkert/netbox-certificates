@@ -1,4 +1,4 @@
-"""The same alert configuration and validation used by the settings page."""
+"""Backward-compatible alert policy and default delivery API."""
 from django import forms
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema
@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from .access import PluginAPIView
 
-from ..alert_settings import AlertSettingsForm
+from ..alert_settings import AlertSettingsForm, POLICY_FIELDS
 from ..operational_models import AlertSettings
 from ..services.alerts import send_test_channel
 from ..services.encryption import SecretConfigurationError
@@ -77,7 +77,7 @@ class AlertSettingsSerializer(serializers.Serializer):
 
     def save(self, **kwargs):
         try:
-            return self.form.save()
+            return self.form.save(policy_only=not self.context.get("test_method") and set(self.validated_data).issubset(POLICY_FIELDS))
         except (SecretConfigurationError, DjangoValidationError) as exc:
             raise ValidationError({"detail": getattr(exc, "messages", [str(exc)])}) from exc
 

@@ -60,11 +60,11 @@ class VisibleRelationshipsMixin:
 
 
 
-def _require_superuser_write_token(request, purpose):
+def _require_key_import_token(request, purpose):
     auth = getattr(request, "auth", None) if request is not None else None
     user = getattr(request, "user", None) if request is not None else None
-    if not getattr(user, "is_superuser", False):
-        raise PermissionDenied(f"{purpose} requires a NetBox superuser account.")
+    if not user or not user.has_perm("netbox_certificates.add_privatekey"):
+        raise PermissionDenied(f"{purpose} requires private-key add permission.")
     if auth is None or not hasattr(auth, "write_enabled"):
         raise PermissionDenied(f"{purpose} requires NetBox API token authentication.")
     if not auth.write_enabled:
@@ -297,7 +297,7 @@ class PrivateKeySerializer(DerivedCryptoFieldsMixin, VisibleRelationshipsMixin, 
         material = attrs.pop("key_material", None); password = attrs.pop("input_password", None) or None
         if self.instance is None and not material: raise serializers.ValidationError({"key_material": "Private key material is required."})
         if material:
-            _require_superuser_write_token(self.context.get("request"), "Private-key material API access")
+            _require_key_import_token(self.context.get("request"), "Private-key material API access")
             try: parsed = _single(parse_blob(material.encode(), password=password, filename="private.key"), "private_key")
             except ArtifactParseError as exc: raise serializers.ValidationError({"key_material": str(exc)}) from exc
             if self.instance is not None and parsed.metadata["public_key_fingerprint"] != self.instance.public_key_fingerprint:

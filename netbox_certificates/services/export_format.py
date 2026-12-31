@@ -3,16 +3,10 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 
-from ..version import __version__
 
 
 class ExportError(ValueError):
     pass
-
-
-def require_version(document):
-    if not isinstance(document, dict) or document.get("plugin_version") != __version__:
-        raise ExportError(f"Unsupported export version. Use a NetBox Certificates {__version__} export.")
 
 
 def validate_archive(members, *, required=False):
@@ -29,7 +23,8 @@ def validate_archive(members, *, required=False):
         manifest = json.loads(data)
     except (ValueError, RecursionError) as exc:
         raise ExportError("Unreadable export manifest.") from exc
-    require_version(manifest)
+    if not isinstance(manifest, dict):
+        raise ExportError("Invalid legacy manifest.")
     files = manifest.get("files")
     if (manifest.get("format") != "netbox-certificates-export-manifest"
             or type(manifest.get("manifest_version")) is not int or manifest["manifest_version"] != 1

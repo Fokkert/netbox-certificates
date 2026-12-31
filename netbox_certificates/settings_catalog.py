@@ -32,7 +32,7 @@ DESCRIPTIONS = {
     "general": "Configure the overview, file imports and default key size for new CSRs.",
     "health": "Set the warning window, key strength and which checks run by default.",
     "revocation": "Select CRL and OCSP methods, scope and verification intervals.",
-    "notifications": "Configure delivery, alert rules, scan intervals and history retention.",
+    "notifications": "Set delivery and scan intervals and manage history retention.",
 }
 ICONS = {
     "general": "tune", "health": "heart-pulse", "revocation": "shield-check-outline",
