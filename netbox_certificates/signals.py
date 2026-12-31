@@ -15,7 +15,12 @@ from .operational_models import ObjectLink, Service
 @receiver(post_delete, sender=ArtifactGroup)
 @receiver(post_delete, sender=Service)
 def remove_dangling_artifact_links(sender, instance, **kwargs):
+    from .services.health import supersede
+    from .operational_models import HealthFinding
     ct = ContentType.objects.get_for_model(instance, for_concrete_model=False)
+    supersede(HealthFinding.objects.filter(
+        Q(object_type=ct, object_id=instance.pk) | Q(related_type=ct, related_object_id=instance.pk)
+    ))
     ArtifactLink.objects.filter(Q(source_type=ct, source_id=instance.pk) | Q(target_type=ct, target_id=instance.pk)).delete()
     ObjectLink.objects.filter(Q(source_type=ct, source_object_id=instance.pk) | Q(target_type=ct, target_object_id=instance.pk)).delete()
 

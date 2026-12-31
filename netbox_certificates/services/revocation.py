@@ -197,7 +197,7 @@ def check(certificate, *, actor="system", methods=None):
     results = []
     # A verified result takes precedence over unavailable or inconclusive methods.
     priority = {"error": 0, "stale": 1, "unknown": 2, "good": 3, "revoked": 4}
-    best = -1
+    observations = []
     for method in methods:
         if method not in {"crl", "ocsp"}:
             raise ValueError("Unsupported revocation method")
@@ -238,31 +238,51 @@ def check(certificate, *, actor="system", methods=None):
         except Exception as exc:
             reason = str(exc) if isinstance(exc,VerificationError) else type(exc).__name__
             result = "stale" if reason == "stale_response" else "error"
-        with transaction.atomic():
-            current = Certificate.objects.select_for_update().get(pk=certificate.pk)
-            current.revocation_checked_at = datetime.now(timezone.utc)
-            if result == "revoked":
-                current.lifecycle = "revoked"
-            if priority[result] > best and current.revocation_status != "revoked":
-                current.revocation_status = result
-                best = priority[result]
-            if result == "revoked" or (result == "good" and current.revocation_status != "revoked"):
-                current.revocation_evidence = {"method":method, "result":result, **evidence}
-                current.revocation_verified_at = current.revocation_checked_at
-            current.save(update_fields=("lifecycle","revocation_status","revocation_evidence","revocation_checked_at","revocation_verified_at"))
-            RevocationCheckRecord.objects.create(certificate_id=current.pk, certificate_name=current.name, method=method, result=result, reason=reason, evidence=evidence, actor=actor)
-            if result != "good":
-                _finding("CERT_REVOCATION_"+result.upper(),"revocation","critical" if result == "revoked" else "warning",current,"Certificate revocation: " + result, evidence={"method":method,"reason":reason})
-            else:
-                from django.contrib.contenttypes.models import ContentType
-                from ..operational_models import HealthFinding
-                HealthFinding.objects.filter(object_type=ContentType.objects.get_for_model(current),
-                    object_id=current.pk,category="revocation",evidence__method=method
-                    ).exclude(code="CERT_REVOCATION_REVOKED").exclude(status="resolved").update(
-                        status="resolved",resolved_at=current.revocation_checked_at)
-        from .events import emit
-        emit("revocation_checked",current,outcome=result)
-        results.append({"method":method,"result":result,"reason":reason})
+        observations.append((method, result, reason, evidence))
+        results.append({"method": method, "result": result, "reason": reason})
         if fallback and result in {"good", "revoked"}:
             break
+    if not observations:
+        return results
+
+    from django.contrib.contenttypes.models import ContentType
+    from ..operational_models import HealthFinding
+    from .health import supersede
+    from .events import emit
+    # Reconcile the complete attempt once, including fallback methods. Keep
+    # individual diagnostics in history even when another method succeeded.
+    with transaction.atomic():
+        current = Certificate.objects.select_for_update().get(pk=certificate.pk)
+        current.revocation_checked_at = datetime.now(timezone.utc)
+        method, best, _, evidence = max(observations, key=lambda entry: priority[entry[1]])
+        if current.revocation_status != "revoked" or best == "revoked":
+            current.revocation_status = best
+            if best in {"good", "revoked"}:
+                current.revocation_evidence = {"method": method, "result": best, **evidence}
+                current.revocation_verified_at = current.revocation_checked_at
+            if best == "revoked":
+                current.lifecycle = "revoked"
+        current.save(update_fields=("lifecycle", "revocation_status", "revocation_evidence",
+                                    "revocation_checked_at", "revocation_verified_at"))
+        transient = HealthFinding.objects.filter(
+            object_type=ContentType.objects.get_for_model(current), object_id=current.pk, category="revocation",
+        ).exclude(code="CERT_REVOCATION_REVOKED").exclude(status="resolved")
+        if current.revocation_status == "revoked":
+            supersede(transient)
+        elif best == "good":
+            transient.update(status="resolved", resolved_at=current.revocation_checked_at)
+        for method, result, reason, evidence in observations:
+            RevocationCheckRecord.objects.create(
+                certificate_id=current.pk, certificate_name=current.name, method=method,
+                result=result, reason=reason, evidence=evidence, actor=actor,
+            )
+            code = "CERT_REVOCATION_" + result.upper()
+            if current.revocation_status not in {"good", "revoked"}:
+                supersede(transient.filter(evidence__method=method).exclude(code=code))
+            elif result != "revoked":
+                continue
+            _finding(code, "revocation", "critical" if result == "revoked" else "warning",
+                     current, "Certificate revocation: " + result, evidence={"method": method, "reason": reason})
+    for _, result, _, _ in observations:
+        emit("revocation_checked", current, outcome=result)
     return results

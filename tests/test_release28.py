@@ -2,7 +2,8 @@
 from datetime import timedelta
 from io import BytesIO
 import json
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from cryptography.hazmat.primitives import serialization
@@ -15,7 +16,9 @@ from django.urls import reverse
 from django.utils import timezone
 from users.models import ObjectPermission, Token
 
-from netbox_certificates.jobs import CertificateRevocationJob
+from netbox_certificates.jobs import (
+    CertificateAlertJob, CertificateHealthAndAlertJob, CertificateRevocationJob, RevocationContinuationJob,
+)
 from netbox_certificates.models import Certificate, Bundle, PrivateKey, Service, CSR
 from netbox_certificates.operational_models import AlertChannel, AlertRule, AlertSettings, HealthFinding
 from netbox_certificates.services.alerts import dispatch_alerts
@@ -88,6 +91,35 @@ class TransferTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content[:250])
         self.assertEqual(PrivateKey.objects.count(), 1)
         self.assertNotIn(b"PRIVATE KEY", response.content)
+
+    def test_key_and_csr_create_one_bundle_without_change_permission(self):
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes
+        key = serialization.load_pem_private_key(self.key, password=None)
+        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "example.org")])
+        csr = x509.CertificateSigningRequestBuilder().subject_name(name).sign(key, hashes.SHA256())
+        data = self.key + csr.public_bytes(serialization.Encoding.PEM)
+        self.base()
+        for model in (PrivateKey, CSR, Bundle):
+            self.grant(model, "view", "add")
+        token = self.token()
+
+        def upload(**kwargs):
+            return self.api.post(reverse(API+"import-objects"),
+                                 {"files": SimpleUploadedFile("combined.pem", data), **kwargs}, **token)
+
+        response = upload(preview="1")
+        self.assertEqual(response.status_code, 200, response.content[:250])
+        self.assertEqual(response.json()["counts"]["bundles reconciled"], 1)
+        self.assertFalse(Bundle.objects.exists())
+        self.assertEqual(upload().status_code, 201)
+        bundle = Bundle.objects.get()
+        self.assertEqual(bundle.private_key, PrivateKey.objects.get())
+        self.assertEqual(bundle.csr, CSR.objects.get())
+        self.assertEqual(upload().status_code, 403)
+        self.grant(Bundle, "change")
+        self.assertEqual(upload().status_code, 201)
+        self.assertEqual(Bundle.objects.count(), 1)
 
     def test_direct_key_creation(self):
         self.base()
@@ -294,6 +326,109 @@ class MonitoringTests(TestCase):
         self.assertEqual(send.call_args.args[1]["finding"]["code"], "CERT_EXPIRED")
         self.assertEqual(dispatch_alerts()["delivered"], 0)
 
+    @patch("netbox_certificates.services.mattermost.send")
+    def test_expiration_between_scans(self, send):
+        item = cert(days=12 / 1440, alert_trigger=5, trigger_unit="minute")
+        refresh_health_findings()
+        self.assertEqual(dispatch_alerts()["delivered"], 0)
+        with patch("django.utils.timezone.now", return_value=item.valid_to + timedelta(minutes=4)):
+            self.assertEqual(dispatch_alerts()["delivered"], 1)
+            self.assertEqual(send.call_args.args[1]["finding"]["code"], "CERT_EXPIRED")
+            refresh_health_findings()
+            self.assertEqual(dispatch_alerts()["delivered"], 0)
+        self.assertEqual(HealthFinding.objects.get(code="CERT_EXPIRING").details["resolution"], "superseded")
+
+    @patch("netbox_certificates.jobs.dispatch_alerts", return_value={"delivered": 1})
+    @patch("netbox_certificates.jobs.refresh_health_findings", side_effect=RuntimeError("scan failed"))
+    def test_alert_job_independent_of_failed_scan(self, scan, dispatch):
+        runner = SimpleNamespace(job=SimpleNamespace(), logger=Mock())
+        with self.assertRaises(RuntimeError):
+            CertificateHealthAndAlertJob.run(runner)
+        self.assertEqual(CertificateAlertJob.run(runner)["alerts"]["delivered"], 1)
+        CertificateAlertJob.run(runner)
+        dispatch.assert_called_once()
+        self.settings.refresh_from_db()
+        self.assertIsNone(self.settings.last_health_scan)
+        self.assertIsNotNone(self.settings.last_alert_evaluation)
+
+    @patch("netbox_certificates.services.mattermost.send")
+    def test_recheck_before_each_channel(self, send):
+        item = cert()
+        self.rule.channels.add(AlertChannel.objects.create(name="another", channel_type="mattermost"))
+        refresh_health_findings()
+        send.side_effect = lambda *args: Certificate.objects.filter(pk=item.pk).update(lifecycle="retired")
+        self.assertEqual(dispatch_alerts()["delivered"], 1)
+        send.assert_called_once()
+
+    def test_deleted_target_retains_history(self):
+        item = cert()
+        refresh_health_findings()
+        item.delete()
+        previous = HealthFinding.objects.get()
+        self.assertEqual(previous.status, "resolved")
+        HealthFinding.objects.filter(pk=previous.pk).update(status="active", details={"kept": True})
+        self.assertEqual(refresh_health_findings()["active"], 0)
+        previous.refresh_from_db()
+        self.assertTrue(previous.details["kept"])
+        self.assertEqual(previous.details["resolution"], "superseded")
+
+    def test_superseded_only_monitored_when_assigned(self):
+        item = cert(lifecycle="superseded")
+        refresh_health_findings()
+        self.assertFalse(HealthFinding.objects.exists())
+        service = Service.objects.create(name="live")
+        service.certificates.add(item)
+        refresh_health_findings()
+        self.assertTrue(HealthFinding.objects.filter(code="CERT_EXPIRING", status="active").exists())
+
+    @patch("netbox_certificates.services.endpoint_check.certificate_fingerprint")
+    def test_each_target_uses_own_sni_unless_overridden(self, probe):
+        from netbox_certificates.operational_forms import ServiceForm
+        form = ServiceForm(data={
+            "name": "test", "primary_url": "https://one.example.org",
+            "additional_urls": "https://two.example.org:8443", "enabled": "on",
+            "check_additional_urls": "on", "certificate_check_enabled": "on", "protocol": "https",
+            "service_type": "website", "status": "active", "deployment": "Generic TLS Endpoint",
+            "environment": "production", "criticality": "medium",
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        service = form.instance
+        self.assertFalse(service.sni_name)
+        item = cert(days=90)
+        service.save()
+        service.certificates.add(item)
+        probe.return_value = item.fingerprint_sha256
+        for sni in ("", "one.example.org", "shared.example.org"):
+            service.sni_name = sni
+            service.save()
+            probe.reset_mock()
+            refresh_health_findings()
+            self.assertEqual([(x.args[0].sni_name, x.args[0].port) for x in probe.call_args_list],
+                             [(sni or "one.example.org", 443),
+                              ("shared.example.org" if sni == "shared.example.org" else "two.example.org", 8443)])
+
+    @patch("netbox_certificates.services.mattermost.send")
+    @patch("netbox_certificates.services.endpoint_check.certificate_fingerprint")
+    def test_removed_endpoint_no_delivery_or_recovery(self, probe, send):
+        item = cert(days=90)
+        service = Service.objects.create(name="live", primary_url="https://one.example.org",
+            additional_urls=["https://two.example.org"], check_additional_urls=True, certificate_check_enabled=True)
+        service.certificates.add(item)
+        self.rule.finding_codes = ["SERVICE_CERTIFICATE_MISMATCH"]
+        self.rule.save()
+        probe.return_value = "f"*64
+        refresh_health_findings()
+        self.assertEqual(dispatch_alerts()["delivered"], 2)
+        service.primary_url = "https://new.example.org"
+        service.additional_urls = []
+        service.save()
+        self.assertEqual(dispatch_alerts(bypass_cooldown=True)["delivered"], 0)
+        probe.return_value = item.fingerprint_sha256
+        refresh_health_findings()
+        self.assertEqual(HealthFinding.objects.filter(code="SERVICE_CERTIFICATE_MISMATCH",
+                                                      status="resolved").count(), 2)
+        self.assertEqual(dispatch_alerts()["delivered"], 0)
+
     def test_occurrences_and_retirement(self):
         item = cert()
         refresh_health_findings()
@@ -377,6 +512,63 @@ class MonitoringTests(TestCase):
             item.refresh_from_db()
             self.assertEqual(item.revocation_status, result)
             self.assertEqual(item.revocation_evidence["result"], result)
+
+    @patch("netbox_certificates.services.revocation.check")
+    @patch.object(RevocationContinuationJob, "enqueue")
+    def test_slow_job_continues_after_null_and_tied_timestamps(self, enqueue, check_one):
+        old = timezone.now() - timedelta(days=2)
+        items = [cert(i, revocation_checked_at=None if i <= 2 else old) for i in range(1, 6)]
+        runner = SimpleNamespace(logger=Mock())
+        with patch("netbox_certificates.jobs.monotonic", side_effect=[0, 200]):
+            self.assertTrue(CertificateRevocationJob.run(runner)["continued"])
+        for _ in range(3):
+            kwargs = enqueue.call_args.kwargs
+            with patch("netbox_certificates.jobs.monotonic", side_effect=[0, 200]):
+                self.assertTrue(RevocationContinuationJob.run(runner, **kwargs)["continued"])
+        self.assertFalse(RevocationContinuationJob.run(runner, **enqueue.call_args.kwargs)["continued"])
+        self.assertEqual([call.args[0] for call in check_one.call_args_list], items)
+
+    @patch("netbox_certificates.services.revocation.x509.load_pem_x509_certificate")
+    @patch("netbox_certificates.services.revocation.fetch_verified")
+    @patch("netbox_certificates.services.mattermost.send")
+    def test_revocation_supersedes_errors_and_fallback(self, send, fetch, load):
+        from netbox_certificates.activity import RevocationCheckRecord
+        self.settings.revocation_strategy = "prefer_crl"
+        self.settings.monitoring_defaults.update(notify_crl=True, notify_ocsp=True)
+        self.settings.save()
+        self.rule.finding_codes = ["CERT_REVOCATION_ERROR", "CERT_REVOCATION_REVOKED", "CERT_REVOCATION_UNKNOWN"]
+        self.rule.save()
+        item = cert(parent_certificate=cert(2, is_ca=True), parsed_metadata={
+            "crl_urls": ["https://ca.example.org/list"], "ocsp_urls": ["https://ca.example.org/check"]})
+        fetch.side_effect = [("unknown", {}), TimeoutError(), ("good", {}), TimeoutError(), ("revoked", {})]
+        check(item)
+        self.assertEqual(HealthFinding.objects.filter(status="active").count(), 2)
+        check(item)
+        self.assertFalse(HealthFinding.objects.filter(status="active").exists())
+        check(item, methods=["crl"])
+        self.assertEqual(dispatch_alerts()["delivered"], 1)
+        check(item)
+        self.assertEqual(dispatch_alerts()["delivered"], 1)
+        self.assertEqual(send.call_args.args[1]["finding"]["code"], "CERT_REVOCATION_REVOKED")
+        self.assertEqual(HealthFinding.objects.get(status="active").code, "CERT_REVOCATION_REVOKED")
+        self.assertEqual(RevocationCheckRecord.objects.filter(certificate_id=item.pk).count(), 5)
+
+    @patch("netbox_certificates.services.mattermost.send")
+    def test_pre_upgrade_revocation_error(self, send):
+        from netbox_certificates.services.health import _finding
+        item = cert(days=90, revocation_status="revoked")
+        self.settings.monitoring_defaults.update(notify_crl=True)
+        self.settings.save()
+        self.rule.finding_codes = ["CERT_REVOCATION_ERROR"]
+        self.rule.save()
+        error = _finding("CERT_REVOCATION_ERROR", "revocation", "warning", item,
+                         "Previous timeout", evidence={"method": "crl"})
+        self.assertEqual(dispatch_alerts()["delivered"], 0)
+        refresh_health_findings()
+        error.refresh_from_db()
+        self.assertEqual(error.status, "resolved")
+        self.assertEqual(error.details["resolution"], "superseded")
+        send.assert_not_called()
 
     def test_new_request_does_not_rewrite_old_bundle(self):
         item = cert()

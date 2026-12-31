@@ -41,6 +41,8 @@ Use [certificate requirements](POLICIES.md) to configure local checks and [alert
 
 ## Monitoring coverage
 
-Overview shows recent delivery failures and the last evaluation and successful delivery for authorized readers. With revocation monitoring enabled, certificate readers see counts of eligible never-checked and overdue certificates within their scope. The hourly job processes every due certificate, starting with never-checked records. Database fetches are batched without a per-run certificate count limit. A long queue can still exceed a worker timeout.
+Overview shows recent delivery failures and the last evaluation and successful delivery for authorized readers. With revocation monitoring enabled, certificate readers see counts of eligible never-checked and overdue certificates within their scope. The hourly job processes every due certificate, starting with never-checked records. Database fetches are batched without a per-run certificate count limit. When the worker approaches its time budget, it queues the remaining checks from the last processed position. Each continuation rechecks eligibility. Review worker capacity if overdue counts keep growing.
+
+A verified revocation takes priority and stays recorded. A verified good result clears inconclusive findings unless the certificate was already verified revoked. Each method’s result stays in check history. When a URL is removed or an object is deleted, its findings close without sending a recovery message.
 
 When checking both methods, a verified revoked result takes precedence, followed by good, unknown, stale and error. Consult the per-method logs for incomplete checks. Last verified evidence may predate an unsuccessful attempt. A repeated detection updates the last observation. The occurrence counter increases when a resolved problem returns.

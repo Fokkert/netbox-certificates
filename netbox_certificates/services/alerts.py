@@ -21,13 +21,20 @@ from .delivery_errors import DeliveryConfigurationError, smtp_context
 
 
 def _matches(rule, finding):
-    from .health import check_name
+    from .health import check_name, expiration_monitored, live_target_exists
     from .monitoring_settings import enabled
     obj = finding.affected_object
     check = finding.evidence.get("method", "crl") if finding.category == "revocation" else check_name(finding.code, finding.category, obj)
     if obj is None or not enabled(obj, check) or not enabled(obj, check, notifications=True):
         return False
-    if finding.code in LIVE_CODES and not getattr(obj, "certificate_check_enabled", False):
+    if finding.category == "revocation" and finding.code != "CERT_REVOCATION_REVOKED":
+        if obj.revocation_status == "revoked":
+            return False
+        if obj.revocation_status == "good" and finding.status != FindingStatusChoices.RESOLVED:
+            return False
+    if finding.code in LIVE_CODES and (
+        not getattr(obj, "certificate_check_enabled", False) or not live_target_exists(obj, finding.evidence.get("url"))
+    ):
         return False
     if finding.code not in rule.finding_codes:
         return False
@@ -44,9 +51,18 @@ def _matches(rule, finding):
     elif rule.statuses and finding.status not in rule.statuses:
         return False
 
-    if finding.code in {"CERT_EXPIRING", "CERT_EXPIRED"} and finding.status != FindingStatusChoices.RESOLVED:
-        if not certificate_alert_due(obj):
+    if finding.code in {"CERT_EXPIRING", "CERT_EXPIRED", "CERT_NOT_YET_VALID"}:
+        if not expiration_monitored(obj):
             return False
+        if finding.status != FindingStatusChoices.RESOLVED:
+            now = timezone.now()
+            if finding.code == "CERT_NOT_YET_VALID":
+                return bool(obj.valid_from and now < obj.valid_from)
+            if not obj.valid_to or (obj.valid_from and now < obj.valid_from):
+                return False
+            if (now >= obj.valid_to) != (finding.code == "CERT_EXPIRED"):
+                return False
+            return certificate_alert_due(obj, now=now)
 
     return True
 
@@ -243,6 +259,9 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
     settings = current_settings()
     if not settings.notifications_enabled:
         return {"delivered": 0, "failed": 0, "skipped": 0}
+    if user is None and settings.monitoring_enabled and settings.health_scan_enabled:
+        from .health import promote_expired_warnings
+        promote_expired_warnings(timezone.now())
     findings = monitored_findings(HealthFinding.objects.all(), settings).filter(
         status__in=(
             FindingStatusChoices.ACTIVE,
@@ -304,6 +323,14 @@ def dispatch_alerts(rule_ids=None, bypass_cooldown=False, *, user=None):
                         if (recovery or not bypass_cooldown) and _recent_event(rule, channel, finding):
                             skipped += 1
                             continue
+                        # Another worker may have completed a scan while this
+                        # batch was being delivered. Recheck only actual sends.
+                        current = findings.filter(pk=finding.pk, status=finding.status,
+                                                  first_detected=finding.first_detected).first()
+                        if current is None or not _matches(rule, current):
+                            skipped += 1
+                            continue
+                        finding = current
                         event = AlertEvent(rule=rule, channel=channel, finding=finding,
                                            status=AlertEventStatusChoices.FAILED)
                         attempts, error = deliver_with_retries(_deliver, channel, rule, finding)

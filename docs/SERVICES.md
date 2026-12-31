@@ -21,8 +21,12 @@ Run a scan from **Administration → Logs → Health findings**, then open **Ser
 | Mismatch | The endpoint presented a different certificate. Check SNI, load balancer nodes and recent rotations. |
 | Connection failed | The comparison could not be completed. Verify the hostname, port, protocol and network path from NetBox. |
 
-A fingerprint match does not validate trust, hostname coverage or expiration. Inspect those separately. Use [service backups](BACKUPS.md) to move assignments between installations after importing the referenced material.
+A fingerprint match does not validate trust, hostname coverage or expiration. Inspect those separately. [Service transfers](BACKUPS.md) copy service properties. Recreate assignments on the destination. Updating an existing service preserves its local assignments.
 
-## Ports and incomplete observations
+## SNI, ports and incomplete observations
+
+Leave SNI blank to send each URL’s own hostname during the TLS handshake. Earlier forms saved the primary hostname as SNI automatically. That value also selects per-URL hostnames. Enter a different SNI name only when all targets should present a certificate for that shared name.
+
+Removing a URL or disabling additional URL checks makes the old target ineligible for alerts. Its findings close at the next scan without a recovery notification. The original evidence stays in history.
 
 An explicit port in the primary URL takes precedence, followed by the configured service port and the protocol default. Additional URLs use their own explicit port or scheme default. Missing expected material is logged as unconfigured. The scanner leaves an existing mismatch open until a successful comparison confirms a match. A connection failure leaves the last observed mismatch timestamp unchanged.

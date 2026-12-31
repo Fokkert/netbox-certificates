@@ -2,7 +2,15 @@
 
 Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Keep the same application name and key on every node.
 
-## From 2.7.x to 2.8.0
+## From 2.8.0 to 2.8.1
+
+No new database migration or permission changes are required. Follow the [systemd procedure](#update-a-systemd-installation) below. Restart the web and RQ services so the worker registers **Certificate Alert Delivery**. The existing **Certificate Health and Alert Processing** job now handles status updates and health scans.
+
+- Run a health scan after upgrading to close old findings for removed objects and service URLs. Review [service SNI settings](docs/SERVICES.md) for services with additional URLs. A saved SNI equal to the primary hostname now selects each URL's own hostname.
+- Check the next scheduled alert evaluation and [revocation history](docs/LOGS.md). A long revocation run can create a continuation job. No extra cron task is required.
+- Review the [permissions guide](docs/PERMISSIONS.md) for examples of scoped key access, imports and bundle exports.
+
+## From 2.7.x to 2.8.x
 
 Keep the existing encryption key. No data migration is needed from 2.7.1. Before upgrading, review these changes with operators and API clients.
 
@@ -26,11 +34,11 @@ Keep the existing encryption key. No data migration is needed from 2.7.1. Before
 
 ## Update a systemd installation
 
-Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.8.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
+Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.8.1`. Schedule a maintenance window and stop both services before updating the virtual environment.
 
 ```bash
 sudo systemctl stop netbox netbox-rq
-sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.8.0
+sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.8.1
 ```
 
 Run the following commands in order. Stop on any error and correct it before starting the services.

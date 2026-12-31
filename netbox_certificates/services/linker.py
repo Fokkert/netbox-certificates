@@ -187,17 +187,21 @@ def find_matching_bundle(fingerprint, members=None):
     return Bundle.objects.filter(identity_fingerprint=identity).first()
 
 
-@transaction.atomic
-def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC, *, imported_together=False):
-    fingerprint = getattr(obj, "public_key_fingerprint", None)
-    if not fingerprint:
-        return None
+def lock_bundle_identity(fingerprint):
     # A per-SPKI transaction lock serializes absent-row creation as well as updates.
     import hashlib
     from django.db import connection
     lock_id = int.from_bytes(hashlib.sha256(fingerprint.encode()).digest()[:8], "big", signed=True)
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [lock_id])
+
+
+@transaction.atomic
+def ensure_automatic_bundle(obj, origin=LinkOriginChoices.AUTOMATIC, *, imported_together=False):
+    fingerprint = getattr(obj, "public_key_fingerprint", None)
+    if not fingerprint:
+        return None
+    lock_bundle_identity(fingerprint)
     certificate, private_key, csr = _bundle_members_for_fingerprint(fingerprint)
     if isinstance(obj, Certificate):
         certificate = obj

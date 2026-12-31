@@ -274,11 +274,53 @@ def _verify_parent_signature(cert):
         return False
 
 
-def _certificate_findings(cert, now, warning_days=30, *, extended=False):
-    if enabled(cert, "expiration") and (
-        cert.lifecycle != "retired" or cert.services.exists() or
+def expiration_monitored(cert):
+    return enabled(cert, "expiration") and (
+        cert.lifecycle not in {"retired", "superseded"} or cert.services.exists() or
         Bundle.objects.filter(certificate=cert, services__isnull=False).exists()
-    ):
+    )
+
+
+def supersede(findings):
+    """Keep evidence and history without treating a replaced finding as a recovery."""
+    from django.db.models import Func, JSONField, Value
+    from django.db.models.functions import JSONObject
+    return findings.exclude(status="resolved").update(
+        status="resolved", resolved_at=timezone.now(),
+        details=Func(F("details"), JSONObject(resolution=Value("superseded")),
+                     function="", arg_joiner=" || ", output_field=JSONField()),
+    )
+
+
+def retire_orphan_findings():
+    active = HealthFinding.objects.exclude(status="resolved")
+    for field, id_field in (("object_type", "object_id"), ("related_type", "related_object_id")):
+        types = active.order_by().values_list(field, flat=True).distinct()
+        for ct in ContentType.objects.filter(pk__in=types):
+            model = ct.model_class()
+            if model is not None:
+                supersede(active.filter(**{field: ct}).exclude(**{id_field + "__in": model.objects.values("pk")}))
+
+
+def promote_expired_warnings(now):
+    """Advance pending warnings between scans without running a full health scan."""
+    from django.db import transaction
+    warnings = HealthFinding.objects.filter(
+        object_type=ContentType.objects.get_for_model(Certificate),
+        code__in=("CERT_EXPIRING", "CERT_NOT_YET_VALID"),
+        object_id__in=Certificate.objects.filter(valid_to__lte=now).values("pk"),
+    ).exclude(status="resolved")
+    for warning in warnings.prefetch_related("affected_object").iterator(chunk_size=200):
+        cert = warning.affected_object
+        if cert and cert.valid_to and cert.valid_to <= now and expiration_monitored(cert):
+            with transaction.atomic():
+                if supersede(warnings.filter(pk=warning.pk, last_detected=warning.last_detected)):
+                    _finding("CERT_EXPIRED", "validity", FindingSeverityChoices.CRITICAL, cert,
+                             "Certificate has expired.")
+
+
+def _certificate_findings(cert, now, warning_days=30, *, extended=False):
+    if expiration_monitored(cert):
         not_before, not_after = _validity(cert)
         if not_before and now < not_before:
             _finding("CERT_NOT_YET_VALID", "validity", FindingSeverityChoices.HIGH, cert, "Certificate is not yet valid.")
@@ -788,20 +830,16 @@ def _service_findings(service, *, extended=False):
                 evidence={"public_key_fingerprint": fp},
             )
 
-def _live_service_findings(service, settings, verified):
-    if not settings.service_checks_enabled or not service.enabled or not service.certificate_check_enabled or not enabled(service, "service"):
-        return
-    from .endpoint_check import certificate_fingerprint, normalize_fingerprint, endpoint_port
+
+def live_targets(service):
+    from .endpoint_check import endpoint_port
     from types import SimpleNamespace
     from urllib.parse import urlsplit
-    certificates = list(service.certificates.all())
-    certificates += [b.certificate for b in service.bundles.all() if b.certificate_id]
-    expected = {normalize_fingerprint(c.fingerprint_sha256) for c in certificates if c.fingerprint_sha256}
-    if not expected:
-        record_check(service_id=service.pk, service_name=service.name,
-                     url=service.primary_url or f"{service.hostname}:{service.port}",
-                     result="unconfigured", duration_ms=0, fingerprint="")
-        return
+    primary = urlsplit(service.primary_url or "").hostname or service.hostname
+    # Older forms copied the primary hostname into SNI automatically.
+    override = service.sni_name
+    if override and override.lower() == (primary or "").lower():
+        override = ""
     urls = [service.primary_url or ""]
     if service.check_additional_urls:
         urls.extend(service.additional_urls or [])
@@ -811,10 +849,29 @@ def _live_service_findings(service, settings, verified):
             continue
         endpoint = SimpleNamespace(primary_url=url, hostname=service.hostname,
             port=endpoint_port(parsed, service.port if url == (service.primary_url or "") else None),
-            protocol=parsed.scheme or service.protocol, sni_name=service.sni_name)
+            protocol=parsed.scheme or service.protocol, sni_name=override or parsed.hostname or service.hostname)
+        yield url or f"{service.hostname}:{service.port}", endpoint
+
+
+def live_target_exists(service, scope):
+    return any(url == scope for url, _ in live_targets(service))
+
+
+def _live_service_findings(service, settings, verified):
+    if not settings.service_checks_enabled or not service.enabled or not service.certificate_check_enabled or not enabled(service, "service"):
+        return
+    from .endpoint_check import certificate_fingerprint, normalize_fingerprint
+    certificates = list(service.certificates.all())
+    certificates += [b.certificate for b in service.bundles.all() if b.certificate_id]
+    expected = {normalize_fingerprint(c.fingerprint_sha256) for c in certificates if c.fingerprint_sha256}
+    if not expected:
+        record_check(service_id=service.pk, service_name=service.name,
+                     url=service.primary_url or f"{service.hostname}:{service.port}",
+                     result="unconfigured", duration_ms=0, fingerprint="")
+        return
+    for scope, endpoint in live_targets(service):
         started = time.monotonic()
         actual, result = "", "failed"
-        scope = url or f"{service.hostname}:{service.port}"
         try:
             actual = certificate_fingerprint(endpoint)
             result = "match" if actual in expected else "mismatch"
@@ -844,6 +901,13 @@ def refresh_health_findings():
             "skipped": "monitoring_disabled",
         }
     started = timezone.now()
+    retire_orphan_findings()
+    # Close contradictory findings left by earlier versions before the next
+    # scheduled CRL or OCSP check. A verified revocation is never cleared.
+    supersede(HealthFinding.objects.filter(
+        category="revocation", object_type=ContentType.objects.get_for_model(Certificate),
+        object_id__in=Certificate.objects.filter(revocation_status__in=("good", "revoked")).values("pk"),
+    ).exclude(code="CERT_REVOCATION_REVOKED"))
     from .linker import resolve_certificate_parent
 
     extended = settings.extended_checks
@@ -920,6 +984,9 @@ def refresh_health_findings():
     for finding in stale.exclude(category="revocation").select_related("object_type").prefetch_related("affected_object").iterator(chunk_size=200):
         obj = finding.affected_object
         check = check_name(finding.code, finding.category, obj)
+        if obj is not None and finding.code in LIVE_CODES and not live_target_exists(obj, finding.evidence.get("url")):
+            supersede(stale.filter(pk=finding.pk))
+            continue
         if obj is None or not enabled(obj, check):
             continue
         if finding.code in LIVE_CODES and (not settings.service_checks_enabled or not getattr(obj,"certificate_check_enabled",False)):
@@ -931,7 +998,7 @@ def refresh_health_findings():
             if result == "mismatch":
                 finding.details["resolution"] = "superseded"
         if finding.code in {"CERT_EXPIRING", "CERT_EXPIRED", "CERT_NOT_YET_VALID"} and (
-            obj.lifecycle == "retired" or (obj.valid_to and obj.valid_to <= timezone.now())
+            not expiration_monitored(obj) or (obj.valid_to and obj.valid_to <= timezone.now())
         ):
             finding.details["resolution"] = "superseded"
         finding.status = FindingStatusChoices.RESOLVED

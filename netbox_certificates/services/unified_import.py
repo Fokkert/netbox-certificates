@@ -16,7 +16,7 @@ from .bundles import extract_archive, is_archive, BundleImportError
 from .duplicates import artifact_identity, find_duplicate
 from .encryption import PrivateKeyEncryptionError
 from .importing import ArtifactImportError, _create, _check_created_permission
-from .linker import find_matching_bundle, link_matching_artifacts, resolve_certificate_parent, ensure_automatic_bundle
+from .linker import lock_bundle_identity, find_matching_bundle, link_matching_artifacts, resolve_certificate_parent, ensure_automatic_bundle
 from .parser import ArtifactParseError, parse_blob
 
 
@@ -148,13 +148,14 @@ def import_objects(*, uploads, allowed_kinds, user=None, password=None,
                 parents = Certificate.objects.filter(parent_certificate__isnull=True).iterator(chunk_size=200)
             for certificate in parents:
                 resolve_certificate_parent(certificate)
-            expanded = {}
+            # One anchor per certificate, or per CSR if no certificate exists.
+            # A key uploaded with its request must not reconcile the same bundle twice.
+            grouped = {}
             for (fingerprint, _, _), obj in anchors.items():
-                certificates = list(Certificate.objects.filter(public_key_fingerprint=fingerprint).order_by("pk"))
-                for anchor in certificates or [obj]:
-                    expanded[(fingerprint, anchor._meta.model_name, anchor.pk)] = anchor
+                grouped.setdefault(fingerprint, []).append(obj)
             new_requests = {item.public_key_fingerprint for item in created if isinstance(item, CSR)}
-            for (fingerprint, _, _), obj in (expanded.items() if not ca_only else []):
+            for fingerprint, items in (sorted(grouped.items()) if not ca_only else []):
+                lock_bundle_identity(fingerprint)
                 for model in models.values():
                     if user is not None and any(not object_allowed(user, peer) for peer in model.objects.filter(public_key_fingerprint=fingerprint)):
                         raise PermissionDenied("Matching relationships include material that is not visible to your account.")
@@ -162,19 +163,22 @@ def import_objects(*, uploads, allowed_kinds, user=None, password=None,
                 if user is not None and any(not object_allowed(user, peer, "change") for peer in related_bundles):
                     raise PermissionDenied("Change permission is required for related Bundles.")
                 previous_ids = set(related_bundles.values_list("pk", flat=True))
-                previous = find_matching_bundle(fingerprint, [obj])
-                if previous and user is not None and not object_allowed(user, previous, "change"):
-                    raise PermissionDenied("Change permission is required to reconcile an existing Bundle.")
-                bundle = ensure_automatic_bundle(obj, imported_together=obj in new_certs and fingerprint in new_requests)
-                if bundle is None:
-                    continue
-                if bundle.certificate is not None:
-                    chain = ordered_chain(bundle.certificate)
-                    if chain:
-                        bundle.chain_certificates.add(*chain)
-                if bundle.pk not in previous_ids:
-                    _check_created_permission(user, bundle)
-                bundles.append(bundle)
+                certificates = list(Certificate.objects.filter(public_key_fingerprint=fingerprint).order_by("pk"))
+                requests = [item for item in items if isinstance(item, CSR)]
+                for obj in certificates or requests or items[:1]:
+                    previous = find_matching_bundle(fingerprint, [obj])
+                    if previous and user is not None and not object_allowed(user, previous, "change"):
+                        raise PermissionDenied("Change permission is required to reconcile an existing Bundle.")
+                    bundle = ensure_automatic_bundle(obj, imported_together=obj in new_certs and fingerprint in new_requests)
+                    if bundle is None:
+                        continue
+                    if bundle.certificate is not None:
+                        chain = ordered_chain(bundle.certificate)
+                        if chain:
+                            bundle.chain_certificates.add(*chain)
+                    if bundle.pk not in previous_ids:
+                        _check_created_permission(user, bundle)
+                    bundles.append(bundle)
             if new_certs:
                 sync_all_certificate_authorities(certificates=new_certs)
             if preview:

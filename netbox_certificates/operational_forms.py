@@ -141,7 +141,10 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
                     self.fields[name].choices = [*self.fields[name].choices, (value, value)]
         else:
             self.initial["port"] = None
-        self.fields["primary_url"].help_text = "Enter the service URL; hostname and SNI are filled from it when left blank."
+        self.fields["primary_url"].help_text = "The URL supplies the hostname when left blank."
+        self.fields["sni_name"].help_text = (
+            "Leave blank to use each URL's hostname. A different SNI name overrides all targets."
+        )
 
     def clean(self):
         # NetBox's CheckLastUpdatedMixin validates in place and returns None.
@@ -152,10 +155,11 @@ class ServiceForm(AcronymFormMixin, PrimaryModelForm):
                 self.add_error("custom_deployment", "Enter a deployment name.")
             cleaned["deployment"] = cleaned.get("custom_deployment") or "Generic TLS Endpoint"
         parsed = urlsplit(cleaned.get("primary_url") or "")
-        if not cleaned.get("hostname"):
+        old_host = urlsplit(self.instance.primary_url or "").hostname
+        if not cleaned.get("hostname") or (old_host and cleaned.get("hostname") == old_host and parsed.hostname):
             cleaned["hostname"] = parsed.hostname or ""
-        if not cleaned.get("sni_name"):
-            cleaned["sni_name"] = cleaned.get("hostname") or ""
+        if old_host and cleaned.get("sni_name") == old_host and old_host != parsed.hostname:
+            cleaned["sni_name"] = ""
         if not cleaned.get("port"):
             from .services.endpoint_check import DEFAULT_PORTS, endpoint_port
             try:

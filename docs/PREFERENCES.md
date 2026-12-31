@@ -7,7 +7,7 @@ Superusers configure global settings under **SSL Certificates → Administration
 | Overview, imports & CSRs | List sizes, display options, chain import and default RSA size |
 | Monitoring & expiration | Core scans, optional extended checks, live comparisons and warning window |
 | Revocation checks | Enablement, certificate scope, CRL and OCSP strategy, and check interval |
-| Notifications & schedules | Delivery, default alert rule, channels, rules, scheduled scans and history retention |
+| Notifications & schedules | Global delivery, scheduled scans, evaluation intervals and history retention |
 
 The landing page summarizes the saved defaults and scheduled intervals. The background job panel shows configuration. Check the worker and [recent logs](LOGS.md) to confirm that jobs ran.
 
@@ -69,7 +69,7 @@ For example, to keep tracking a staging certificate without sending expiry remin
 
 ## Scheduling
 
-Keep `netbox-rq` running. The worker checks which operations are due every five minutes. By default health scans and alert evaluation each run every 15 minutes. A manual scan does not reset the schedule. A failed scan does not advance its successful-run timestamp.
+Keep `netbox-rq` running. The worker checks which operations are due every five minutes. By default health scans and alert evaluation each run every 15 minutes. A manual scan does not reset the schedule. Health scans and alert delivery run as separate jobs. A failed scan leaves its successful-run timestamp unchanged. The delivery job can still process existing findings. With a single worker, queued jobs wait for the current task to finish.
 
 ## Preferences API
 

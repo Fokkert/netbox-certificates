@@ -69,7 +69,7 @@ The error column identifies the failed operation and any available operating sys
 - On the affected object, check the effective values on **Monitoring** and **Notifications**. A disabled master switch overrides local preferences.
 - Confirm the rule and channel are enabled. A zero repeat interval sends once per occurrence. Cooldown limits repeated notifications. Recovery requires the rule’s recovery option.
 
-Each eligible evaluation retries failed deliveries. Only successful sends consume the repeat interval. Per-attempt transient retries respect the configured retry count and backoff. A destination can accept a message before a timeout, so duplicates remain possible. Expiration escalates the warning without a recovery notification. Unassigned retired certificates no longer produce new expiry reminders.
+Each eligible evaluation retries failed deliveries. Only successful sends consume the repeat interval. Per-attempt transient retries respect the configured retry count and backoff. A destination can accept a message before a timeout, so duplicates remain possible. Expiration escalates the warning without a recovery notification. Unassigned retired and superseded certificates are excluded from expiry reminders. A service assignment, direct or through a bundle, keeps them monitored. When scheduled scans are enabled, the alert job can advance an open expiry warning to expired between scans. Select both conditions to receive both types of notification.
 
 ## Integrations
 

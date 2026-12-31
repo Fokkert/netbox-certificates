@@ -6,11 +6,11 @@ For a new systemd installation, these commands assume NetBox lives in `/opt/netb
 
 ### 1. Install the plugin
 
-Add `netbox-certificates==2.8.0` to `/opt/netbox/local_requirements.txt` so the package survives NetBox upgrades. Then run
+Add `netbox-certificates==2.8.1` to `/opt/netbox/local_requirements.txt` so the package survives NetBox upgrades. Then run
 
 ```bash
 cd /opt/netbox
-sudo venv/bin/python -m pip install netbox-certificates==2.8.0
+sudo venv/bin/python -m pip install netbox-certificates==2.8.1
 ```
 
 ### 2. Create the encryption key once
