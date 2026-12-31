@@ -3,9 +3,11 @@
 {% block title %}Email & webhook delivery{% endblock %}
 {% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
 {% block content %}{{ form.media }}
-<div class="nbcert-settings"><a class="nbcert-setting-card mb-4" href="{% url 'plugins:netbox_certificates:settings_category' category='notifications' %}"><strong>Notifications settings</strong><small>Return to the global delivery switch and additional rules and channels.</small></a><p class="lead">Configure the default alert rule and its email or webhook destinations. Save your changes, or use a test button to check delivery.</p>
+<div class="nbcert-settings">
+<a class="d-inline-block mb-3" href="{% url 'plugins:netbox_certificates:settings_category' category='notifications' %}"><i class="mdi mdi-arrow-left" aria-hidden="true"></i> Notifications &amp; schedules</a>
+<p class="text-secondary">Choose the conditions for your default rule, then expand Email alerts or Webhook alerts to set up delivery. Test buttons save changes before sending.</p>
 {% if other_rule_count %}<div class="alert alert-info">{{ other_rule_count }} additional enabled rules are preserved from existing configuration. <a href="{% url 'plugins:netbox_certificates:alertrule_list' %}">Review additional rules</a> to avoid duplicate notifications. The switch below controls this page's alerts.</div>{% endif %}
-<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<form method="post" novalidate>{% csrf_token %}{{ form.non_field_errors }}
 {% for title, fields, expanded in sections %}
   {% if forloop.first %}
     <section class="nbcert-setting-section"><h2>{{ title }}</h2>

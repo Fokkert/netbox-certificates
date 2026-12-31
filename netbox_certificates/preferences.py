@@ -63,7 +63,7 @@ class PreferencesView(LoginRequiredMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
-        return self.page(request, PreferencesForm(instance=get_preferences()))
+        return redirect("plugins:netbox_certificates:settings")
 
     def post(self, request):
         form = PreferencesForm(request.POST, instance=get_preferences())
@@ -76,7 +76,7 @@ class PreferencesView(LoginRequiredMixin, View):
     @staticmethod
     def page(request, form):
         groups = (
-            ("Background processing", ("health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes")),
+            ("Background processing", ("extended_checks", "health_scan_enabled", "health_scan_interval_minutes", "alert_interval_minutes")),
             ("Dashboard", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence", "expiration_warning_days")),
             ("Import defaults", ("import_chain_default",)),
             ("CSR defaults", ("csr_rsa_bits",)),

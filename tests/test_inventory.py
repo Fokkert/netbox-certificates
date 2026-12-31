@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from netbox_certificates.api.inventory_serializers import AlertRuleSerializer
 from netbox_certificates.dashboard import CertificateExpirationWidget
@@ -93,8 +94,8 @@ class InventoryTests(TestCase):
             self.assertEqual(progress["duration"], f"{percent} days")
         with patch("netbox_certificates.services.expiry.timezone.now", return_value=now):
             html = certificate_validity(cert)
-        self.assertIn(">50%</strong>", html)
-        self.assertIn(">50 days</div>", html)
+        self.assertNotIn("%", strip_tags(html))
+        self.assertIn(">50 days</strong>", html)
         self.assertNotIn(">Valid<", html)
 
     def test_mixed_archive_retains_only_parsed_objects(self):

@@ -15,6 +15,19 @@ def finding_object_link(obj, user):
     return str(obj)
 
 
+def finding_target(finding, user):
+    """Show a stable reference without revealing the identity of a hidden object."""
+    obj = finding.affected_object
+    link = finding_object_link(obj, user)
+    if link is None:
+        if obj is None and user.is_superuser:
+            kind = display_label(finding.object_type.model.replace("_", " ").title())
+            return f"{kind} #{finding.object_id} (unavailable)"
+        return "Unavailable"
+    kind = display_label(str(obj._meta.verbose_name).title())
+    return format_html('{} <span class="text-secondary ms-1">{} #{}</span>', link, kind, obj.pk)
+
+
 def finding_data_display(value):
     if not value:
         return None

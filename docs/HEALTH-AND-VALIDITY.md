@@ -6,11 +6,11 @@
 
 Core scans cover certificate dates, weak certificate and private key algorithms, mismatched certificate and key pairs, and service hostnames. Live TLS comparisons require both the global service check setting and the individual service switch. Revocation runs on its own schedule when configured.
 
-**Settings → Monitoring & expiration → Run extended checks** adds issuer chains, CSR checks, incomplete bundles, unassigned items, services without certificates, key reuse, duplicates and policy checks. Use **Check defaults and extended requirements** to adjust individual checks. While extended checks are off, their previous findings stay in Logs and are excluded from the overview and rule delivery.
+**Settings → Monitoring & expiration → Run extended checks** adds issuer chains, CSR checks, incomplete bundles, unassigned items, services without certificates, key reuse, duplicates and policy checks. Use **Default checks and alerts** and **Extended requirements** to adjust individual checks. While extended checks are off, their previous findings stay in Logs and are excluded from the overview and rule delivery.
 
 ## Reading the validity bar
 
-The centered percentage shows how much of the certificate’s validity interval remains. A 90-day certificate with 45 days left shows 50% in light green. The lower right shows whole days left, with **<1 day** for the final partial day.
+The label inside the bar shows whole days left, with **&lt;1 day** for the final partial day. The fill and color show how much of the original validity interval remains. A 90-day certificate with 45 days left shows **45 days** on a half-filled light green bar. A one-year certificate with the same number of days left has a shorter, red bar.
 
 | Remaining | Color |
 | --- | --- |

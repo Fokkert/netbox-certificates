@@ -31,7 +31,7 @@
 <tr><th>Last revocation check</th><td>{{ object.revocation_checked_at|date:"Y-m-d H:i:s" }}</td></tr>{% endif %}
 {% if object.revocation_verified_at %}<tr><th>Revocation verified</th><td>{{ object.revocation_verified_at }}</td></tr>{% endif %}
 {% if object.revocation_evidence %}<tr><th>Revocation evidence</th><td class="text-break">{{ object.revocation_evidence }}</td></tr>{% endif %}
-{% if object.alert_trigger %}<tr><th>Alert trigger</th><td>{{ object.alert_trigger }} {{ object.get_trigger_unit_display }}</td></tr>{% endif %}
+{% if object.alert_trigger %}<tr><th>Alert trigger</th><td>{{ object.alert_trigger }} {{ object.get_trigger_unit_display|lower }}{{ object.alert_trigger|pluralize }}</td></tr>{% endif %}
 {% if visible_parent %}
 <tr><th>Issuer certificate</th><td><a href="{{ visible_parent.get_absolute_url }}">{{ visible_parent }}</a></td></tr>{% endif %}{% if visible_supersedes %}
 <tr><th>Supersedes</th><td><a href="{{ visible_supersedes.get_absolute_url }}">{{ visible_supersedes }}</a></td></tr>{% endif %}

@@ -1,13 +1,12 @@
 {% if percent != None %}
-  <div class="d-inline-block text-nowrap align-middle" style="width: 8rem">
+  <div class="d-inline-block text-nowrap align-middle" style="width: 9rem">
     <div class="position-relative rounded overflow-hidden" style="height: 1.25rem; background: #e1e6ec"
          role="progressbar" aria-label="Validity remaining" aria-valuemin="0" aria-valuemax="100"
          aria-valuenow="{{ percent|floatformat:'-1u' }}" aria-valuetext="{{ duration }} remaining">
       <div class="h-100" style="width: {{ percent|floatformat:'-1u' }}%; background: {{ color }}"></div>
       <strong class="position-absolute top-50 start-50 translate-middle small"
-              style="color: #101820; text-shadow: 0 0 2px white, 0 0 3px white, 0 0 4px white">{{ percent|floatformat:"-1" }}%</strong>
+              style="color: {% if percent >= 70 %}white{% else %}#101820{% endif %}">{{ duration }}</strong>
     </div>
-    <div class="small text-end text-muted">{{ duration }}</div>
   </div>
 {% else %}
   <span class="text-muted">&mdash;</span>

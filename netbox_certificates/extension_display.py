@@ -57,11 +57,15 @@ def rows(value, path=()):
         yield (" / ".join(path) or "Value", text, False)
 
 
-def extension_cards(metadata):
+def extension_groups(metadata):
     for extension in (metadata or {}).get("extensions", []):
         oid = extension.get("oid", "")
+        values = list(rows(extension.get("value")))
+        if oid == "2.5.29.15":
+            # List enabled key usages first so they stay visible in the collapsed row.
+            values.sort(key=lambda row: row[1] == "No")
         yield {
             "name": NAMES.get(oid, label(extension.get("name") or "Unknown extension")),
             "oid": oid, "critical": extension.get("critical"),
-            "rows": rows(extension.get("value")),
+            "rows": values[:3], "additional": values[3:],
         }

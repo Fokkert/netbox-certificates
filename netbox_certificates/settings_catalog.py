@@ -1,17 +1,16 @@
 """Settings grouped by operational purpose."""
 GROUPS = {
     "general": (
-        ("Overview", ("vault_findings_per_page", "vault_expiration_limit", "vault_show_expiration", "vault_show_assignments", "vault_show_evidence")),
-        ("Import defaults", ("import_chain_default",)),
-        ("CSR generation", ("csr_rsa_bits",)),
+        ("Overview", ("vault_show_expiration", "vault_expiration_limit", "vault_show_assignments")),
+        ("Health findings log", ("vault_show_evidence", "vault_findings_per_page")),
+        ("Imports and new requests", ("import_chain_default", "csr_rsa_bits")),
     ),
     "health": (
-        ("Monitoring", ("monitoring_enabled", "service_checks_enabled", "expiration_warning_days", "extended_checks")),
-        ("Certificate requirements", ("minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
+        ("Health scans", ("monitoring_enabled", "expiration_warning_days", "service_checks_enabled", "extended_checks")),
+        ("Extended requirements", ("minimum_rsa_bits", "require_san", "allow_wildcards", "forbid_key_reuse", "max_validity_days")),
     ),
     "revocation": (
-        ("Enable revocation checks", ("revocation_enabled",)),
-        ("Scope and methods", ("revocation_scope", "revocation_strategy", "revocation_interval_hours")),
+        ("Revocation policy", ("revocation_enabled", "revocation_scope", "revocation_strategy", "revocation_interval_hours")),
     ),
     "notifications": (
         ("Delivery", ("notifications_enabled", "alert_interval_minutes")),
@@ -31,23 +30,32 @@ CATEGORIES = {
 }
 DESCRIPTIONS = {
     "general": "Configure the overview, file imports and default key size for new CSRs.",
-    "health": "Core checks cover validity, weak certificates and keys, mismatched keys, service names and optional live TLS checks.",
+    "health": "Set the warning window, key strength and which checks run by default.",
     "revocation": "Select CRL and OCSP methods, scope and verification intervals.",
     "notifications": "Configure delivery, alert rules, scan intervals and history retention.",
 }
+ICONS = {
+    "general": "tune", "health": "heart-pulse", "revocation": "shield-check-outline",
+    "notifications": "bell-outline",
+}
 FIELD_TEXT = {
-    "expiration_warning_days": ("Expiration warning window (days)", "Show upcoming expirations this many days in advance. Each certificate has a separate notification trigger. New certificates default to 30 days."),
+    "alert_interval_minutes": ("Evaluate alert rules", "How often the worker checks stored findings for notifications."),
+    "health_scan_interval_minutes": ("Run health scans", "Scheduled scans include enabled service checks and due revocation checks."),
+    "health_scan_enabled": ("Schedule health scans", "Manual scans remain available when scheduling is off."),
+    "import_chain_default": ("Include certificate chains", "Preselect chain import when uploading certificates."),
+    "vault_expiration_limit": ("Expiration list size", "Maximum number of upcoming expirations shown on Overview."),
+    "expiration_warning_days": ("Expiration warning window (days)", "Used by Overview and health scans. Set the dashboard window on the widget and the alert trigger on each certificate."),
     "extended_checks": ("Run extended checks", "Also check issuers, policy, duplicates, reuse, incomplete inventory and CSRs. Existing findings stay in Logs when these checks are off."),
     "monitoring_enabled": ("Enable certificate health checks", "Master switch for all certificate checks. When off, per-object overrides cannot enable a check."),
-    "notifications_enabled": ("Enable notification delivery", "Master switch for automated alert delivery. Configure recipients and delivery methods below."),
-    "minimum_rsa_bits": ("Minimum acceptable RSA key size", "Smaller RSA keys generate a health finding. This does not change existing keys."),
+    "notifications_enabled": ("Enable notification delivery", "Controls automatic delivery for all rules. Configure destinations in Alert Channels."),
+    "minimum_rsa_bits": ("Minimum acceptable RSA key size", "Report certificates and CSRs with smaller RSA keys. Existing keys stay unchanged."),
     "csr_rsa_bits": ("Default RSA key size", "Used when generating a new RSA key for a CSR. You can choose a different size on the generation page."),
     "service_checks_enabled": ("Enable live service certificate checks", "Also enable Check live certificate on each Service. Checks run with scheduled health scans when certificate health checks are enabled."),
-    "revocation_enabled": ("Enable revocation checks", "Allow CRL and OCSP checks. Certificate health checks must also be enabled; select the default methods below."),
-    "revocation_scope": ("Certificates to check", "All includes expired certificates; Valid includes currently valid certificates; In use includes certificates with the In use lifecycle status."),
+    "revocation_enabled": ("Enable revocation checks", "Requires health checks. Select the methods to use by default below."),
+    "revocation_scope": ("Certificates to check", "All includes expired certificates. Valid checks current dates. In use follows the lifecycle status."),
     "revocation_strategy": ("Method order", "Choose both enabled methods, one method, or a preferred method with fallback."),
     "revocation_interval_hours": ("Minimum hours between checks", "A certificate is checked again after this interval. Scheduled health scans dispatch due checks."),
-    "require_san": ("Require subject alternative names (SANs)", "Report certificates and CSRs that have no SAN entries."),
+    "require_san": ("Require subject alternative names (SANs)", "Report end-entity certificates and CSRs that have no SAN entries."),
     "allow_wildcards": ("Allow wildcard names", "When off, names such as *.example.com generate a health finding."),
     "forbid_key_reuse": ("Report reused private keys", "Report the same key being used by multiple active certificates or services."),
     "max_validity_days": ("Maximum certificate lifetime (days)", "Leave blank to allow any lifetime. This checks the interval between a certificate's start and expiry dates."),

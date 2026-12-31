@@ -1,18 +1,83 @@
 {% extends 'generic/_base.html' %}
-{% load form_helpers static %}
+{% load static %}
 {% block title %}{{ title }} · Settings{% endblock %}
-{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/editors.css' %}">{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'netbox_certificates/settings.css' %}">{% endblock %}
 {% block content %}
-<div class="mb-4"><a class="btn btn-outline-secondary" href="{% url 'plugins:netbox_certificates:settings' %}">All settings</a></div>
-<div class="row g-3"><nav class="col-lg-3" aria-label="Settings areas"><button type="button" class="btn btn-outline-secondary w-100 d-lg-none mb-2" data-bs-toggle="collapse" data-bs-target="#settings-areas" aria-expanded="false" aria-controls="settings-areas">Choose settings area</button><div class="collapse d-lg-block" id="settings-areas"><div class="row g-2">{% for card in cards %}<div class="col-sm-6 col-lg-12"><a class="nbcert-setting-card {% if card.key == category %}active{% endif %}" {% if card.key == category %}aria-current="page"{% endif %} href="{% url 'plugins:netbox_certificates:settings_category' category=card.key %}"><strong>{{ card.title }}</strong><small>{{ card.description }}</small></a></div>{% endfor %}</div></div></nav>
-<div class="col-lg-9"><p class="lead mb-4">{{ description }}</p>
-{% if category == 'notifications' %}<div class="row g-3 mb-4"><div class="col-md-12"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alert_settings' %}"><h2 class="h5">Email & webhook delivery</h2><p class="text-muted mb-0">Configure recipients, SMTP, webhooks, timing and test messages for the default alerts.</p></a></div><div class="col-md-6"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alertchannel_list' %}"><strong>Alert channels</strong><small>Reusable SMTP, webhook and Mattermost destinations.</small></a></div><div class="col-md-6"><a class="nbcert-setting-card" href="{% url 'plugins:netbox_certificates:alertrule_list' %}"><strong>Alert rules</strong><small>Choose which findings go to which channels.</small></a></div></div>{% endif %}
-<form method="post">{% csrf_token %}{{ form.non_field_errors }}
-{% for title,fields in sections %}{% if category == "health" and forloop.counter == 2 %}<details class="mb-3" {% if form.errors %}open{% endif %}><summary>Check defaults and extended requirements</summary>{% endif %}<section class="nbcert-setting-section"><h2>{{ title }}</h2>{% for field in fields %}{% render_field field %}{% endfor %}</section>{% endfor %}
-{% if check_rows %}<section class="nbcert-setting-section"><h2>Default checks and alerts</h2><p class="text-muted">Choose which checks can run and send alerts. Chain, requirement and reuse checks require extended checks.</p>
-<div class="table-responsive"><table class="table nbcert-check-defaults"><thead><tr><th>Check</th><th class="text-center">Run check</th><th class="text-center">Send alerts</th></tr></thead><tbody>{% for row in check_rows %}<tr><td><strong>{{ row.label }}</strong><div class="text-muted small">{{ row.description }}</div></td><td class="text-center">{{ row.check }}{{ row.check.errors }}</td><td class="text-center">{{ row.notify }}{{ row.notify.errors }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
-{% if category == "health" %}</details>{% endif %}
-<div class="nbcert-actions mb-4"><button class="btn btn-primary" type="submit">Save settings</button></div></form>
-
-</div></div>
+<div class="nbcert-config">
+  <nav class="nav nav-pills gap-1 mb-4" aria-label="Settings areas">
+    <a class="nav-link" href="{% url 'plugins:netbox_certificates:settings' %}"><i class="mdi mdi-arrow-left me-1" aria-hidden="true"></i>All settings</a>
+    {% for card in cards %}
+      <a class="nav-link{% if card.key == category %} active{% endif %}" {% if card.key == category %}aria-current="page"{% endif %}
+         href="{% url 'plugins:netbox_certificates:settings_category' category=card.key %}">{{ card.title }}</a>
+    {% endfor %}
+  </nav>
+  {% if category == 'notifications' %}
+    <section class="card card-body mb-3">
+      <h2 class="card-title mb-2">Alert setup</h2>
+      <p class="text-secondary">Create a channel for each destination, then assign channels to alert rules. For a single default rule, use Email &amp; webhook delivery.</p>
+      {% include 'netbox_certificates/inc/alert_links.html' %}
+    </section>
+  {% elif category == 'revocation' and not config.monitoring_enabled %}
+    <div class="alert alert-warning">To run revocation checks, turn on health scans under
+      <a href="{% url 'plugins:netbox_certificates:settings_category' category='health' %}">Monitoring &amp; expiration</a>.
+    </div>
+  {% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="alert alert-danger" role="alert">Review the highlighted fields. Changes have not been saved. {{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for title, fields, advanced in sections %}
+      {% if advanced %}
+        <details class="card mb-3" {% if form.errors or config.extended_checks %}open{% endif %}>
+          <summary class="card-header"><h2 class="card-title">{{ title }}</h2><span class="ms-2 text-secondary">Applies when extended checks are on</span></summary>
+      {% else %}
+        <section class="card mb-3">
+          <div class="card-header"><h2 class="card-title">{{ title }}</h2></div>
+      {% endif %}
+      <div class="card-body py-0">
+        {% for field in fields %}
+          <div class="nbcert-option">
+            <div>
+              <label class="form-label mb-0" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {% if field.help_text %}<div id="{{ field.id_for_label }}_helptext" class="text-secondary small mt-1">{{ field.help_text }}</div>{% endif %}
+            </div>
+            <div {% if field.field.widget.input_type == 'checkbox' %}class="form-check form-switch mb-0 p-0"{% endif %}>
+              {{ field }}
+              {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if advanced %}</details>{% else %}</section>{% endif %}
+    {% endfor %}
+    {% if check_rows %}
+      <details class="card mb-3" {% if category == 'revocation' or form.errors %}open{% endif %}>
+        <summary class="card-header"><h2 class="card-title">{% if category == 'revocation' %}Default methods and alerts{% else %}Default checks and alerts{% endif %}</h2></summary>
+        <div class="card-body py-2 text-secondary">
+          Run checks to create findings. Alerts also require an enabled rule and destination.
+          {% if category == 'health' %}Chain, requirement and reuse checks require extended checks.{% endif %}
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter mb-0">
+            <thead><tr><th scope="col">Check</th><th scope="col" class="text-center">Run</th><th scope="col" class="text-center">Alert</th></tr></thead>
+            <tbody>
+              {% for row in check_rows %}
+                <tr>
+                  <td><strong>{{ row.label }}</strong><div class="text-secondary small">{{ row.description }}</div></td>
+                  <td class="text-center">{{ row.check }}{{ row.check.errors }}</td>
+                  <td class="text-center">{{ row.notify }}{{ row.notify.errors }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    {% endif %}
+    <div class="d-flex align-items-center gap-3 mb-4">
+      <button class="btn btn-primary" type="submit">Save settings</button>
+      <a href="{% url 'plugins:netbox_certificates:settings' %}">Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

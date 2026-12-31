@@ -2,7 +2,11 @@
 
 Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up the NetBox database, configuration and encryption key. Keep the same application name and key on every node.
 
-## Before upgrading to 2.7.0
+## From 2.7.0 to 2.7.1
+
+This update adds no database migrations or configuration keys. Keep your existing encryption key and settings. Collect static files so the settings layout and X.509 table use the new styles. Readers now see remaining days inside the bar. The fill and color still use the fraction of the validity period left.
+
+## From versions before 2.7.0
 
 - **Back up first.** Migration 0013 permanently removes original uploaded archives, import reports, filenames and file formats. It removes corresponding import fields from this plugin’s NetBox change snapshots while preserving the change events. It also replaces the PFX link origin with Automatic. Parsed certificates, CSRs and encrypted keys remain available. The migration cannot be reversed. Restore the backup to roll back.
 - **Review affected rules.** Record the scope of any rules filtered by service, group, object type, tag name or owner ID. The upgrade pauses these rules to avoid sending unexpected notifications. It converts category filters to explicit conditions and pauses rules without any matching conditions. Check the destinations and conditions before enabling a paused rule. It will apply to all matching findings.
@@ -17,11 +21,11 @@ Confirm the [compatibility matrix](README.md#compatibility-matrix) and back up t
 
 ## Update a systemd installation
 
-Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.7.0`. Schedule a maintenance window and stop both services before updating the virtual environment.
+Update the package entry in `/opt/netbox/local_requirements.txt` to `netbox-certificates==2.7.1`. Schedule a maintenance window and stop both services before updating the virtual environment.
 
 ```bash
 sudo systemctl stop netbox netbox-rq
-sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.7.0
+sudo /opt/netbox/venv/bin/python -m pip install --upgrade netbox-certificates==2.7.1
 ```
 
 Run the following commands in order. Stop on any error and correct it before starting the services.

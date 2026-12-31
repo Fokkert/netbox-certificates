@@ -11,11 +11,21 @@ from .operational_models import AlertSettings
 from .activity import ServiceCheckRecord, PrivateKeyAccessRecord, RevocationCheckRecord, SettingsAuditRecord
 from .permissions import action_queryset
 
-from .settings_catalog import CATEGORIES, DESCRIPTIONS, GROUPS, FIELD_TEXT, CHECK_TEXT
+from .settings_catalog import CATEGORIES, DESCRIPTIONS, GROUPS, FIELD_TEXT, CHECK_TEXT, ICONS
 
 
-def settings_cards():
-    return [{"key": key, "title": value[0], "description": DESCRIPTIONS[key]} for key, value in CATEGORIES.items()]
+def settings_cards(config):
+    summaries = {
+        "general": f"{config.csr_rsa_bits}-bit RSA",
+        "health": f"{config.expiration_warning_days}-day warning" if config.monitoring_enabled else "Off",
+        "revocation": config.get_revocation_strategy_display() if config.revocation_enabled else "Off",
+        "notifications": "Delivery on" if config.notifications_enabled else "Delivery off",
+    }
+    return [
+        {"key": key, "title": value[0], "description": DESCRIPTIONS[key],
+         "icon": ICONS[key], "summary": summaries[key]}
+        for key, value in CATEGORIES.items()
+    ]
 
 
 class SettingsView(LoginRequiredMixin, View):
@@ -28,8 +38,10 @@ class SettingsView(LoginRequiredMixin, View):
     def page(self, request, category):
         if not request.user.is_superuser:
             raise PermissionDenied
+        instance = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
+        cards = settings_cards(instance)
         if category is None:
-            return render(request, "netbox_certificates/settings_home.html", {"cards": settings_cards()})
+            return render(request, "netbox_certificates/settings_home.html", {"cards": cards, "config": instance})
         sections = {"certificates": "health", "services": "health", "csr": "general",
                     "background": "notifications", "retention": "notifications", "security": "health"}
         if category in sections:
@@ -37,7 +49,6 @@ class SettingsView(LoginRequiredMixin, View):
         if category not in CATEGORIES:
             raise PermissionDenied
         title, fields = CATEGORIES[category]
-        instance = AlertSettings.objects.filter(pk=1).first() or AlertSettings()
         Form = forms.modelform_factory(AlertSettings, fields=fields)
         form = Form(request.POST if request.method == "POST" else None, instance=instance)
         from copy import deepcopy
@@ -50,6 +61,12 @@ class SettingsView(LoginRequiredMixin, View):
             if name in FIELD_TEXT:
                 field.label, field.help_text = FIELD_TEXT[name]
             field.label = display_label(field.label or name.replace("_", " ").capitalize())
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.update({"class": "form-check-input", "role": "switch"})
+            else:
+                field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
+            if field.help_text:
+                field.widget.attrs["aria-describedby"] = f"id_{name}_helptext"
         from .services.monitoring_settings import CHECKS
         checks = ("crl", "ocsp") if category == "revocation" else sorted(CHECKS - {"crl", "ocsp"}) if category == "health" else ()
         check_rows = []
@@ -70,10 +87,12 @@ class SettingsView(LoginRequiredMixin, View):
             instance.save(update_fields=(*fields, *(("monitoring_defaults",) if checks else ())) if not instance._state.adding else None)
             messages.success(request, "Settings saved.")
             return redirect("plugins:netbox_certificates:settings_category", category=category)
-        groups = GROUPS.get(category, ((title, fields),))
-        sections = [(label, [form[name] for name in names]) for label, names in groups]
+        sections = [
+            (label, [form[name] for name in names], "require_san" in names)
+            for label, names in GROUPS[category]
+        ]
         return render(request, "netbox_certificates/settings_category.html", {
-            "form": form, "title": title, "description": DESCRIPTIONS[category], "cards": settings_cards(),
+            "form": form, "title": title, "description": DESCRIPTIONS[category], "cards": cards, "config": instance,
             "category": category, "sections": sections, "check_rows": check_rows,
         })
 

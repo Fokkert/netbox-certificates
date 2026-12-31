@@ -37,3 +37,18 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.nbcert-extensions table { table-layout: fixed; }
+.nbcert-extensions th:first-child { width: 34%; }
+.nbcert-extensions :is(td, th, code) { overflow-wrap: anywhere; white-space: normal; }
+.nbcert-extensions .nbcert-source th { background: var(--tblr-bg-surface-secondary); }
+.nbcert-extension-value { display: flex; flex-wrap: wrap; gap: .125rem .75rem; }
+.nbcert-extension-value > .text-secondary { flex: 0 1 11rem; }
+.nbcert-extension-value > :last-child { flex: 1 1 12rem; min-width: 0; }
+.nbcert-extension-value + .nbcert-extension-value,
+.nbcert-extensions summary + .nbcert-extension-value { margin-top: .35rem; }
+.nbcert-extensions summary { cursor: pointer; }
+@media (max-width: 575px) {
+  .nbcert-extensions table :is(th, td) { padding: .65rem; }
+  .nbcert-extensions th:first-child { width: 40%; }
+}

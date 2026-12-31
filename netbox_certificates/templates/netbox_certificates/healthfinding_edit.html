@@ -1,0 +1,8 @@
+{% extends 'generic/object_edit.html' %}
+{% block form %}
+  <div class="card card-body mb-3">
+    <strong>Affected Object</strong>
+    <div class="text-break">{{ affected_target }}</div>
+  </div>
+  {{ block.super }}
+{% endblock %}

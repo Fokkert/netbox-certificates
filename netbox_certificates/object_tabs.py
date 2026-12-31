@@ -162,17 +162,17 @@ class ExtensionsView(generic.ObjectView):
     template_name = "netbox_certificates/extensions.html"
 
     def get_extra_context(self, request, instance):
-        from .extension_display import extension_cards
+        from .extension_display import extension_groups
         if not isinstance(instance, models.PrivateKey):
-            return {"sources": [(instance, extension_cards(instance.parsed_metadata))]}
+            return {"sources": [(instance, "", extension_groups(instance.parsed_metadata))]}
         # A key has no extensions of its own. Only read public metadata of visible SPKI matches.
         sources = []
         if instance.public_key_fingerprint:
-            for model in (models.Certificate, models.CSR):
+            for model, kind in ((models.Certificate, "Certificate"), (models.CSR, "CSR")):
                 matches = action_queryset(model, request.user).filter(
                     public_key_fingerprint=instance.public_key_fingerprint
                 ).only("pk", "name", "parsed_metadata").order_by("name", "pk")
-                sources.extend((item, extension_cards(item.parsed_metadata)) for item in matches)
+                sources.extend((item, kind, extension_groups(item.parsed_metadata)) for item in matches)
         return {"sources": sources, "is_key": True}
 
 

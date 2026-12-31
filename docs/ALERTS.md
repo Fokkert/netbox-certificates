@@ -41,6 +41,14 @@ The rule test delivers matching findings to real channels. Use the channel test 
 
 Use the TLS mode required by the mail administrator. STARTTLS upgrades an SMTP connection, commonly on port 587. Implicit TLS starts the handshake immediately, commonly on port 465. Keep certificate verification enabled. A private CA must be trusted by both the web process and the worker.
 
+## Test a channel and a rule
+
+Open **Alert Channels** and inspect the destination before testing. Use a test recipient or channel for the first send. A channel test exercises the destination. A rule test evaluates matching findings and can send real notifications. Check your permissions, the notification switch and the available findings first.
+
+For a basic expiry reminder, select **Expiring Certificate** and **Expired Certificate** on an alert rule. Assign an enabled channel, include active findings, and set the cooldown. Set the repeat interval to 0 if you want one notification per occurrence. Enable recovery if the destination should receive a follow-up when the finding resolves. Save the rule and check [delivery history](LOGS.md#alert-deliveries-and-key-access).
+
+If you use **Email & webhook delivery**, expand the relevant destination before filling in its fields. The test buttons save the form and send a test. Review existing rules before creating a second route to the same recipients.
+
 ## Interpret failed deliveries
 
 The error column identifies the failed operation and any available operating system, TLS or SMTP status. The plugin omits raw server replies, which can include addresses and credentials.

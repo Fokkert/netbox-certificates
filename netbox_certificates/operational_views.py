@@ -1,6 +1,6 @@
 from .empty_exports import EmptyListExportMixin
 from .labels import display_label
-from .finding_display import finding_object_link, finding_data_display
+from .finding_display import finding_object_link, finding_data_display, finding_target
 from collections import defaultdict
 from functools import partial
 
@@ -433,7 +433,7 @@ class HealthFindingView(V1ObjectView):
     queryset = HealthFinding.objects.all()
     actions = tuple(action for action in generic.ObjectView.actions if action.__name__ != "CloneObject")
     detail_fields = (
-        "severity", "status", "category", "code", "summary", "affected_object",
+        "severity", "status", "category", "code", "summary",
         "related_object", "details", "evidence", "fingerprint",
         "first_detected", "last_detected", "occurrence_count", "resolved_at", "owner", "description", "comments",
     )
@@ -441,12 +441,11 @@ class HealthFindingView(V1ObjectView):
     def get_extra_context(self, request, instance):
         context = super().get_extra_context(request, instance)
         replacements = {
-            "affected_object": finding_object_link(instance.affected_object, request.user),
             "related_object": finding_object_link(instance.related_object, request.user),
             "details": finding_data_display(instance.details),
             "evidence": finding_data_display(instance.evidence),
         }
-        context["detail_rows"] = [
+        context["detail_rows"] = [("Affected Object", finding_target(instance, request.user))] + [
             (label, replacements.get(field, value))
             for field, (label, value) in zip(self.detail_fields, context["detail_rows"])
         ]
@@ -465,6 +464,10 @@ class FindingWorkflowPermissionMixin:
 class HealthFindingEditView(FindingWorkflowPermissionMixin, generic.ObjectEditView):
     queryset = HealthFinding.objects.all()
     from .operational_forms import HealthFindingForm as form
+    template_name = "netbox_certificates/healthfinding_edit.html"
+
+    def get_extra_context(self, request, instance):
+        return {"affected_target": finding_target(instance, request.user)}
 
 
 class HealthFindingDeleteView(generic.ObjectDeleteView):

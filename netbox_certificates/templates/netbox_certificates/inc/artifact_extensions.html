@@ -1,18 +1,8 @@
-<div class="col-12 col-xl-6">
-  <div class="card mb-3">
-    <h2 class="card-header d-flex flex-wrap gap-2 align-items-center">
-      <span class="me-auto">{{ extension.name }}</span>
-      {% if extension.critical %}<span class="badge text-bg-warning">Critical</span>{% endif %}
-      <small class="text-secondary fw-normal">OID {{ extension.oid }}</small>
-    </h2>
-    <table class="table attr-table">
-      <tbody>
-        {% for name, value, is_hex in extension.rows %}
-          <tr><th scope="row">{{ name }}</th><td class="text-break">{{ value }}</td></tr>
-        {% empty %}
-          <tr><th scope="row">Value</th><td class="text-secondary">No values recorded</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+{% for label, value, is_hex in rows %}
+  <div class="nbcert-extension-value">
+    {% if label != "Value" %}<span class="text-secondary">{{ label }}</span>{% endif %}
+    {% if is_hex %}<code>{{ value }}</code>{% else %}<span>{{ value }}</span>{% endif %}
   </div>
-</div>
+{% empty %}
+  <span class="text-secondary">No values recorded</span>
+{% endfor %}
